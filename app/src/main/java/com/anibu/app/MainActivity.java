@@ -103,7 +103,7 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(dp(46), dp(46));
         ap.leftMargin = dp(10);
         header.addView(avatar, ap);
-        avatar.setOnClickListener(v -> showPlaceholder("Profil", "Masuk untuk membuat profil Anibu."));
+        avatar.setOnClickListener(v -> startActivity(new android.content.Intent(this, AuthActivity.class)));
         root.addView(header);
 
         ScrollView scroll = new ScrollView(this);
@@ -154,7 +154,7 @@ public class MainActivity extends Activity {
             else if ("explore".equals(screen)) showExplore();
             else if ("more".equals(screen)) showMore();
             else if ("chat".equals(screen)) showPlaceholder("Global Chat", "Chat komunitas akan aktif setelah backend Anibu disiapkan.");
-            else showPlaceholder("Profil", "Login dan profil pengguna memerlukan konfigurasi Firebase.");
+            else startActivity(new android.content.Intent(this, AuthActivity.class));
         });
         nav.addView(item, new LinearLayout.LayoutParams(0, -1, 1));
     }
