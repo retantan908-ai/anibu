@@ -28,6 +28,9 @@ jobs:
         with:
           gradle-version: '8.13'
 
+      - name: Print debug signing SHA-256 for Firebase App Check
+        run: gradle --no-daemon :app:signingReport
+
       - name: Build APK
         run: gradle --no-daemon assembleDebug
 
