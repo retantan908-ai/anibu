@@ -22,8 +22,6 @@ import android.widget.Toast;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Locale;
@@ -406,7 +404,7 @@ public class MainActivity extends Activity {
         addButton("‹  Kembali", () -> showExplore());
         addSpacer(12);
         addLoadingCard("Mengambil detail anime…");
-        String safeSlug = URLEncoder.encode(slug, "UTF-8").replace("+", "%20");
+        String safeSlug = slug.replaceAll("[^A-Za-z0-9._~-]", "");
         api.get("/anime/stream/anime/" + safeSlug, (json, error) -> {
             if (!"detail".equals(currentScreen)) return;
             content.removeAllViews();
