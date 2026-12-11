@@ -1,5 +1,5 @@
 name: Build Anibu APK
-# Build the latest player and UI fixes
+# Rebuild after Firebase SHA-256 registration
 
 on:
   push:
