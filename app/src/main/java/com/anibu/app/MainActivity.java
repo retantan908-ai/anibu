@@ -58,46 +58,67 @@ public class MainActivity extends Activity {
     private void showShell() {
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(BG);
+        root.setBackground(new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                new int[]{0xFF090711, 0xFF17102B, 0xFF080611}));
         setContentView(root);
 
         LinearLayout header = new LinearLayout(this);
-        header.setPadding(dp(20), dp(18), dp(20), dp(12));
+        header.setPadding(dp(20), dp(15), dp(18), dp(12));
         header.setGravity(Gravity.CENTER_VERTICAL);
         header.setOrientation(LinearLayout.HORIZONTAL);
-
-        TextView brand = text("ANIBU", 21, Color.WHITE, true);
-        brand.setLetterSpacing(0.10f);
-        header.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
-
-        TextView status = text("ANIME • COMMUNITY", 10, PURPLE, true);
-        status.setPadding(dp(10), dp(7), dp(10), dp(7));
-        status.setBackground(round(PANEL_2, 18, 0, Color.TRANSPARENT));
-        header.addView(status);
+        LinearLayout brandBox = new LinearLayout(this);
+        brandBox.setOrientation(LinearLayout.VERTICAL);
+        TextView brand = text("♛ ANIBU", 25, 0xFFE9D9FF, true);
+        brand.setLetterSpacing(0.06f);
+        brandBox.addView(brand);
+        TextView tagline = text("Anime • Friends • More", 10, 0xFFC5B4E5, false);
+        brandBox.addView(tagline);
+        header.addView(brandBox, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView search = text("⌕", 27, Color.WHITE, false);
+        search.setGravity(Gravity.CENTER);
+        search.setBackground(round(0xAA211A35, 30, 1, 0x665F4B91));
+        header.addView(search, new LinearLayout.LayoutParams(dp(46), dp(46)));
+        search.setOnClickListener(v -> showExplore());
+        TextView bell = text("♧", 23, Color.WHITE, false);
+        bell.setGravity(Gravity.CENTER);
+        bell.setBackground(round(0xAA211A35, 30, 1, 0x665F4B91));
+        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(dp(46), dp(46));
+        bp.leftMargin = dp(10);
+        header.addView(bell, bp);
+        bell.setOnClickListener(v -> showPlaceholder("Notifikasi", "Notifikasi akan aktif setelah akun Anibu dan backend komunitas tersedia."));
+        TextView avatar = text("♛", 22, 0xFFEAD8FF, true);
+        avatar.setGravity(Gravity.CENTER);
+        avatar.setBackground(round(0xFF6E39C9, 30, 2, 0xFFD9BCFF));
+        LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(dp(46), dp(46));
+        ap.leftMargin = dp(10);
+        header.addView(avatar, ap);
+        avatar.setOnClickListener(v -> showPlaceholder("Profil", "Masuk untuk membuat profil Anibu."));
         root.addView(header);
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
+        scroll.setClipToPadding(false);
         content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(18), dp(4), dp(18), dp(22));
+        content.setPadding(dp(16), dp(5), dp(16), dp(24));
         scroll.addView(content);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
         LinearLayout nav = new LinearLayout(this);
         nav.setGravity(Gravity.CENTER);
         nav.setOrientation(LinearLayout.HORIZONTAL);
-        nav.setPadding(dp(7), dp(8), dp(7), dp(8));
-        nav.setBackground(round(0xEE211B30, 28, 1, 0x665B4B78));
-        LinearLayout.LayoutParams navParams = new LinearLayout.LayoutParams(-1, dp(66));
-        navParams.setMargins(dp(14), dp(3), dp(14), dp(12));
+        nav.setPadding(dp(8), dp(7), dp(8), dp(7));
+        nav.setBackground(round(0xE91C172B, 32, 1, 0x887E63B5));
+        nav.setElevation(dp(12));
+        LinearLayout.LayoutParams navParams = new LinearLayout.LayoutParams(-1, dp(76));
+        navParams.setMargins(dp(12), dp(3), dp(12), dp(12));
         root.addView(nav, navParams);
-
-        addNavItem(nav, "⌂", "Home", "home", false);
-        addNavItem(nav, "⌕", "Explore", "explore", false);
+        addNavItem(nav, "⌂", "Beranda", "home", false);
+        addNavItem(nav, "◇", "Explore", "explore", false);
         addNavItem(nav, "✦", "", "more", true);
-        addNavItem(nav, "◌", "Chat", "chat", false);
-        addNavItem(nav, "◉", "Profile", "profile", false);
+        addNavItem(nav, "☏", "Chat", "chat", false);
+        addNavItem(nav, "♙", "Profil", "profile", false);
     }
 
     private void addNavItem(LinearLayout nav, String symbol, String label, String screen, boolean center) {
@@ -105,23 +126,25 @@ public class MainActivity extends Activity {
         item.setGravity(Gravity.CENTER);
         item.setOrientation(LinearLayout.VERTICAL);
         if (center) {
-            TextView icon = text(symbol, 25, Color.WHITE, true);
+            TextView icon = text(symbol, 29, Color.WHITE, true);
             icon.setGravity(Gravity.CENTER);
-            icon.setBackground(round(0xFF8D62E8, 19, 1, 0xFFCFB9FF));
-            LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(dp(43), dp(43));
-            item.addView(icon, iconParams);
+            icon.setBackground(round(0xFF7435D1, 27, 2, 0xFFE1C7FF));
+            icon.setElevation(dp(8));
+            item.addView(icon, new LinearLayout.LayoutParams(dp(52), dp(52)));
         } else {
-            TextView icon = text(symbol, 20, PURPLE, true);
-            item.addView(icon);
-            TextView title = text(label, 10, MUTED, false);
+            TextView icon = text(symbol, 23, 0xFFDCC7FF, true);
+            icon.setGravity(Gravity.CENTER);
+            item.addView(icon, new LinearLayout.LayoutParams(-1, dp(31)));
+            TextView title = text(label, 10, 0xFFE4DDF1, false);
+            title.setGravity(Gravity.CENTER);
             item.addView(title);
         }
         item.setOnClickListener(v -> {
             if ("home".equals(screen)) showHome();
             else if ("explore".equals(screen)) showExplore();
             else if ("more".equals(screen)) showMore();
-            else if ("chat".equals(screen)) showPlaceholder("Chat", "Fitur chat akan dihubungkan setelah backend komunitas Anibu disiapkan.");
-            else showPlaceholder("Profile", "Login dan profil pengguna memerlukan konfigurasi Firebase. Belum ada akun demo yang dibuat.");
+            else if ("chat".equals(screen)) showPlaceholder("Global Chat", "Chat komunitas akan aktif setelah backend Anibu disiapkan.");
+            else showPlaceholder("Profil", "Login dan profil pengguna memerlukan konfigurasi Firebase.");
         });
         nav.addView(item, new LinearLayout.LayoutParams(0, -1, 1));
     }
@@ -129,36 +152,147 @@ public class MainActivity extends Activity {
     private void showHome() {
         currentScreen = "home";
         content.removeAllViews();
-        addText("Temukan cerita berikutnya.", 25, Color.WHITE, true);
-        addText("Katalog anime diperbarui dari API.", 13, MUTED, false);
+
+        LinearLayout profile = glassCard();
+        profile.setPadding(dp(14), dp(14), dp(14), dp(14));
+        LinearLayout profileTop = new LinearLayout(this);
+        profileTop.setGravity(Gravity.CENTER_VERTICAL);
+        profileTop.setOrientation(LinearLayout.HORIZONTAL);
+        TextView avatar = text("♛", 31, 0xFFF2E7FF, true);
+        avatar.setGravity(Gravity.CENTER);
+        avatar.setBackground(round(0xFF54249D, 50, 2, 0xFFD8B9FF));
+        profileTop.addView(avatar, new LinearLayout.LayoutParams(dp(68), dp(68)));
+        LinearLayout user = new LinearLayout(this);
+        user.setOrientation(LinearLayout.VERTICAL);
+        user.setPadding(dp(12), 0, 0, 0);
+        TextView login = text("Selamat datang di Anibu", 16, Color.WHITE, true);
+        user.addView(login);
+        user.addView(text("Buat profil • Gabung komunitas", 11, 0xFFCBBBE4, false));
+        profileTop.addView(user, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView arrow = text("›", 30, PURPLE, true);
+        profileTop.addView(arrow);
+        profile.addView(profileTop);
+        addSpacer(12, profile);
+        LinearLayout stats = new LinearLayout(this);
+        stats.setOrientation(LinearLayout.HORIZONTAL);
+        addStat(stats, "✦", "EXP", "0");
+        addStat(stats, "◉", "Anicoin", "0");
+        addStat(stats, "✧", "Collection", "0");
+        profile.addView(stats);
+        addCardToContent(profile);
+
+        addSpacer(15);
+        LinearLayout hero = glassCard();
+        hero.setPadding(dp(16), dp(18), dp(16), dp(18));
+        hero.setMinimumHeight(dp(158));
+        hero.setBackground(new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                new int[]{0xFF32145B, 0xFF17102B, 0xFF40206C}));
+        hero.addView(text("WELCOME TO", 11, 0xFFE4D5FF, true));
+        hero.addView(text("ANIBU  ♛", 29, 0xFFD6B5FF, true));
+        hero.addView(text("Your Ultimate Anime Hub", 13, Color.WHITE, false));
+        addSpacer(12, hero);
+        TextView explore = text("Explore Now   →", 12, Color.WHITE, true);
+        explore.setPadding(dp(14), dp(10), dp(14), dp(10));
+        explore.setBackground(round(0xFF843BEA, 22, 1, 0xFFCFAEFF));
+        hero.addView(explore, new LinearLayout.LayoutParams(-2, -2));
+        explore.setOnClickListener(v -> showExplore());
+        addCardToContent(hero);
+
         addSpacer(18);
-        EditText search = searchBox("Cari dari katalog yang sudah dimuat...");
-        content.addView(search);
-        addSpacer(18);
-        sectionTitle("Jelajahi genre");
-        addGenreStrip(content);
-        addSpacer(18);
-        sectionTitle("Semua anime");
-        if (catalog.isEmpty()) {
-            addLoadingCard("Mengambil katalog anime…");
-        } else {
-            renderAnimeList(catalog, content);
-        }
-        search.addTextChangedListener(new TextWatcher() {
-            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
-                content.removeViews(content.indexOfChild(search) + 2, Math.max(0, content.getChildCount() - (content.indexOfChild(search) + 2)));
-                sectionTitle("Hasil pencarian");
-                ArrayList<Anime> filtered = new ArrayList<>();
-                String q = s.toString().toLowerCase(Locale.ROOT).trim();
-                for (Anime anime : catalog) {
-                    if (anime.title.toLowerCase(Locale.ROOT).contains(q)) filtered.add(anime);
-                }
-                if (q.isEmpty()) filtered.addAll(catalog);
-                renderAnimeList(filtered, content);
+        sectionTitle("✦  Trending Anime");
+        addText("Pilihan dari katalog anime", 11, MUTED, false);
+        if (catalog.isEmpty()) addLoadingCard("Mengambil katalog anime…");
+        else renderTrending(catalog);
+        addSpacer(16);
+
+        LinearLayout lower = new LinearLayout(this);
+        lower.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout clan = glassCard();
+        clan.setPadding(dp(12), dp(13), dp(12), dp(13));
+        clan.addView(text("♛  Clan Teratas", 13, Color.WHITE, true));
+        addSpacer(10, clan);
+        clan.addView(text("Fitur Clan", 16, 0xFFD7B7FF, true));
+        clan.addView(text("Buat clan, undang teman, dan kumpulkan kontribusi bersama.", 10, MUTED, false));
+        TextView clanOpen=text("Segera hadir  ›",11,PURPLE,true); clan.addView(clanOpen);
+        clanOpen.setOnClickListener(v -> showMore());
+        LinearLayout chat = glassCard();
+        chat.setPadding(dp(12), dp(13), dp(12), dp(13));
+        chat.addView(text("☏  Global Chat", 13, Color.WHITE, true));
+        addSpacer(10, chat);
+        chat.addView(text("Komunitas Anibu", 15, 0xFFD7B7FF, true));
+        chat.addView(text("Diskusi anime dan ngobrol bersama pengguna lain.", 10, MUTED, false));
+        TextView chatOpen=text("Segera hadir  ›",11,PURPLE,true); chat.addView(chatOpen);
+        chatOpen.setOnClickListener(v -> showPlaceholder("Global Chat", "Chat komunitas akan aktif setelah backend disiapkan."));
+        lower.addView(clan,new LinearLayout.LayoutParams(0,-2,1));
+        LinearLayout.LayoutParams cp=(LinearLayout.LayoutParams)clan.getLayoutParams(); cp.rightMargin=dp(7); clan.setLayoutParams(cp);
+        lower.addView(chat,new LinearLayout.LayoutParams(0,-2,1));
+        addCardToContent(lower);
+    }
+
+    private LinearLayout glassCard() {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(round(0xD9211A35, 22, 1, 0x886E55A4));
+        card.setElevation(dp(5));
+        return card;
+    }
+
+    private void addCardToContent(View view) {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.bottomMargin = dp(3);
+        content.addView(view, p);
+    }
+
+    private void addSpacer(int height, LinearLayout target) {
+        View spacer = new View(this);
+        target.addView(spacer, new LinearLayout.LayoutParams(1, dp(height)));
+    }
+
+    private void addStat(LinearLayout row, String icon, String label, String value) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(8), dp(9), dp(5), dp(9));
+        box.setBackground(round(0xAA302447, 15, 1, 0x554F3C70));
+        box.addView(text(icon + "  " + label, 10, 0xFFE3D5FF, true));
+        box.addView(text(value, 17, Color.WHITE, true));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -2, 1);
+        p.setMargins(dp(3), 0, dp(3), 0);
+        row.addView(box, p);
+    }
+
+    private void renderTrending(ArrayList<Anime> items) {
+        HorizontalScrollView horizontal = new HorizontalScrollView(this);
+        horizontal.setHorizontalScrollBarEnabled(false);
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        int count = Math.min(12, items.size());
+        for (int i = 0; i < count; i++) {
+            Anime anime = items.get(i);
+            LinearLayout card = new LinearLayout(this);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setPadding(dp(5), dp(5), dp(5), dp(8));
+            card.setBackground(round(0xDD211A35, 17, 1, 0x995F4A91));
+            ImageView poster = new ImageView(this);
+            poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            card.addView(poster, new LinearLayout.LayoutParams(dp(112), dp(145)));
+            if (!anime.poster.isEmpty()) {
+                poster.setTag(anime.poster);
+                api.loadImage(anime.poster, bitmap -> {
+                    if (bitmap != null && anime.poster.equals(poster.getTag())) poster.setImageBitmap(bitmap);
+                });
             }
-            @Override public void afterTextChanged(Editable s) {}
-        });
+            TextView title = text(anime.title, 11, Color.WHITE, true);
+            title.setMaxLines(2);
+            title.setPadding(dp(4), dp(6), dp(4), 0);
+            card.addView(title);
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2);
+            p.rightMargin = dp(9);
+            row.addView(card, p);
+            card.setOnClickListener(v -> openDetail(anime.slug));
+        }
+        horizontal.addView(row);
+        content.addView(horizontal, new LinearLayout.LayoutParams(-1, -2));
     }
 
     private void loadCatalog() {
