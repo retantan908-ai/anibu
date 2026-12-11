@@ -15,12 +15,16 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import android.util.LruCache;
 
 public class ApiClient {
     // API host is the documentation host supplied for Anibu.
     // Keep this as a public catalog API only; no cookies or private session data are sent.
     public static final String BASE_URL = "https://www.sankavollerei.web.id";
-    private final ExecutorService network = Executors.newFixedThreadPool(4);
+    private final ExecutorService network = Executors.newFixedThreadPool(2);
+    private final LruCache<String, Bitmap> imageCache = new LruCache<String, Bitmap>(24 * 1024 * 1024) {
+        @Override protected int sizeOf(String key, Bitmap value) { return value.getByteCount(); }
+    };
     private final Handler main = new Handler(Looper.getMainLooper());
 
     public interface JsonCallback {
@@ -62,6 +66,8 @@ public class ApiClient {
     }
 
     public void loadImage(String imageUrl, ImageCallback callback) {
+        Bitmap cached = imageCache.get(imageUrl);
+        if (cached != null) { callback.onImage(cached); return; }
         network.execute(() -> {
             Bitmap bitmap = null;
             HttpURLConnection connection = null;
@@ -71,7 +77,10 @@ public class ApiClient {
                 connection.setReadTimeout(12000);
                 connection.setInstanceFollowRedirects(true);
                 try (InputStream input = connection.getInputStream()) {
-                    bitmap = BitmapFactory.decodeStream(input);
+                    BitmapFactory.Options options = new BitmapFactory.Options();
+                    options.inSampleSize = 2;
+                    options.inPreferredConfig = Bitmap.Config.RGB_565;
+                    bitmap = BitmapFactory.decodeStream(input, null, options);
                 }
             } catch (Exception ignored) {
                 // A missing poster should not stop catalog browsing.
@@ -79,6 +88,7 @@ public class ApiClient {
                 if (connection != null) connection.disconnect();
             }
             Bitmap result = bitmap;
+            if (result != null) imageCache.put(imageUrl, result);
             main.post(() -> callback.onImage(result));
         });
     }
