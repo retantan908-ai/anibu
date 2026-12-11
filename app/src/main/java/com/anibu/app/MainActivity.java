@@ -69,9 +69,16 @@ public class MainActivity extends Activity {
         header.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout brandBox = new LinearLayout(this);
         brandBox.setOrientation(LinearLayout.VERTICAL);
-        TextView brand = text("♛ ANIBU", 25, 0xFFE9D9FF, true);
-        brand.setLetterSpacing(0.06f);
-        brandBox.addView(brand);
+        LinearLayout brandLine = new LinearLayout(this);
+        brandLine.setGravity(Gravity.CENTER_VERTICAL);
+        CrownMarkView brandMark = new CrownMarkView(this);
+        brandLine.addView(brandMark, new LinearLayout.LayoutParams(dp(30), dp(25)));
+        TextView brand = text("ANIBU", 25, 0xFFE9D9FF, true);
+        brand.setLetterSpacing(0.08f);
+        LinearLayout.LayoutParams brandTextParams = new LinearLayout.LayoutParams(-2, -2);
+        brandTextParams.leftMargin = dp(6);
+        brandLine.addView(brand, brandTextParams);
+        brandBox.addView(brandLine);
         TextView tagline = text("Anime • Friends • More", 10, 0xFFC5B4E5, false);
         brandBox.addView(tagline);
         header.addView(brandBox, new LinearLayout.LayoutParams(0, -2, 1));
@@ -87,9 +94,11 @@ public class MainActivity extends Activity {
         bp.leftMargin = dp(10);
         header.addView(bell, bp);
         bell.setOnClickListener(v -> showPlaceholder("Notifikasi", "Notifikasi akan aktif setelah akun Anibu dan backend komunitas tersedia."));
-        TextView avatar = text("♛", 22, 0xFFEAD8FF, true);
+        LinearLayout avatar = new LinearLayout(this);
         avatar.setGravity(Gravity.CENTER);
         avatar.setBackground(round(0xFF6E39C9, 30, 2, 0xFFD9BCFF));
+        CrownMarkView avatarMark = new CrownMarkView(this);
+        avatar.addView(avatarMark, new LinearLayout.LayoutParams(dp(27), dp(23)));
         LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(dp(46), dp(46));
         ap.leftMargin = dp(10);
         header.addView(avatar, ap);
@@ -158,9 +167,11 @@ public class MainActivity extends Activity {
         LinearLayout profileTop = new LinearLayout(this);
         profileTop.setGravity(Gravity.CENTER_VERTICAL);
         profileTop.setOrientation(LinearLayout.HORIZONTAL);
-        TextView avatar = text("♛", 31, 0xFFF2E7FF, true);
+        LinearLayout avatar = new LinearLayout(this);
         avatar.setGravity(Gravity.CENTER);
         avatar.setBackground(round(0xFF54249D, 50, 2, 0xFFD8B9FF));
+        CrownMarkView avatarMark = new CrownMarkView(this);
+        avatar.addView(avatarMark, new LinearLayout.LayoutParams(dp(43), dp(36)));
         profileTop.addView(avatar, new LinearLayout.LayoutParams(dp(68), dp(68)));
         LinearLayout user = new LinearLayout(this);
         user.setOrientation(LinearLayout.VERTICAL);
@@ -189,7 +200,14 @@ public class MainActivity extends Activity {
                 android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
                 new int[]{0xFF32145B, 0xFF17102B, 0xFF40206C}));
         hero.addView(text("WELCOME TO", 11, 0xFFE4D5FF, true));
-        hero.addView(text("ANIBU  ♛", 29, 0xFFD6B5FF, true));
+        LinearLayout heroBrand = new LinearLayout(this);
+        heroBrand.setGravity(Gravity.CENTER_VERTICAL);
+        heroBrand.addView(text("ANIBU", 29, 0xFFD6B5FF, true));
+        CrownMarkView heroCrown = new CrownMarkView(this);
+        LinearLayout.LayoutParams heroCrownParams = new LinearLayout.LayoutParams(dp(31), dp(25));
+        heroCrownParams.leftMargin = dp(8);
+        heroBrand.addView(heroCrown, heroCrownParams);
+        hero.addView(heroBrand);
         hero.addView(text("Your Ultimate Anime Hub", 13, Color.WHITE, false));
         addSpacer(12, hero);
         TextView explore = text("Explore Now   →", 12, Color.WHITE, true);
@@ -210,7 +228,7 @@ public class MainActivity extends Activity {
         lower.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout clan = glassCard();
         clan.setPadding(dp(12), dp(13), dp(12), dp(13));
-        clan.addView(text("♛  Clan Teratas", 13, Color.WHITE, true));
+        clan.addView(text("ANIBU  •  Clan Teratas", 13, Color.WHITE, true));
         addSpacer(10, clan);
         clan.addView(text("Fitur Clan", 16, 0xFFD7B7FF, true));
         clan.addView(text("Buat clan, undang teman, dan kumpulkan kontribusi bersama.", 10, MUTED, false));
@@ -603,9 +621,12 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
                 p.bottomMargin = dp(7);
                 content.addView(episodeRow, p);
-                episodeRow.setOnClickListener(v -> Toast.makeText(this,
-                        "Pemutar belum diaktifkan. Anibu hanya akan memutar video dari sumber yang memiliki izin pemutaran pihak ketiga.",
-                        Toast.LENGTH_LONG).show());
+                episodeRow.setOnClickListener(v -> {
+                    android.content.Intent intent = new android.content.Intent(this, PlayerActivity.class);
+                    intent.putExtra("slug", episodeSlug);
+                    intent.putExtra("title", title + " • " + episodeTitle);
+                    startActivity(intent);
+                });
             }
         });
     }
