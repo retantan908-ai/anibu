@@ -119,9 +119,9 @@ public class MainActivity extends Activity {
         nav.setGravity(Gravity.CENTER);
         nav.setOrientation(LinearLayout.HORIZONTAL);
         nav.setPadding(dp(8), dp(7), dp(8), dp(7));
-        nav.setBackground(round(0xE91C172B, 32, 1, 0x887E63B5));
+        nav.setBackground(round(0xE9161222, 30, 1, 0x997D62B4));
         nav.setElevation(dp(12));
-        LinearLayout.LayoutParams navParams = new LinearLayout.LayoutParams(-1, dp(76));
+        LinearLayout.LayoutParams navParams = new LinearLayout.LayoutParams(-1, dp(70));
         navParams.setMargins(dp(12), dp(3), dp(12), dp(12));
         root.addView(nav, navParams);
         addNavItem(nav, "⌂", "Beranda", "home", false);
@@ -135,19 +135,25 @@ public class MainActivity extends Activity {
         LinearLayout item = new LinearLayout(this);
         item.setGravity(Gravity.CENTER);
         item.setOrientation(LinearLayout.VERTICAL);
+        item.setPadding(dp(2), dp(2), dp(2), dp(2));
+        boolean selected = screen.equals(currentScreen);
         if (center) {
-            TextView icon = text(symbol, 29, Color.WHITE, true);
+            TextView icon = text("✦", 25, Color.WHITE, true);
             icon.setGravity(Gravity.CENTER);
-            icon.setBackground(round(0xFF7435D1, 27, 2, 0xFFE1C7FF));
-            icon.setElevation(dp(8));
-            item.addView(icon, new LinearLayout.LayoutParams(dp(52), dp(52)));
+            icon.setBackground(round(0xFF783CE0, 22, 1, 0xFFE1C7FF));
+            icon.setElevation(dp(7));
+            item.addView(icon, new LinearLayout.LayoutParams(dp(48), dp(44)));
         } else {
-            TextView icon = text(symbol, 23, 0xFFDCC7FF, true);
+            TextView icon = text(symbol, 21, selected ? 0xFFFFFFFF : 0xFFC8B8E5, true);
             icon.setGravity(Gravity.CENTER);
-            item.addView(icon, new LinearLayout.LayoutParams(-1, dp(31)));
-            TextView title = text(label, 10, 0xFFE4DDF1, false);
+            icon.setBackground(round(selected ? 0x667B4BC0 : 0x001C172B, 18, selected ? 1 : 0,
+                    selected ? 0x887D5AB5 : 0x001C172B));
+            item.addView(icon, new LinearLayout.LayoutParams(dp(48), dp(34)));
+            TextView title = text(label, 9, selected ? 0xFFFFFFFF : 0xFFB8ADC9, selected);
             title.setGravity(Gravity.CENTER);
-            item.addView(title);
+            LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(-1, dp(18));
+            titleParams.topMargin = dp(2);
+            item.addView(title, titleParams);
         }
         item.setOnClickListener(v -> {
             if ("home".equals(screen)) showHome();
