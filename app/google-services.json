@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "797710015915",
+    "project_id": "anibu-45997",
+    "storage_bucket": "anibu-45997.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:797710015915:android:8584666e59e8a35ab146ee",
+        "android_client_info": {
+          "package_name": "com.anibu.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCSP33juk4IMrw2grn5BDtpf4p1SUXzfYc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
