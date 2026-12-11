@@ -406,7 +406,7 @@ public class MainActivity extends Activity {
         addButton("‹  Kembali", () -> showExplore());
         addSpacer(12);
         addLoadingCard("Mengambil detail anime…");
-        String safeSlug = URLEncoder.encode(slug, StandardCharsets.UTF_8).replace("+", "%20");
+        String safeSlug = URLEncoder.encode(slug, "UTF-8").replace("+", "%20");
         api.get("/anime/stream/anime/" + safeSlug, (json, error) -> {
             if (!"detail".equals(currentScreen)) return;
             content.removeAllViews();
