@@ -59,23 +59,81 @@ public class PlayerActivity extends Activity {
  private void renderServers(){servers.removeAllViews();for(int i=0;i<links.size();i++){final int ix=i;String n=links.get(i).optString("server","Server "+(i+1));TextView chip=text(n,12,Color.WHITE,true);chip.setPadding(dp(15),dp(11),dp(15),dp(11));chip.setBackground(round(i==active?0xFF7134C8:0xFF211A35,i==active?0xFFE1C7FF:0xFF554273));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,-2);p.setMargins(dp(4),0,dp(7),0);servers.addView(chip,p);chip.setOnClickListener(v->playSource(ix));}}
  private boolean hls(String u,String s){String x=u.toLowerCase(Locale.ROOT),n=s.toLowerCase(Locale.ROOT);return x.contains(".m3u8")||x.contains("hls.php")||n.contains("gdrive");}
  private boolean direct(String u,String s){String x=u.toLowerCase(Locale.ROOT);return hls(u,s)||x.contains(".mp4")||x.contains(".mpd");}
+ private boolean isAnimeIndoEmbed(String url) {
+  try {
+   String host = android.net.Uri.parse(url).getHost();
+   return host != null && (host.equalsIgnoreCase("anime-indo.lol") || host.endsWith(".anime-indo.lol"));
+  } catch (Exception e) { return false; }
+ }
  private void playSource(int ix){
-  if(ix<0||ix>=links.size())return;active=ix;renderServers();JSONObject item=links.get(ix);String url=item.optString("url","").trim(),server=item.optString("server","Server "+(ix+1));
+  if(ix<0||ix>=links.size())return;
+  active=ix;renderServers();
+  JSONObject item=links.get(ix);
+  String url=item.optString("url","").trim();
+  String server=item.optString("server","Server "+(ix+1));
+  if(url.isEmpty()){setStatus("Tautan server kosong.");playNext(ix+1);return;}
   stopWeb();releasePlayer();
   if(direct(url,server)){
-   playerView.setVisibility(View.VISIBLE);setStatus("Menghubungkan ke "+server+"…");
-   try{player=new ExoPlayer.Builder(this).build();playerView.setPlayer(player);
+   playerView.setVisibility(View.VISIBLE);
+   setStatus("Menghubungkan ke "+server+"…");
+   try{
+    player=new ExoPlayer.Builder(this).build();
+    playerView.setPlayer(player);
     player.addListener(new Player.Listener(){
-     @Override public void onPlaybackStateChanged(int state){if(state==Player.STATE_BUFFERING)setStatus("Buffering "+server+"…");else if(state==Player.STATE_READY)setStatus("Memutar • "+server);}
-     @Override public void onPlayerError(PlaybackException e){setStatus("Server "+server+" gagal. Mencoba server berikutnya…");playNext(ix+1);}
+     @Override public void onPlaybackStateChanged(int state){
+      if(state==Player.STATE_BUFFERING)setStatus("Buffering "+server+"…");
+      else if(state==Player.STATE_READY)setStatus("Memutar • "+server);
+      else if(state==Player.STATE_ENDED)setStatus("Episode selesai.");
+     }
+     @Override public void onPlayerError(PlaybackException e){
+      setStatus("Server "+server+" tidak dapat diputar. Mencoba server berikutnya…");
+      playNext(ix+1);
+     }
     });
-    MediaItem.Builder m=new MediaItem.Builder().setUri(url);if(hls(url,server))m.setMimeType(MimeTypes.APPLICATION_M3U8);else if(url.toLowerCase(Locale.ROOT).contains(".mpd"))m.setMimeType(MimeTypes.APPLICATION_MPD);
-    player.setMediaItem(m.build());player.prepare();player.play();
+    MediaItem.Builder media=new MediaItem.Builder().setUri(url);
+    if(hls(url,server))media.setMimeType(MimeTypes.APPLICATION_M3U8);
+    else if(url.toLowerCase(Locale.ROOT).contains(".mpd"))media.setMimeType(MimeTypes.APPLICATION_MPD);
+    player.setMediaItem(media.build());
+    player.prepare();
+    player.play();
    }catch(Exception e){setStatus("Format server tidak didukung.");playNext(ix+1);}
   }else{
-   playerView.setVisibility(View.GONE);setStatus("Membuka pemutar "+server+"…");webView=new WebView(this);WebSettings w=webView.getSettings();w.setJavaScriptEnabled(true);w.setDomStorageEnabled(true);w.setMediaPlaybackRequiresUserGesture(false);webView.setWebChromeClient(new WebChromeClient());
-   webView.setWebViewClient(new WebViewClient(){@Override public void onPageFinished(WebView v,String u){setStatus("Jika video tidak muncul, coba server lain.");}@Override public void onReceivedError(WebView v,int c,String d,String u){setStatus("Embed gagal dimuat. Pilih server lain.");}});
-   webView.setBackgroundColor(Color.BLACK);webView.loadUrl(url);root.addView(webView,1,new LinearLayout.LayoutParams(-1,0,1));
+   playerView.setVisibility(View.GONE);
+   setStatus("Memuat pemutar "+server+"…");
+   webView=new WebView(this);
+   webView.setBackgroundColor(Color.BLACK);
+   webView.setLayerType(View.LAYER_TYPE_HARDWARE,null);
+   WebSettings settings=webView.getSettings();
+   settings.setJavaScriptEnabled(true);
+   settings.setDomStorageEnabled(true);
+   settings.setDatabaseEnabled(true);
+   settings.setMediaPlaybackRequiresUserGesture(false);
+   settings.setLoadsImagesAutomatically(true);
+   settings.setJavaScriptCanOpenWindowsAutomatically(false);
+   settings.setSupportMultipleWindows(false);
+   settings.setAllowFileAccess(false);
+   settings.setAllowContentAccess(true);
+   settings.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+   android.webkit.CookieManager cookies=android.webkit.CookieManager.getInstance();
+   cookies.setAcceptCookie(true);
+   cookies.setAcceptThirdPartyCookies(webView,true);
+   webView.setWebChromeClient(new WebChromeClient());
+   webView.setWebViewClient(new WebViewClient(){
+    @Override public void onPageFinished(WebView view,String loadedUrl){
+     setStatus("Pemutar siap. Tekan tombol Play pada video jika belum berjalan.");
+     cookies.flush();
+    }
+    @Override public void onReceivedError(WebView view,int code,String description,String failingUrl){
+     setStatus("Embed gagal dimuat ("+code+"). Coba server lain.");
+    }
+    @Override public void onReceivedHttpError(WebView view,android.webkit.WebResourceRequest request,android.webkit.WebResourceResponse response){
+     if(request.isForMainFrame())setStatus("Situs video menolak permintaan (HTTP "+response.getStatusCode()+").");
+    }
+   });
+   root.addView(webView,1,new LinearLayout.LayoutParams(-1,0,1));
+   java.util.HashMap<String,String> headers=new java.util.HashMap<>();
+   if(isAnimeIndoEmbed(url))headers.put("Referer","https://anime-indo.lol/");
+   webView.loadUrl(url,headers);
   }
  }
  private void playNext(int ix){if(ix>=links.size()){setStatus("Semua server gagal. Pilih server lain atau coba lagi nanti.");return;}playSource(ix);}
