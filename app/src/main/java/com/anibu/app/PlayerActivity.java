@@ -1,5 +1,4 @@
 package com.anibu.app;
-
 import android.app.Activity;
 import android.graphics.Color;
 import android.os.Bundle;
@@ -8,12 +7,14 @@ import android.view.View;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import android.widget.Toast;
 import android.webkit.WebView;
 import android.webkit.WebSettings;
 import android.webkit.WebChromeClient;
+import android.webkit.WebViewClient;
 import androidx.media3.common.MediaItem;
+import androidx.media3.common.MimeTypes;
 import androidx.media3.common.Player;
+import androidx.media3.common.PlaybackException;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.ui.PlayerView;
@@ -24,99 +25,63 @@ import java.util.Locale;
 
 @UnstableApi
 public class PlayerActivity extends Activity {
-    private final ApiClient api=new ApiClient();
-    private ExoPlayer player;
-    private PlayerView playerView;
-    private WebView webView;
-    private LinearLayout root, servers;
-    private final ArrayList<JSONObject> links=new ArrayList<>();
-    private String episodeTitle="Episode";
-    private int active=-1;
-
-    @Override protected void onCreate(Bundle state){
-        super.onCreate(state);
-        getWindow().setStatusBarColor(Color.rgb(9,7,17));
-        getWindow().setNavigationBarColor(Color.rgb(9,7,17));
-        episodeTitle=getIntent().getStringExtra("title");
-        if(episodeTitle==null)episodeTitle="Episode";
-        String slug=getIntent().getStringExtra("slug");
-        root=new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setBackgroundColor(0xFF090711);
-        setContentView(root);
-        TextView heading=text("‹   "+episodeTitle,18,Color.WHITE,true);
-        heading.setPadding(18,18,12,18); root.addView(heading);
-        heading.setOnClickListener(v->finish());
-        playerView=new PlayerView(this); playerView.setBackgroundColor(Color.BLACK);
-        root.addView(playerView,new LinearLayout.LayoutParams(-1,0,1));
-        TextView label=text("Pilih server video",14,0xFFDCC7FF,true);
-        label.setPadding(16,14,16,8); root.addView(label);
-        HorizontalScrollView scroll=new HorizontalScrollView(this);
-        servers=new LinearLayout(this); servers.setOrientation(LinearLayout.HORIZONTAL); servers.setPadding(12,4,12,12);
-        scroll.addView(servers); root.addView(scroll,new LinearLayout.LayoutParams(-1,-2));
-        api.get("/anime/stream/episode/"+slug,(json,error)->{
-            if(error!=null||json==null){Toast.makeText(this,"Link episode gagal dimuat. Coba lagi.",Toast.LENGTH_LONG).show();return;}
-            JSONObject data=json.optJSONObject("data"); if(data==null)data=json;
-            JSONArray arr=data.optJSONArray("stream_links");
-            if(arr==null||arr.length()==0){Toast.makeText(this,"Belum ada server video.",Toast.LENGTH_LONG).show();return;}
-            for(int i=0;i<arr.length();i++){JSONObject item=arr.optJSONObject(i);if(item!=null&&!item.optString("url","").isEmpty())links.add(item);}
-            renderServers();
-            playNextPlayable(0);
-        });
-    }
-    private void renderServers(){
-        servers.removeAllViews();
-        for(int i=0;i<links.size();i++){
-            final int index=i; String name=links.get(i).optString("server","Server "+(i+1));
-            TextView chip=text(name,12,Color.WHITE,true); chip.setPadding(16,12,16,12);
-            chip.setBackground(round(0xFF2A2040,22,0xFF7655A5));
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,-2);p.setMargins(4,0,7,0);servers.addView(chip,p);
-            chip.setOnClickListener(v->playSource(index));
-        }
-    }
-    private void playNextPlayable(int start){
-        for(int i=start;i<links.size();i++){
-            String url=links.get(i).optString("url","");
-            if(isDirect(url)){playSource(i);return;}
-        }
-        if(!links.isEmpty())playSource(0);
-    }
-    private boolean isDirect(String url){
-        String u=url.toLowerCase(Locale.ROOT);
-        return u.contains(".m3u8")||u.contains(".mp4")||u.contains(".mpd")||u.contains("hls.php");
-    }
-    private void playSource(int index){
-        if(index<0||index>=links.size())return;
-        active=index; String url=links.get(index).optString("url","");
-        if(isDirect(url)){
-            stopWeb();
-            try{
-                if(player!=null){player.release();player=null;}
-                player=new ExoPlayer.Builder(this).build(); playerView.setPlayer(player); playerView.setVisibility(View.VISIBLE);
-                player.addListener(new Player.Listener(){
-                    @Override public void onPlayerError(androidx.media3.common.PlaybackException error){
-                        Toast.makeText(PlayerActivity.this,"Server gagal diputar. Mencoba server berikutnya…",Toast.LENGTH_SHORT).show();
-                        playNextPlayable(active+1);
-                    }
-                });
-                player.setMediaItem(MediaItem.fromUri(url));player.prepare();player.play();
-            }catch(Exception e){Toast.makeText(this,"Format video tidak didukung server ini.",Toast.LENGTH_LONG).show();}
-        }else{
-            releasePlayer(); playerView.setVisibility(View.GONE);
-            if(webView!=null){root.removeView(webView);webView.destroy();}
-            webView=new WebView(this); WebSettings settings=webView.getSettings();
-            settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);settings.setMediaPlaybackRequiresUserGesture(false);
-            webView.setWebChromeClient(new WebChromeClient());
-            webView.setBackgroundColor(Color.BLACK);webView.loadUrl(url);
-            root.addView(webView,1,new LinearLayout.LayoutParams(-1,0,1));
-        }
-    }
-    private void stopWeb(){if(webView!=null){root.removeView(webView);webView.destroy();webView=null;}}
-    private void releasePlayer(){if(player!=null){player.release();player=null;}playerView.setPlayer(null);}
-    private TextView text(String value,int size,int color,boolean bold){
-        TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(null,1);t.setGravity(Gravity.CENTER_VERTICAL);return t;
-    }
-    private android.graphics.drawable.GradientDrawable round(int color,int radius,int stroke){
-        android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable();d.setColor(color);d.setCornerRadius(radius);d.setStroke(1,stroke);return d;
-    }
-    @Override protected void onStop(){super.onStop();if(player!=null)player.pause();}
-    @Override protected void onDestroy(){releasePlayer();stopWeb();super.onDestroy();}
+ private final ApiClient api=new ApiClient();
+ private ExoPlayer player; private PlayerView playerView; private WebView webView;
+ private LinearLayout root,servers; private TextView status;
+ private final ArrayList<JSONObject> links=new ArrayList<>(); private String episodeTitle="Episode"; private int active=-1;
+ @Override protected void onCreate(Bundle state){
+  super.onCreate(state); getWindow().setStatusBarColor(0xFF090711);getWindow().setNavigationBarColor(0xFF090711);
+  episodeTitle=getIntent().getStringExtra("title");if(episodeTitle==null)episodeTitle="Episode";
+  String slug=getIntent().getStringExtra("slug");
+  root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(0xFF090711);
+  root.setPadding(0,systemBar("status_bar_height"),0,systemBar("navigation_bar_height"));setContentView(root);
+  TextView heading=text("‹   "+episodeTitle,16,Color.WHITE,true);heading.setMaxLines(2);heading.setEllipsize(android.text.TextUtils.TruncateAt.END);
+  heading.setPadding(dp(16),dp(10),dp(14),dp(10));root.addView(heading);heading.setOnClickListener(v->finish());
+  playerView=new PlayerView(this);playerView.setUseController(true);playerView.setBackgroundColor(Color.BLACK);
+  root.addView(playerView,new LinearLayout.LayoutParams(-1,0,1));
+  status=text("Memuat server video…",13,0xFFDCC7FF,false);status.setPadding(dp(16),dp(8),dp(16),dp(8));root.addView(status);
+  TextView label=text("PILIH SERVER VIDEO",13,0xFFDCC7FF,true);label.setPadding(dp(16),dp(8),dp(16),dp(6));root.addView(label);
+  HorizontalScrollView scroll=new HorizontalScrollView(this);scroll.setHorizontalScrollBarEnabled(false);
+  servers=new LinearLayout(this);servers.setOrientation(LinearLayout.HORIZONTAL);servers.setPadding(dp(12),dp(4),dp(12),dp(12));scroll.addView(servers);root.addView(scroll);
+  if(slug==null||slug.trim().isEmpty()){setStatus("Slug episode tidak ditemukan.");return;}
+  api.get("/anime/stream/episode/"+slug,(json,error)->{
+   if(isFinishing())return;if(error!=null||json==null){setStatus("Gagal mengambil server. Periksa koneksi lalu coba lagi.");return;}
+   JSONObject data=json.optJSONObject("data");if(data==null)data=json;JSONArray arr=data.optJSONArray("stream_links");
+   if(arr==null||arr.length()==0){setStatus("API tidak menyediakan server untuk episode ini.");return;}
+   for(int i=0;i<arr.length();i++){JSONObject item=arr.optJSONObject(i);if(item!=null&&!item.optString("url","").trim().isEmpty())links.add(item);}
+   if(links.isEmpty()){setStatus("Tidak ada tautan server yang valid.");return;}renderServers();playSource(0);
+  });
+ }
+ private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
+ private int systemBar(String n){int id=getResources().getIdentifier(n,"dimen","android");return id>0?getResources().getDimensionPixelSize(id):dp(24);}
+ private void setStatus(String s){status.setText(s);}
+ private TextView text(String s,int z,int c,boolean b){TextView t=new TextView(this);t.setText(s);t.setTextSize(z);t.setTextColor(c);if(b)t.setTypeface(null,1);t.setGravity(Gravity.CENTER_VERTICAL);return t;}
+ private void renderServers(){servers.removeAllViews();for(int i=0;i<links.size();i++){final int ix=i;String n=links.get(i).optString("server","Server "+(i+1));TextView chip=text(n,12,Color.WHITE,true);chip.setPadding(dp(15),dp(11),dp(15),dp(11));chip.setBackground(round(i==active?0xFF7134C8:0xFF211A35,i==active?0xFFE1C7FF:0xFF554273));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,-2);p.setMargins(dp(4),0,dp(7),0);servers.addView(chip,p);chip.setOnClickListener(v->playSource(ix));}}
+ private boolean hls(String u,String s){String x=u.toLowerCase(Locale.ROOT),n=s.toLowerCase(Locale.ROOT);return x.contains(".m3u8")||x.contains("hls.php")||n.contains("gdrive");}
+ private boolean direct(String u,String s){String x=u.toLowerCase(Locale.ROOT);return hls(u,s)||x.contains(".mp4")||x.contains(".mpd");}
+ private void playSource(int ix){
+  if(ix<0||ix>=links.size())return;active=ix;renderServers();JSONObject item=links.get(ix);String url=item.optString("url","").trim(),server=item.optString("server","Server "+(ix+1));
+  stopWeb();releasePlayer();
+  if(direct(url,server)){
+   playerView.setVisibility(View.VISIBLE);setStatus("Menghubungkan ke "+server+"…");
+   try{player=new ExoPlayer.Builder(this).build();playerView.setPlayer(player);
+    player.addListener(new Player.Listener(){
+     @Override public void onPlaybackStateChanged(int state){if(state==Player.STATE_BUFFERING)setStatus("Buffering "+server+"…");else if(state==Player.STATE_READY)setStatus("Memutar • "+server);}
+     @Override public void onPlayerError(PlaybackException e){setStatus("Server "+server+" gagal. Mencoba server berikutnya…");playNext(ix+1);}
+    });
+    MediaItem.Builder m=new MediaItem.Builder().setUri(url);if(hls(url,server))m.setMimeType(MimeTypes.APPLICATION_M3U8);else if(url.toLowerCase(Locale.ROOT).contains(".mpd"))m.setMimeType(MimeTypes.APPLICATION_MPD);
+    player.setMediaItem(m.build());player.prepare();player.play();
+   }catch(Exception e){setStatus("Format server tidak didukung.");playNext(ix+1);}
+  }else{
+   playerView.setVisibility(View.GONE);setStatus("Membuka pemutar "+server+"…");webView=new WebView(this);WebSettings w=webView.getSettings();w.setJavaScriptEnabled(true);w.setDomStorageEnabled(true);w.setMediaPlaybackRequiresUserGesture(false);webView.setWebChromeClient(new WebChromeClient());
+   webView.setWebViewClient(new WebViewClient(){@Override public void onPageFinished(WebView v,String u){setStatus("Jika video tidak muncul, coba server lain.");}@Override public void onReceivedError(WebView v,int c,String d,String u){setStatus("Embed gagal dimuat. Pilih server lain.");}});
+   webView.setBackgroundColor(Color.BLACK);webView.loadUrl(url);root.addView(webView,1,new LinearLayout.LayoutParams(-1,0,1));
+  }
+ }
+ private void playNext(int ix){if(ix>=links.size()){setStatus("Semua server gagal. Pilih server lain atau coba lagi nanti.");return;}playSource(ix);}
+ private void stopWeb(){if(webView!=null){webView.stopLoading();webView.destroy();if(webView.getParent()==root)root.removeView(webView);webView=null;}}
+ private void releasePlayer(){if(player!=null){player.release();player=null;}if(playerView!=null)playerView.setPlayer(null);}
+ private android.graphics.drawable.GradientDrawable round(int c,int s){android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable();d.setColor(c);d.setCornerRadius(dp(22));d.setStroke(dp(1),s);return d;}
+ @Override protected void onStop(){super.onStop();if(player!=null)player.pause();}
+ @Override protected void onDestroy(){releasePlayer();stopWeb();super.onDestroy();}
 }
