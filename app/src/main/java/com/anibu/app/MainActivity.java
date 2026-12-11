@@ -12,6 +12,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -94,11 +95,11 @@ public class MainActivity extends Activity {
         bp.leftMargin = dp(10);
         header.addView(bell, bp);
         bell.setOnClickListener(v -> showPlaceholder("Notifikasi", "Notifikasi akan aktif setelah akun Anibu dan backend komunitas tersedia."));
-        LinearLayout avatar = new LinearLayout(this);
-        avatar.setGravity(Gravity.CENTER);
+        FrameLayout avatar = new FrameLayout(this);
         avatar.setBackground(round(0xFF6E39C9, 30, 2, 0xFFD9BCFF));
-        CrownMarkView avatarMark = new CrownMarkView(this);
-        avatar.addView(avatarMark, new LinearLayout.LayoutParams(dp(27), dp(23)));
+        avatar.addView(new ProfileAvatarView(this), new FrameLayout.LayoutParams(-1,-1));
+        CrownMarkView crownBadge = new CrownMarkView(this);
+        avatar.addView(crownBadge,new FrameLayout.LayoutParams(dp(17),dp(14),Gravity.END|Gravity.BOTTOM));
         LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(dp(46), dp(46));
         ap.leftMargin = dp(10);
         header.addView(avatar, ap);
@@ -167,11 +168,11 @@ public class MainActivity extends Activity {
         LinearLayout profileTop = new LinearLayout(this);
         profileTop.setGravity(Gravity.CENTER_VERTICAL);
         profileTop.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout avatar = new LinearLayout(this);
-        avatar.setGravity(Gravity.CENTER);
+        FrameLayout avatar = new FrameLayout(this);
         avatar.setBackground(round(0xFF54249D, 50, 2, 0xFFD8B9FF));
-        CrownMarkView avatarMark = new CrownMarkView(this);
-        avatar.addView(avatarMark, new LinearLayout.LayoutParams(dp(43), dp(36)));
+        avatar.addView(new ProfileAvatarView(this),new FrameLayout.LayoutParams(-1,-1));
+        CrownMarkView crownBadge = new CrownMarkView(this);
+        avatar.addView(crownBadge,new FrameLayout.LayoutParams(dp(21),dp(17),Gravity.END|Gravity.BOTTOM));
         profileTop.addView(avatar, new LinearLayout.LayoutParams(dp(68), dp(68)));
         LinearLayout user = new LinearLayout(this);
         user.setOrientation(LinearLayout.VERTICAL);
@@ -193,12 +194,19 @@ public class MainActivity extends Activity {
         addCardToContent(profile);
 
         addSpacer(15);
-        LinearLayout hero = glassCard();
-        hero.setPadding(dp(16), dp(18), dp(16), dp(18));
-        hero.setMinimumHeight(dp(158));
+        FrameLayout heroFrame = new FrameLayout(this);
+        heroFrame.setBackground(round(0xFF281247,22,1,0x886E55A4));
+        heroFrame.setMinimumHeight(dp(185));
+        LinearLayout hero = new LinearLayout(this);
+        hero.setOrientation(LinearLayout.VERTICAL);
+        hero.setPadding(dp(18),dp(18),dp(18),dp(18));
         hero.setBackground(new android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                new int[]{0xFF32145B, 0xFF17102B, 0xFF40206C}));
+                new int[]{0xEE32145B,0xDD17102B,0xAA40206C}));
+        heroFrame.addView(hero,new FrameLayout.LayoutParams(-1,-1));
+        ProfileAvatarView heroArt=new ProfileAvatarView(this);
+        FrameLayout.LayoutParams artParams=new FrameLayout.LayoutParams(dp(142),dp(168),Gravity.END|Gravity.CENTER_VERTICAL);
+        artParams.rightMargin=dp(4);heroFrame.addView(heroArt,artParams);
         hero.addView(text("WELCOME TO", 11, 0xFFE4D5FF, true));
         LinearLayout heroBrand = new LinearLayout(this);
         heroBrand.setGravity(Gravity.CENTER_VERTICAL);
@@ -215,7 +223,7 @@ public class MainActivity extends Activity {
         explore.setBackground(round(0xFF843BEA, 22, 1, 0xFFCFAEFF));
         hero.addView(explore, new LinearLayout.LayoutParams(-2, -2));
         explore.setOnClickListener(v -> showExplore());
-        addCardToContent(hero);
+        addCardToContent(heroFrame);
 
         addSpacer(18);
         sectionTitle("✦  Trending Anime");
