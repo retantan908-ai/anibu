@@ -4,23 +4,34 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.TextView;
-
-import org.json.JSONObject;
 
 import java.util.ArrayList;
-import java.util.HashSet;
+import java.util.Locale;
 
-/** Anime of one genre; "next page" now really appends instead of replacing page 1. */
+/**
+ * Anime of one genre, type or status, filtered from the loaded catalog.
+ * Genre slugs may be prefixed "type:" or "status:".
+ */
 final class GenreScreen extends Screen {
     private final Genre genre;
-    private LinearLayout list;
-    private int page = 0;
-    private boolean loading;
-    private final HashSet<String> seen = new HashSet<>();
-    private View moreBtn;
 
     GenreScreen(MainActivity a, Genre g) { super(a); genre = g; }
+
+    static ArrayList<Anime> filter(Genre g) {
+        ArrayList<Anime> out = new ArrayList<>();
+        String key = g.title.toLowerCase(Locale.ROOT);
+        for (Anime a : Catalog.all) {
+            boolean hit;
+            if (g.slug.startsWith("type:")) hit = a.type.toLowerCase(Locale.ROOT).equals(key);
+            else if (g.slug.startsWith("status:")) hit = a.status.toLowerCase(Locale.ROOT).equals(key);
+            else {
+                hit = false;
+                for (String n : a.genres) if (n.toLowerCase(Locale.ROOT).equals(key)) { hit = true; break; }
+            }
+            if (hit) out.add(a);
+        }
+        return out;
+    }
 
     @Override View create() {
         ScrollView sv = new ScrollView(act);
@@ -30,47 +41,24 @@ final class GenreScreen extends Screen {
         col.setPadding(0, Ui.dp(2), 0, Ui.dp(16));
         sv.addView(col, new ViewGroup.LayoutParams(-1, -2));
         col.addView(Rows.topBar(act, genre.title, true));
-        list = new LinearLayout(act);
+        LinearLayout list = new LinearLayout(act);
         list.setOrientation(LinearLayout.VERTICAL);
         list.setPadding(Ui.dp(16), Ui.dp(4), Ui.dp(16), 0);
         col.addView(list, new LinearLayout.LayoutParams(-1, -2));
-        loadNext();
-        return sv;
-    }
-
-    private void loadNext() {
-        if (loading) return;
-        loading = true;
-        if (moreBtn != null) { list.removeView(moreBtn); moreBtn = null; }
-        final TextView wait = Rows.note(act, "Memuat anime…");
-        list.addView(wait);
-        final int p = page + 1;
-        String slug = genre.slug.replaceAll("[^A-Za-z0-9._~-]", "");
-        ApiClient.shared().get("/anime/stream/genres/" + slug + "/" + p, 5 * 60 * 1000L, new ApiClient.JsonCallback() {
-            @Override public void onResult(JSONObject json, Exception e) {
-                loading = false;
-                list.removeView(wait);
-                if (e != null || json == null) {
-                    list.addView(Rows.note(act, "Genre gagal dimuat: " + (e == null ? "respons kosong" : e.getMessage())));
-                    moreBtn = Rows.button(act, "Coba lagi", new Runnable() {
-                        @Override public void run() { list.removeView(moreBtn); moreBtn = null; loadNext(); }
-                    });
-                    list.addView(moreBtn);
-                    return;
-                }
-                page = p;
-                ArrayList<Anime> res = new ArrayList<>();
-                Anime.collect(json.opt("data") != null ? json.opt("data") : json, res, seen, 0);
-                for (Anime a : res) list.addView(Rows.animeRow(act, a));
-                if (res.isEmpty()) {
-                    list.addView(Rows.note(act, p == 1 ? "Belum ada anime di genre ini." : "Sudah sampai halaman terakhir."));
-                } else {
-                    moreBtn = Rows.softButton(act, "Muat halaman berikutnya", new Runnable() {
-                        @Override public void run() { loadNext(); }
-                    });
-                    list.addView(moreBtn);
-                }
+        ArrayList<Anime> res = filter(genre);
+        if (res.isEmpty()) list.addView(Rows.note(act, "Belum ada anime di kategori ini."));
+        for (int i = 0; i < res.size(); i += 3) {
+            LinearLayout row = new LinearLayout(act);
+            for (int k = 0; k < 3; k++) {
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dp(190), 1);
+                lp.setMargins(Ui.dp(4), 0, Ui.dp(4), 0);
+                if (i + k < res.size()) row.addView(Rows.posterCard(act, res.get(i + k)), lp);
+                else row.addView(new View(act), lp);
             }
-        });
+            LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
+            rp.bottomMargin = Ui.dp(10);
+            list.addView(row, rp);
+        }
+        return sv;
     }
 }

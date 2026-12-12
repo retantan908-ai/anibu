@@ -140,7 +140,7 @@ final class ChatScreen extends Screen {
             LinearLayout bubble = new LinearLayout(act);
             bubble.setOrientation(LinearLayout.VERTICAL);
             bubble.setPadding(Ui.dp(12), Ui.dp(8), Ui.dp(12), Ui.dp(8));
-            bubble.setBackground(Ui.round(mine ? 0xFF4A2A9A : 0xDD231B3D, 16, 1, mine ? 0xFF8F5BFF : 0x554F3C70));
+            bubble.setBackground(mine ? Ui.round(0xE04A2A9A, 16, 1, 0xFF8F5BFF) : Ui.glass(16, false));
             String who = m.clan.isEmpty() ? m.name : m.clan + "|" + m.name;
             if (!mine) bubble.addView(Ui.text(act, who, 12, 0xFFB48CFF, true));
             TextView body = Ui.text(act, m.text, 14, Color.WHITE, false);

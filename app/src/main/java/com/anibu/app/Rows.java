@@ -46,7 +46,7 @@ final class Rows {
         LinearLayout card = new LinearLayout(act);
         card.setGravity(Gravity.CENTER_VERTICAL);
         card.setPadding(Ui.dp(10), Ui.dp(10), Ui.dp(12), Ui.dp(10));
-        card.setBackground(Ui.round(0xCC1E1836, 18, 1, 0x553F3458));
+        card.setBackground(Ui.glass(18, false));
         ImageView poster = new ImageView(act);
         poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
         poster.setBackground(Ui.grad(new int[]{0xFF3B1C78, 0xFF140C2A},
@@ -120,7 +120,7 @@ final class Rows {
 
     static TextView softButton(Context c, String label, final Runnable click) {
         TextView b = button(c, label, click);
-        b.setBackground(Ui.round(0xCC2A2144, 16, 1, 0x665B4B78));
+        b.setBackground(Ui.glass(16, false));
         return b;
     }
 

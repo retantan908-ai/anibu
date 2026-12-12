@@ -335,7 +335,7 @@ public class AdminActivity extends Activity {
     // ------------------------------------------------------------------ users
 
     private void tabUsers() {
-        final EditText q = field("Username (persis) atau email", InputType.TYPE_CLASS_TEXT);
+        final EditText q = field("ID, username (persis) atau email", InputType.TYPE_CLASS_TEXT);
         content.addView(q);
         final LinearLayout results = new LinearLayout(this);
         results.setOrientation(LinearLayout.VERTICAL);
@@ -343,7 +343,8 @@ public class AdminActivity extends Activity {
             @Override public void run() {
                 String s = q.getText().toString().trim();
                 if (s.isEmpty()) return;
-                Query query = s.contains("@") ? Session.db.collection("users").whereEqualTo("email", s)
+                Query query = s.matches("\\d{1,9}") ? Session.db.collection("users").whereEqualTo("numId", Long.parseLong(s))
+                        : s.contains("@") ? Session.db.collection("users").whereEqualTo("email", s)
                         : Session.db.collection("users").whereEqualTo("username", s);
                 query.limit(5).get().addOnCompleteListener(t -> {
                     results.removeAllViews();
@@ -360,7 +361,7 @@ public class AdminActivity extends Activity {
         final DocumentReference ref = d.getReference();
         LinearLayout c = card();
         c.addView(Ui.text(this, d.getString("username") + "  •  " + d.getString("email"), 14, Color.WHITE, true));
-        c.addView(Ui.text(this, "uid: " + d.getId(), 10.5f, Ui.MUTED, false));
+        c.addView(Ui.text(this, "ID: " + (d.getLong("numId") == null ? "—" : d.getLong("numId")) + "   •   uid: " + d.getId(), 10.5f, Ui.MUTED, false));
         boolean verified = Boolean.TRUE.equals(d.getBoolean("verified"));
         boolean banned = Boolean.TRUE.equals(d.getBoolean("banned"));
         c.addView(Ui.text(this, "Centang: " + (verified ? "ya" : "tidak") + "  •  Diblokir chat: " + (banned ? "ya" : "tidak"),

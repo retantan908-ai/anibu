@@ -601,6 +601,7 @@ public class PlayerActivity extends Activity {
 
     /** Counts one view per episode start; powers the Trending numbers on the home screen. */
     private void recordView() {
+        if (!viewed && !animeSlug.isEmpty()) History.save(this, animeSlug, animeTitle, animePoster, index < titles.length ? titles[index] : "");
         if (viewed || animeSlug.isEmpty() || !Session.available || !Session.loggedIn()) return;
         viewed = true;
         String id = animeSlug.replaceAll("[^A-Za-z0-9._~-]", "");

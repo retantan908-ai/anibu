@@ -13,7 +13,7 @@ final class Session {
     static final class Profile {
         String uid = "", username = "", email = "", bio = "", clanTag = "", border = "";
         java.util.ArrayList<String> ownedBorders = new java.util.ArrayList<>();
-        long exp, anicoin, points;
+        long exp, anicoin, points, numId;
         boolean verified, banned;
 
         int level() { return (int) (1 + exp / 300); }
@@ -100,9 +100,11 @@ final class Session {
                             p.verified = Boolean.TRUE.equals(s.getBoolean("verified"));
                             p.banned = Boolean.TRUE.equals(s.getBoolean("banned"));
                             p.border = nz(s.getString("border"), "");
+                            p.numId = num(s.getLong("numId"));
                             Object ob = s.get("ownedBorders");
                             if (ob instanceof java.util.List) for (Object o : (java.util.List<?>) ob) if (o != null) p.ownedBorders.add(String.valueOf(o));
                             me = p;
+                            maybeAllocateId(uid);
                         }
                         fire();
                     }
@@ -113,6 +115,7 @@ final class Session {
                         role = (s != null && s.exists()) ? nz(s.getString("role"), "") : "";
                         roleLoaded = s != null && e == null;
                         if (roleLoaded && role.isEmpty()) claimSuperAdmin(uid);
+                        maybeAllocateId(uid);
                         fire();
                     }
                 });
@@ -129,6 +132,42 @@ final class Session {
                     }
                 });
         fire();
+    }
+
+    private static boolean allocating;
+
+    /**
+     * Every account gets a running number (ID). ID 1 is reserved for the Super Admin: the counter document
+     * can only be created by a super admin, so nobody else can take 1 first.
+     */
+    private static void maybeAllocateId(final String uid) {
+        if (allocating || db == null || me == null || me.numId > 0 || !roleLoaded) return;
+        allocating = true;
+        final com.google.firebase.firestore.DocumentReference counter = db.collection("meta").document("counter");
+        final com.google.firebase.firestore.DocumentReference userRef = db.collection("users").document(uid);
+        db.runTransaction(new com.google.firebase.firestore.Transaction.Function<Void>() {
+            @Override public Void apply(com.google.firebase.firestore.Transaction tr)
+                    throws com.google.firebase.firestore.FirebaseFirestoreException {
+                DocumentSnapshot c = tr.get(counter);
+                DocumentSnapshot u = tr.get(userRef);
+                if (u.getLong("numId") != null) return null;
+                long next;
+                if (!c.exists()) {
+                    if (!isSuper()) throw new com.google.firebase.firestore.FirebaseFirestoreException(
+                            "counter belum dibuat", com.google.firebase.firestore.FirebaseFirestoreException.Code.ABORTED);
+                    next = 1;
+                    java.util.Map<String, Object> m = new java.util.HashMap<>();
+                    m.put("next", 2L);
+                    tr.set(counter, m);
+                } else {
+                    Long n = c.getLong("next");
+                    next = n == null ? 1 : n;
+                    tr.update(counter, "next", next + 1);
+                }
+                tr.update(userRef, "numId", next);
+                return null;
+            }
+        }).addOnCompleteListener(t -> allocating = false);
     }
 
     private static boolean claiming;

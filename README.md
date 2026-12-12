@@ -58,3 +58,10 @@ GitHub Actions builds a debug APK on each push to `main` (Actions > Build Anibu 
 
 - Video: `/api/episode/:id` → `data.stream[].video_data[]` (MP4 langsung, 720p dulu lalu 480p/1080p/360p; server lain jadi cadangan otomatis).
 - Buat clan (tag, nama, deskripsi, foto), gabung, dan keluar dari clan (Beranda → Clan). Publish ulang `firestore.rules`.
+
+## v0.6.0
+
+- Navigasi bawah dan kartu bergaya liquid glass. Beranda: Genre/Katalog, Lanjutkan Nonton (riwayat lokal), jadwal hari ini, Anime Terbaru.
+- ID akun berurutan. Super Admin selalu ID 1 (counter `meta/counter` hanya bisa dibuat Super Admin). Cari pengguna di Admin Panel dengan ID.
+- Tombol Admin Panel ada paling bawah di Profil.
+- Publish ulang `firestore.rules`, lalu login dengan akun Super Admin lebih dulu supaya dapat ID 1.

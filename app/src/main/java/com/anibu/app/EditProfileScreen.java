@@ -172,7 +172,7 @@ final class EditProfileScreen extends Screen {
                 if (answered[0]) return;
                 saving = false;
                 saveBtn.setText("Simpan");
-                alert("Tidak ada respons dari server. Periksa koneksi internet, lalu coba lagi.");
+                diagnose();
             }
         };
         h.postDelayed(timeout, 15000);
@@ -189,6 +189,21 @@ final class EditProfileScreen extends Screen {
                         ? "\n\nPublish firestore.rules terbaru di Firebase Console dulu, lalu coba lagi." : ""));
             }
         });
+    }
+
+    /** The save did not get an answer: test whether the Firestore server is reachable at all. */
+    private void diagnose() {
+        Session.db.collection("users").document(Session.uid()).get(com.google.firebase.firestore.Source.SERVER)
+                .addOnCompleteListener(t -> {
+                    if (t.isSuccessful()) {
+                        alert("Server Firebase terjangkau, tetapi penyimpanan belum dikonfirmasi. Perubahan sudah antre dan akan "
+                                + "tersimpan otomatis. Jika tidak berubah setelah beberapa saat, publish firestore.rules terbaru.");
+                    } else {
+                        alert("Server Firebase tidak terjangkau dari jaringan ini: "
+                                + (t.getException() == null ? "" : t.getException().getMessage())
+                                + "\n\nCoba ganti jaringan (WiFi/data), matikan VPN/DNS khusus, lalu coba lagi.");
+                    }
+                });
     }
 
     private void alert(String msg) {

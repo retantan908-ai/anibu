@@ -50,6 +50,7 @@ final class HomeScreen extends Screen {
     private int notifCount;
     private long statsAt, clansAt, notifAt;
     private boolean visible;
+    private HomeExtras extras;
 
     HomeScreen(MainActivity a) { super(a); }
 
@@ -71,7 +72,7 @@ final class HomeScreen extends Screen {
         @Override public void run() { renderChat(); }
     };
     private final Runnable onCatalog = new Runnable() {
-        @Override public void run() { rebuildTrending(); }
+        @Override public void run() { rebuildTrending(); if (extras != null) extras.refresh(); }
     };
 
     // ----------------------------------------------------------------- build
@@ -89,6 +90,7 @@ final class HomeScreen extends Screen {
         buildProfileCard();
         buildBanner();
         buildTrendingSection();
+        extras = new HomeExtras(act, col);
         buildBottomCards();
         return sv;
     }
@@ -747,6 +749,7 @@ final class HomeScreen extends Screen {
         renderProfile();
         renderChat();
         rebuildTrending();
+        if (extras != null) extras.refresh();
         setSlide(slide, false);
         loadStats();
         loadClans();

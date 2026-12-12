@@ -47,7 +47,7 @@ final class ProfileScreen extends Screen {
             card.setOrientation(LinearLayout.VERTICAL);
             card.setGravity(Gravity.CENTER_HORIZONTAL);
             card.setPadding(Ui.dp(20), Ui.dp(24), Ui.dp(20), Ui.dp(20));
-            card.setBackground(Ui.round(0xD9211A35, 22, 1, Ui.STROKE));
+            card.setBackground(Ui.glass(22, false));
             card.addView(new ProfileAvatarView(act), new LinearLayout.LayoutParams(Ui.dp(84), Ui.dp(84)));
             TextView t = Ui.text(act, "Selamat datang di Anibu", 19, Color.WHITE, true);
             t.setPadding(0, Ui.dp(14), 0, Ui.dp(4));
@@ -68,7 +68,7 @@ final class ProfileScreen extends Screen {
         LinearLayout card = new LinearLayout(act);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(Ui.dp(16), Ui.dp(16), Ui.dp(16), Ui.dp(16));
-        card.setBackground(Ui.round(0xD9211A35, 22, 1, Ui.STROKE));
+        card.setBackground(Ui.glass(22, false));
         LinearLayout top = new LinearLayout(act);
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.addView(new AvatarView(act, 84).bind(p.username, Session.photo, p.border), new LinearLayout.LayoutParams(Ui.dp(84), Ui.dp(84)));
@@ -84,7 +84,7 @@ final class ProfileScreen extends Screen {
             nameRow.addView(new IconView(act, IconView.CHECK, Color.WHITE), vp);
         }
         info.addView(nameRow);
-        String sub = "Lv. " + p.level() + (p.clanTag.isEmpty() ? "" : "  •  " + p.clanTag);
+        String sub = "ID " + (p.numId > 0 ? String.valueOf(p.numId) : "—") + "  •  Lv. " + p.level() + (p.clanTag.isEmpty() ? "" : "  •  " + p.clanTag);
         info.addView(Ui.text(act, sub, 13, 0xFFD2C2F0, false));
         TextView mail = Ui.text(act, p.email, 11.5f, Ui.MUTED, false);
         mail.setPadding(0, Ui.dp(3), 0, 0);
@@ -128,14 +128,14 @@ final class ProfileScreen extends Screen {
         box.addView(Rows.softButton(act, "Kirim saran ke admin", new Runnable() {
             @Override public void run() { suggest(); }
         }));
+        box.addView(Rows.softButton(act, "Keluar", new Runnable() {
+            @Override public void run() { Session.auth.signOut(); Ui.toast(act, "Kamu sudah keluar."); }
+        }));
         if (Session.isStaff()) {
             box.addView(Rows.softButton(act, "Buka Admin Panel", new Runnable() {
                 @Override public void run() { act.startActivity(new android.content.Intent(act, AdminActivity.class)); }
             }));
         }
-        box.addView(Rows.softButton(act, "Keluar", new Runnable() {
-            @Override public void run() { Session.auth.signOut(); Ui.toast(act, "Kamu sudah keluar."); }
-        }));
     }
 
     private void suggest() {
@@ -164,7 +164,7 @@ final class ProfileScreen extends Screen {
         b.setOrientation(LinearLayout.VERTICAL);
         b.setGravity(Gravity.CENTER);
         b.setPadding(Ui.dp(6), Ui.dp(10), Ui.dp(6), Ui.dp(10));
-        b.setBackground(Ui.round(0x66302447, 14, 1, 0x554F3C70));
+        b.setBackground(Ui.glass(14, false));
         b.addView(Ui.text(act, Ui.compact(v), 18, Color.WHITE, true));
         b.addView(Ui.text(act, label, 11, 0xFFE3D5FF, false));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);

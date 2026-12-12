@@ -16,6 +16,7 @@ import java.util.Set;
 final class Catalog {
     static final ArrayList<Anime> all = new ArrayList<>();
     static final ArrayList<Genre> genres = new ArrayList<>();
+    static final ArrayList<Anime> ongoing = new ArrayList<>();
     static boolean loading, loaded, failed;
     static String error = "";
     private static final ArrayList<Runnable> listeners = new ArrayList<>();
@@ -40,14 +41,21 @@ final class Catalog {
         final HashSet<String> seen = new HashSet<>();
         final String[] firstError = {""};
         final String[] keysSeen = {""};
-        for (String path : new String[]{"/api/trending", "/api/ongoing"}) {
+        for (final String path : new String[]{"/api/trending", "/api/ongoing"}) {
             ApiClient.shared().get(path, 10 * 60 * 1000L, new ApiClient.JsonCallback() {
                 @Override public void onResult(JSONObject json, Exception e) {
                     if (e != null || json == null) {
                         if (firstError[0].isEmpty()) firstError[0] = e == null ? "Respons kosong" : String.valueOf(e.getMessage());
                     } else {
                         keysSeen[0] = keys(json);
-                        Anime.collect(json.opt("data") != null ? json.opt("data") : json, merged, seen, 0);
+                        Object d = json.opt("data") != null ? json.opt("data") : json;
+                        Anime.collect(d, merged, seen, 0);
+                        if (path.endsWith("ongoing")) {
+                            ArrayList<Anime> on = new ArrayList<>();
+                            Anime.collect(d, on, new HashSet<String>(), 0);
+                            ongoing.clear();
+                            ongoing.addAll(on);
+                        }
                     }
                     if (--pending[0] > 0) return;
                     loading = false;
@@ -55,12 +63,21 @@ final class Catalog {
                     all.addAll(merged);
                     loaded = true;
                     failed = merged.isEmpty();
+                    buildGenres();
                     if (failed) error = firstError[0].isEmpty()
                             ? "Format katalog tidak dikenali. Kunci respons: " + keysSeen[0] : firstError[0];
                     fire();
                 }
             });
         }
+    }
+
+    /** The API has no genre endpoint, so genres (and type/status) are collected from the anime we have. */
+    private static void buildGenres() {
+        java.util.TreeMap<String, String> g = new java.util.TreeMap<>();
+        for (Anime a : all) for (String n : a.genres) if (Genre.allowed(n)) g.put(n.toLowerCase(Locale.ROOT), n);
+        genres.clear();
+        for (String n : g.values()) genres.add(new Genre(n, Genre.normalize(n)));
     }
 
     interface Results { void on(ArrayList<Anime> list); }

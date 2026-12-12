@@ -66,6 +66,29 @@ final class Ui {
         return d;
     }
 
+    /** "Liquid glass": translucent dark base, soft light sheen from the top-left and a bright rim. */
+    static android.graphics.drawable.Drawable glass(float radiusDp, boolean circle) {
+        GradientDrawable base = new GradientDrawable();
+        GradientDrawable sheen = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{0x40FFFFFF, 0x0DFFFFFF, 0x1FB48CFF});
+        GradientDrawable rim = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{0x00000000, 0x00000000});
+        base.setColor(0xB3160F2C);
+        for (GradientDrawable g : new GradientDrawable[]{base, sheen, rim}) {
+            if (circle) g.setShape(GradientDrawable.OVAL); else g.setCornerRadius(dp(radiusDp));
+        }
+        rim.setStroke(Math.max(1, dp(1.2f)), 0x66FFFFFF);
+        return new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{base, sheen, rim});
+    }
+
+    static String ago(long ms) {
+        long s = Math.max(0, (System.currentTimeMillis() - ms) / 1000);
+        if (s < 60) return "baru saja";
+        if (s < 3600) return (s / 60) + " menit lalu";
+        if (s < 86400) return (s / 3600) + " jam lalu";
+        return (s / 86400) + " hari lalu";
+    }
+
     static GradientDrawable circle(int fill, float strokeDp, int stroke) {
         GradientDrawable d = new GradientDrawable();
         d.setShape(GradientDrawable.OVAL);

@@ -84,7 +84,7 @@ final class ClansScreen extends Screen {
         LinearLayout r = new LinearLayout(act);
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setPadding(Ui.dp(12), Ui.dp(12), Ui.dp(14), Ui.dp(12));
-        r.setBackground(Ui.round(0xCC1E1836, 18, 1, 0x553F3458));
+        r.setBackground(Ui.glass(18, false));
         int[] medal = rank == 1 ? new int[]{0xFFFFD36B, 0xFFD58A10} : rank == 2 ? new int[]{0xFFE6E6F0, 0xFF9AA0B5}
                 : rank == 3 ? new int[]{0xFFE8A06A, 0xFF9C5A2E} : new int[]{0xFF3B2C66, 0xFF241A44};
         TextView m = Ui.text(act, String.valueOf(rank), 13, rank <= 3 ? 0xFF2A1840 : Color.WHITE, true);

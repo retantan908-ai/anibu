@@ -14,6 +14,10 @@ public class Anime {
     public final String type;
     public final String status;
     public long views;
+    public final java.util.ArrayList<String> genres = new java.util.ArrayList<>();
+    public int eps;
+    public String synopsis = "";
+    public long updated;
 
     public Anime(String title, String poster, String slug, String type, String status) {
         this.title = title == null ? "" : title;
@@ -56,7 +60,19 @@ public class Anime {
             String href = str(o, "href", "url", "link");
             if (!href.isEmpty()) slug = lastSegment(href);
         }
-        return new Anime(title, poster, slug, str(o, "type"), str(o, "status"));
+        Anime a = new Anime(title, poster, slug, str(o, "type"), str(o, "status"));
+        a.synopsis = str(o, "sinopsis", "synopsis", "description");
+        JSONArray ga = o.optJSONArray("genre");
+        if (ga == null) ga = o.optJSONArray("genres");
+        if (ga != null) for (int i = 0; i < ga.length(); i++) {
+            Object g = ga.opt(i);
+            String name = g instanceof JSONObject ? str((JSONObject) g, "title", "name") : (g instanceof String ? (String) g : "");
+            if (!name.isEmpty()) a.genres.add(name);
+        }
+        try { a.eps = Integer.parseInt(str(o, "total_episode", "totalEpisode").replaceAll("[^0-9]", "")); } catch (Exception e) { /* none */ }
+        if (a.eps == 0) { JSONArray ea = o.optJSONArray("episodes"); if (ea != null) a.eps = ea.length(); }
+        try { a.updated = Long.parseLong(str(o, "updated").replaceAll("[^0-9]", "")); } catch (Exception e) { /* none */ }
+        return a;
     }
 
     /**

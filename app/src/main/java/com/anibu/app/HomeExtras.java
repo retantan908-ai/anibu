@@ -1,0 +1,301 @@
+package com.anibu.app;
+
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.text.TextUtils;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.LinkedHashSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/** Extra Home sections: Genre/Katalog chips, Lanjutkan Nonton, Tayang hari ini, Anime Terbaru. */
+final class HomeExtras {
+    private static final int ACCENT = 0xFFFF6A1F;
+    private static final String[] DAYS = {"Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"};
+
+    private final MainActivity act;
+    private final LinearLayout host;
+    private boolean genreMode = true;
+
+    HomeExtras(MainActivity act, LinearLayout parent) {
+        this.act = act;
+        host = new LinearLayout(act);
+        host.setOrientation(LinearLayout.VERTICAL);
+        parent.addView(host, new LinearLayout.LayoutParams(-1, -2));
+        refresh();
+    }
+
+    private int dp(float v) { return Ui.dp(v); }
+
+    void refresh() {
+        host.removeAllViews();
+        tabsAndChips();
+        continueWatching();
+        schedule();
+        latest();
+    }
+
+    // ------------------------------------------------------------- helpers
+
+    private View sectionHead(String title, String sub, final Runnable more) {
+        LinearLayout row = new LinearLayout(act);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        View bar = new View(act);
+        bar.setBackground(Ui.round(ACCENT, 3, 0, 0));
+        row.addView(bar, new LinearLayout.LayoutParams(dp(4), dp(36)));
+        LinearLayout tx = new LinearLayout(act);
+        tx.setOrientation(LinearLayout.VERTICAL);
+        tx.setPadding(dp(12), 0, 0, 0);
+        tx.addView(Ui.text(act, title, 22, Color.WHITE, true));
+        if (!sub.isEmpty()) tx.addView(Ui.text(act, sub, 13, Ui.MUTED, false));
+        row.addView(tx, new LinearLayout.LayoutParams(0, -2, 1));
+        if (more != null) {
+            TextView all = Ui.text(act, "Lihat semua", 14, 0xFFD6C8F2, false);
+            row.addView(all);
+            row.addView(new IconView(act, IconView.CHEVRON, 0xFFD6C8F2), new LinearLayout.LayoutParams(dp(18), dp(18)));
+            row.setOnClickListener(v -> more.run());
+        }
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = dp(22);
+        lp.bottomMargin = dp(12);
+        row.setLayoutParams(lp);
+        return row;
+    }
+
+    private HorizontalScrollView hscroll(LinearLayout inner) {
+        HorizontalScrollView hs = new HorizontalScrollView(act);
+        hs.setHorizontalScrollBarEnabled(false);
+        hs.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        inner.setOrientation(LinearLayout.HORIZONTAL);
+        hs.addView(inner, new ViewGroup.LayoutParams(-2, -2));
+        return hs;
+    }
+
+    private ImageView posterView(Anime a, int widthPx) {
+        ImageView iv = new ImageView(act);
+        iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        iv.setBackground(Ui.grad(new int[]{0xFF3B1C78, 0xFF140C2A}, GradientDrawable.Orientation.TL_BR, 0, 0, 0));
+        Ui.poster(iv, a, widthPx);
+        return iv;
+    }
+
+    private View shade(float radiusDp) {
+        View v = new View(act);
+        v.setBackground(Ui.grad(new int[]{0x00000000, 0x00000000, 0xE60A0613}, GradientDrawable.Orientation.TOP_BOTTOM, radiusDp, 0, 0));
+        return v;
+    }
+
+    private static String epNum(String text) {
+        Matcher m = Pattern.compile("(\\d+)").matcher(text == null ? "" : text);
+        String last = "";
+        while (m.find()) last = m.group(1);
+        return last;
+    }
+
+    // ------------------------------------------------------ genre / katalog
+
+    private void tabsAndChips() {
+        LinearLayout row = new LinearLayout(act);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout seg = new LinearLayout(act);
+        seg.setBackground(Ui.glass(22, false));
+        seg.setPadding(dp(3), dp(3), dp(3), dp(3));
+        seg.addView(segItem("Genre", genreMode, true));
+        seg.addView(segItem("Katalog", !genreMode, false));
+        row.addView(seg);
+        View sp = new View(act);
+        row.addView(sp, new LinearLayout.LayoutParams(0, 1, 1));
+        TextView all = Ui.text(act, "Lihat semua", 14, 0xFFD6C8F2, false);
+        row.addView(all);
+        row.addView(new IconView(act, IconView.CHEVRON, 0xFFD6C8F2), new LinearLayout.LayoutParams(dp(18), dp(18)));
+        row.setOnClickListener(v -> act.showTab("explore"));
+        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
+        rp.topMargin = dp(18);
+        host.addView(row, rp);
+
+        LinearLayout chips = new LinearLayout(act);
+        ArrayList<Genre> items = new ArrayList<>();
+        if (genreMode) {
+            items.addAll(Catalog.genres);
+        } else {
+            LinkedHashSet<String> types = new LinkedHashSet<>(), status = new LinkedHashSet<>();
+            for (Anime a : Catalog.all) {
+                if (!a.type.isEmpty()) types.add(a.type);
+                if (!a.status.isEmpty()) status.add(a.status);
+            }
+            for (String s : status) items.add(new Genre(s, "status:" + Genre.normalize(s)));
+            for (String s : types) items.add(new Genre(s, "type:" + Genre.normalize(s)));
+        }
+        if (items.isEmpty()) {
+            chips.addView(Ui.text(act, Catalog.failed ? "Katalog belum bisa dimuat." : "Memuat…", 13, Ui.MUTED, false));
+        }
+        for (final Genre g : items) {
+            TextView c = Ui.text(act, "# " + g.title, 17, Color.WHITE, false);
+            c.setPadding(dp(16), dp(12), dp(16), dp(12));
+            c.setBackground(Ui.glass(18, false));
+            c.setOnClickListener(v -> act.push(new GenreScreen(act, g)));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+            lp.rightMargin = dp(10);
+            chips.addView(c, lp);
+        }
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, -2);
+        cp.topMargin = dp(14);
+        host.addView(hscroll(chips), cp);
+    }
+
+    private View segItem(String label, boolean on, final boolean genre) {
+        TextView t = Ui.text(act, label, 15, on ? ACCENT : 0xFFD6C8F2, on);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(dp(22), dp(9), dp(22), dp(9));
+        if (on) t.setBackground(Ui.round(0x33FFFFFF, 19, 1, 0x66FFFFFF));
+        t.setOnClickListener(v -> { genreMode = genre; refresh(); });
+        return t;
+    }
+
+    // ---------------------------------------------------- continue watching
+
+    private void continueWatching() {
+        final ArrayList<History.Item> hist = History.load(act);
+        if (hist.isEmpty()) return;
+        host.addView(sectionHead("Lanjutkan Nonton", "Lanjut dari terakhir ditonton", null));
+        LinearLayout row = new LinearLayout(act);
+        for (final History.Item it : hist) {
+            final Anime a = new Anime(it.title, it.poster, it.slug, "", "");
+            FrameLayout card = new FrameLayout(act);
+            ImageView iv = posterView(a, dp(280));
+            card.addView(iv, new FrameLayout.LayoutParams(-1, -1));
+            card.addView(shade(22), new FrameLayout.LayoutParams(-1, -1));
+            LinearLayout tx = new LinearLayout(act);
+            tx.setOrientation(LinearLayout.VERTICAL);
+            tx.setPadding(dp(14), 0, dp(14), dp(12));
+            TextView t = Ui.text(act, it.title, 17, Color.WHITE, true);
+            t.setMaxLines(1);
+            t.setEllipsize(TextUtils.TruncateAt.END);
+            tx.addView(t);
+            tx.addView(Ui.text(act, Ui.ago(it.at), 12, 0xFFD2C8E4, false));
+            card.addView(tx, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+            String n = epNum(it.episode);
+            if (!n.isEmpty()) {
+                TextView b = Ui.text(act, "EP " + n, 12, Color.WHITE, true);
+                b.setPadding(dp(9), dp(4), dp(9), dp(4));
+                b.setBackground(Ui.round(ACCENT, 8, 0, 0));
+                FrameLayout.LayoutParams bp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
+                bp.setMargins(0, 0, dp(12), dp(12));
+                card.addView(b, bp);
+            }
+            Ui.clip(card, 22);
+            card.setOnClickListener(v -> act.openDetail(a));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(250), dp(150));
+            lp.rightMargin = dp(12);
+            row.addView(card, lp);
+        }
+        host.addView(hscroll(row));
+    }
+
+    // ------------------------------------------------------------ schedule
+
+    private void schedule() {
+        String day = DAYS[Calendar.getInstance().get(Calendar.DAY_OF_WEEK) - 1];
+        ArrayList<Anime> list = new ArrayList<>(Catalog.ongoing);
+        host.addView(sectionHead(day, "Tayang hari ini", () -> act.push(new GenreScreen(act, new Genre("Ongoing", "status:ongoing")))));
+        if (list.isEmpty()) {
+            host.addView(Rows.note(act, Catalog.failed ? "Jadwal belum bisa dimuat." : "Memuat jadwal…"));
+            return;
+        }
+        LinearLayout row = new LinearLayout(act);
+        int n = 0;
+        for (final Anime a : list) {
+            if (n++ >= 14) break;
+            FrameLayout card = new FrameLayout(act);
+            card.addView(posterView(a, dp(230)), new FrameLayout.LayoutParams(-1, -1));
+            card.addView(shade(22), new FrameLayout.LayoutParams(-1, -1));
+            TextView top = Ui.text(act, "Baru Update", 15, Color.WHITE, true);
+            top.setGravity(Gravity.CENTER);
+            top.setPadding(0, dp(8), 0, dp(14));
+            top.setBackground(Ui.grad(new int[]{0xB0000000, 0x00000000}, GradientDrawable.Orientation.TOP_BOTTOM, 0, 0, 0));
+            card.addView(top, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
+            LinearLayout tx = new LinearLayout(act);
+            tx.setOrientation(LinearLayout.VERTICAL);
+            tx.setPadding(dp(12), 0, dp(12), dp(10));
+            TextView t = Ui.text(act, a.title, 14.5f, Color.WHITE, true);
+            t.setMaxLines(2);
+            t.setEllipsize(TextUtils.TruncateAt.END);
+            tx.addView(t);
+            LinearLayout meta = new LinearLayout(act);
+            meta.setPadding(0, dp(4), 0, 0);
+            meta.addView(Ui.text(act, a.type.isEmpty() ? "TV" : a.type, 12, 0xFFD2C8E4, false), new LinearLayout.LayoutParams(0, -2, 1));
+            if (a.eps > 0) meta.addView(Ui.text(act, "EP " + a.eps, 12, 0xFFD2C8E4, true));
+            tx.addView(meta);
+            card.addView(tx, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+            Ui.clip(card, 22);
+            card.setOnClickListener(v -> act.openDetail(a));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(150), dp(225));
+            lp.rightMargin = dp(12);
+            row.addView(card, lp);
+        }
+        host.addView(hscroll(row));
+    }
+
+    // -------------------------------------------------------------- latest
+
+    private void latest() {
+        ArrayList<Anime> list = new ArrayList<>(Catalog.ongoing);
+        if (list.isEmpty()) list.addAll(Catalog.all);
+        if (list.isEmpty()) return;
+        Collections.sort(list, new Comparator<Anime>() {
+            @Override public int compare(Anime a, Anime b) { return Long.compare(b.updated, a.updated); }
+        });
+        host.addView(sectionHead("Anime Terbaru", "Update paling baru", () -> act.showTab("explore")));
+        LinearLayout row = new LinearLayout(act);
+        int n = 0;
+        for (final Anime a : list) {
+            if (n++ >= 10) break;
+            LinearLayout card = new LinearLayout(act);
+            card.setGravity(Gravity.CENTER_VERTICAL);
+            card.setPadding(dp(12), dp(12), dp(14), dp(12));
+            card.setBackground(Ui.glass(24, false));
+            ImageView iv = posterView(a, dp(130));
+            card.addView(iv, new LinearLayout.LayoutParams(dp(105), dp(150)));
+            Ui.clip(iv, 16);
+            LinearLayout tx = new LinearLayout(act);
+            tx.setOrientation(LinearLayout.VERTICAL);
+            tx.setPadding(dp(14), 0, 0, 0);
+            if (a.eps > 0) {
+                TextView chip = Ui.text(act, a.eps + " Eps", 12, 0xFFD2C8E4, false);
+                chip.setPadding(dp(10), dp(4), dp(10), dp(4));
+                chip.setBackground(Ui.round(0x33FFFFFF, 10, 0, 0));
+                tx.addView(chip, new LinearLayout.LayoutParams(-2, -2));
+            }
+            TextView t = Ui.text(act, a.title, 18, Color.WHITE, true);
+            t.setMaxLines(3);
+            t.setEllipsize(TextUtils.TruncateAt.END);
+            t.setPadding(0, dp(8), 0, dp(4));
+            tx.addView(t);
+            if (!a.synopsis.isEmpty()) {
+                TextView s = Ui.text(act, a.synopsis, 12.5f, Ui.MUTED, false);
+                s.setMaxLines(3);
+                s.setEllipsize(TextUtils.TruncateAt.END);
+                tx.addView(s);
+            }
+            card.addView(tx, new LinearLayout.LayoutParams(0, -2, 1));
+            card.setOnClickListener(v -> act.openDetail(a));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(330), -2);
+            lp.rightMargin = dp(12);
+            row.addView(card, lp);
+        }
+        host.addView(hscroll(row));
+        host.addView(new View(act), new LinearLayout.LayoutParams(1, dp(18)));
+    }
+}

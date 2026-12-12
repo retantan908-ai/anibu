@@ -200,7 +200,7 @@ public class MainActivity extends Activity {
         LinearLayout pill = new LinearLayout(this);
         pill.setOrientation(LinearLayout.HORIZONTAL);
         pill.setGravity(Gravity.CENTER_VERTICAL);
-        pill.setBackground(Ui.round(0xF2140F24, 33, 1, 0x887D62B4));
+        pill.setBackground(Ui.glass(33, false));
         pill.setElevation(Ui.dp(8));
         FrameLayout.LayoutParams pp = new FrameLayout.LayoutParams(-1, Ui.dp(66), Gravity.BOTTOM);
         pp.setMargins(Ui.dp(12), 0, Ui.dp(12), Ui.dp(8));
@@ -239,11 +239,13 @@ public class MainActivity extends Activity {
             item.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { showTab(key); }
             });
-            pill.addView(item, new LinearLayout.LayoutParams(0, -1, 1));
+            LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(0, -1, 1);
+            ip.setMargins(Ui.dp(3), Ui.dp(6), Ui.dp(3), Ui.dp(6));
+            pill.addView(item, ip);
         }
 
         FrameLayout ring = new FrameLayout(this);
-        ring.setBackground(Ui.circle(0xF2140F24, 1, 0x887D62B4));
+        ring.setBackground(Ui.glass(38, true));
         ring.setElevation(Ui.dp(9));
         wrap.addView(ring, new FrameLayout.LayoutParams(Ui.dp(76), Ui.dp(76), Gravity.TOP | Gravity.CENTER_HORIZONTAL));
         FrameLayout button = new FrameLayout(this);
@@ -271,6 +273,8 @@ public class MainActivity extends Activity {
             int type = ICONS[java.util.Arrays.asList(KEYS).indexOf(key)];
             icon.set(type, sel ? NAV_ACTIVE : NAV_IDLE, sel);
             label.setTextColor(sel ? Color.WHITE : NAV_IDLE);
+            View itemView = (View) label.getParent();
+            itemView.setBackground(sel ? Ui.round(0x33FFFFFF, 26, 1, 0x55FFFFFF) : null);
             label.setTypeface(Typeface.DEFAULT, sel ? Typeface.BOLD : Typeface.NORMAL);
         }
     }
