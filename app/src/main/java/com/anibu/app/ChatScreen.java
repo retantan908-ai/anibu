@@ -12,7 +12,6 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-import com.google.firebase.firestore.FieldValue;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -102,15 +101,13 @@ final class ChatScreen extends Screen {
         long now = System.currentTimeMillis();
         if (now - lastSend < 1500) { Ui.toast(act, "Pelan-pelan ya, jangan spam."); return; }
         lastSend = now;
-        Map<String, Object> m = new HashMap<>();
-        m.put("uid", Session.uid());
-        m.put("name", Session.me.username);
-        m.put("clan", Session.me.clanTag);
-        m.put("text", text);
-        m.put("createdAt", FieldValue.serverTimestamp());
         input.setText("");
-        Session.db.collection("globalChat").add(m).addOnFailureListener(e ->
-                Ui.toast(act, "Pesan gagal dikirim: " + e.getMessage()));
+        try {
+            Net.post("/chat", new org.json.JSONObject().put("text", text), (res, err) -> {
+                if (err != null) Ui.toast(act, "Pesan gagal dikirim: " + err);
+                else ChatRepo.fetch();
+            });
+        } catch (Exception e) { Ui.toast(act, "Pesan gagal dikirim."); }
     }
 
     private void renderList() {
@@ -177,8 +174,9 @@ final class ChatScreen extends Screen {
                 .setNegativeButton("Batal", null)
                 .setPositiveButton("Hapus", new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
-                        Session.db.collection("globalChat").document(m.id).delete()
-                                .addOnFailureListener(e -> Ui.toast(act, "Gagal menghapus: " + e.getMessage()));
+                        Net.delete("/chat/" + m.id, (res, err) -> {
+                            if (err != null) Ui.toast(act, "Gagal menghapus: " + err); else ChatRepo.fetch();
+                        });
                     }
                 }).show();
     }

@@ -2,7 +2,6 @@ package com.anibu.app;
 
 import android.app.Activity;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
@@ -17,35 +16,21 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import com.google.android.gms.tasks.OnFailureListener;
-import com.google.firebase.firestore.AggregateSource;
-import com.google.firebase.firestore.DocumentReference;
-import com.google.firebase.firestore.DocumentSnapshot;
-import com.google.firebase.firestore.FieldValue;
-import com.google.firebase.firestore.Query;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.UUID;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 /**
  * Staff panel. Roles: moderator (chat moderation), admin (+ users, clans, announcements),
- * superadmin (+ staff roles and device approval). Access needs a verified email, a role document
- * and an approved device.
+ * superadmin (+ staff roles and device approval). Access needs a staff role and an approved device.
  */
 public class AdminActivity extends Activity {
     private LinearLayout body, tabRow, content;
     private String role = "";
-    private final OnFailureListener fail = new OnFailureListener() {
-        @Override public void onFailure(Exception e) { toast("Gagal: " + e.getMessage()); }
-    };
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         Ui.edgeToEdge(this);
-        Session.start();
+        Session.start(this);
         FrameLayout frame = new FrameLayout(this);
         frame.setBackgroundColor(Ui.BG);
         frame.addView(new Backdrop(this), new FrameLayout.LayoutParams(-1, -1));
@@ -84,11 +69,32 @@ public class AdminActivity extends Activity {
 
     private void info(String s) { body.addView(Rows.note(this, s)); }
 
+    /** Callback that toasts the server's message on failure and runs [after] on success. */
+    private Net.Cb ok(final String msg, final Runnable after) {
+        return (res, err) -> {
+            if (err != null) { toast("Gagal: " + err); return; }
+            if (msg != null) toast(msg);
+            if (after != null) after.run();
+        };
+    }
+
+    private JSONObject j(Object... kv) {
+        JSONObject o = new JSONObject();
+        try { for (int i = 0; i + 1 < kv.length; i += 2) o.put((String) kv[i], kv[i + 1]); } catch (Exception ignored) { /* keys are literals */ }
+        return o;
+    }
+
     // ------------------------------------------------------------------ gate
 
     private void gate() {
         body.removeAllViews();
-        if (!Session.available) { info("Firebase belum terhubung."); return; }
+        if (!Net.hasBase()) {
+            info("Alamat server belum diisi.");
+            body.addView(Rows.button(this, "Isi alamat server", new Runnable() {
+                @Override public void run() { ServerDialog.show(AdminActivity.this, new Runnable() { @Override public void run() { gate(); } }); }
+            }));
+            return;
+        }
         if (!Session.loggedIn()) {
             info("Masuk dulu dengan akun staf.");
             body.addView(Rows.button(this, "Masuk", new Runnable() {
@@ -100,68 +106,28 @@ public class AdminActivity extends Activity {
             return;
         }
         info("Memeriksa akun…");
-        Session.reloadUser(new Runnable() {
+        Session.refresh(new Runnable() {
             @Override public void run() {
                 body.removeAllViews();
-                if (!Session.emailVerified) {
-                    info("Langkah 1: verifikasi email. Kirim tautan, buka di email, lalu tekan Periksa lagi.");
-                    body.addView(Rows.button(AdminActivity.this, "Kirim email verifikasi", new Runnable() {
-                        @Override public void run() {
-                            Session.auth.getCurrentUser().sendEmailVerification().addOnCompleteListener(t ->
-                                    toast(t.isSuccessful() ? "Email verifikasi dikirim." : "Gagal mengirim email."));
-                        }
-                    }));
-                    body.addView(Rows.softButton(AdminActivity.this, "Periksa lagi", new Runnable() {
-                        @Override public void run() { gate(); }
-                    }));
-                    return;
-                }
-                Session.db.collection("roles").document(Session.uid()).get().addOnCompleteListener(t -> {
-                    String r = (t.isSuccessful() && t.getResult() != null && t.getResult().exists())
-                            ? t.getResult().getString("role") : null;
-                    body.removeAllViews();
-                    if (r == null) { info("Akun ini bukan staf Anibu."); return; }
-                    role = r;
-                    checkDevice();
-                });
+                role = Session.role;
+                if (role.isEmpty()) { info("Akun ini bukan staf Anibu."); return; }
+                checkDevice();
             }
         });
     }
 
     private void checkDevice() {
-        SharedPreferences sp = getSharedPreferences("anibu", MODE_PRIVATE);
-        String did = sp.getString("adminDeviceId", null);
-        if (did == null) {
-            did = UUID.randomUUID().toString().replace("-", "");
-            sp.edit().putString("adminDeviceId", did).apply();
-        }
-        final String id = Session.uid() + "_" + did;
-        final String deviceId = did;
-        final DocumentReference ref = Session.db.collection("adminDevices").document(id);
-        ref.get().addOnCompleteListener(t -> {
-            if (!t.isSuccessful()) { info("Gagal memeriksa perangkat: " + t.getException().getMessage()); return; }
-            if (t.getResult().exists()) {
-                if (Boolean.TRUE.equals(t.getResult().getBoolean("approved"))) panel(); else pending(id);
-                return;
-            }
-            Map<String, Object> m = new HashMap<>();
-            m.put("uid", Session.uid());
-            m.put("deviceId", deviceId);
-            m.put("model", Build.MANUFACTURER + " " + Build.MODEL);
-            m.put("platform", "android");
-            m.put("approved", isSuper());
-            m.put("createdAt", System.currentTimeMillis());
-            m.put("email", Session.me == null ? "" : Session.me.email);
-            ref.set(m).addOnCompleteListener(s -> {
-                if (!s.isSuccessful()) { info("Gagal mendaftarkan perangkat: " + s.getException().getMessage()); return; }
-                if (isSuper()) panel(); else pending(id);
-            });
+        Net.deviceId(this);
+        JSONObject b = j("deviceId", Net.deviceId(this), "model", Build.MANUFACTURER + " " + Build.MODEL, "platform", "android");
+        Net.post("/admin/device", b, (res, err) -> {
+            if (err != null) { info("Gagal memeriksa perangkat: " + err); return; }
+            if (res.optBoolean("approved")) panel(); else pending();
         });
     }
 
-    private void pending(String id) {
+    private void pending() {
         body.removeAllViews();
-        info("Langkah 2: perangkat ini menunggu persetujuan Super Admin.\n\nKode perangkat:\n" + id);
+        info("Perangkat ini menunggu persetujuan Super Admin.\n\nKode perangkat:\n" + Net.deviceId(this));
         body.addView(Rows.softButton(this, "Periksa lagi", new Runnable() {
             @Override public void run() { gate(); }
         }));
@@ -175,7 +141,7 @@ public class AdminActivity extends Activity {
     private void panel() {
         body.removeAllViews();
         TextView who = Ui.text(this, "Masuk sebagai " + (Session.me == null ? "" : Session.me.username)
-                + "  •  " + roleLabel(), 12.5f, 0xFFD2C2F0, false);
+                + "  •  ID " + (Session.me == null ? 0 : Session.me.numId) + "  •  " + roleLabel(), 12.5f, 0xFFD2C2F0, false);
         who.setPadding(0, 0, 0, Ui.dp(10));
         body.addView(who);
         HorizontalScrollView hs = new HorizontalScrollView(this);
@@ -191,8 +157,7 @@ public class AdminActivity extends Activity {
         addTab("Dashboard");
         addTab("Chat");
         addTab("Laporan");
-        if (isAdmin()) addTab("Saran");
-        if (isAdmin()) { addTab("Pengguna"); addTab("Clan"); addTab("Pengumuman"); }
+        if (isAdmin()) { addTab("Saran"); addTab("Pengguna"); addTab("Clan"); addTab("Pengumuman"); }
         if (isSuper()) addTab("Staf & Perangkat");
         open("Dashboard");
     }
@@ -245,7 +210,6 @@ public class AdminActivity extends Activity {
         e.setLayoutParams(lp);
         return e;
     }
-
     private LinearLayout card() {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
@@ -256,7 +220,6 @@ public class AdminActivity extends Activity {
         c.setLayoutParams(lp);
         return c;
     }
-
     private TextView mini(String label, final Runnable r) {
         TextView t = Ui.text(this, label, 12, Color.WHITE, true);
         t.setPadding(Ui.dp(12), Ui.dp(7), Ui.dp(12), Ui.dp(7));
@@ -270,7 +233,6 @@ public class AdminActivity extends Activity {
         });
         return t;
     }
-
     private long num(EditText e) {
         try {
             long v = Long.parseLong(e.getText().toString().trim());
@@ -283,171 +245,46 @@ public class AdminActivity extends Activity {
     // -------------------------------------------------------------- dashboard
 
     private void tabDashboard() {
-        String[][] cols = {{"users", "Pengguna"}, {"globalChat", "Pesan chat (semua)"}, {"clans", "Clan"},
-                {"announcements", "Pengumuman"}, {"reports", "Laporan"}, {"suggestions", "Saran"}};
-        for (final String[] c : cols) {
-            final TextView row = Ui.text(this, c[1] + ": …", 15, Color.WHITE, true);
-            LinearLayout card = card();
-            card.addView(row);
-            content.addView(card);
-            Session.db.collection(c[0]).count().get(AggregateSource.SERVER).addOnCompleteListener(t ->
-                    row.setText(c[1] + ": " + (t.isSuccessful() ? String.valueOf(t.getResult().getCount()) : "tidak bisa dihitung")));
-        }
+        Net.get("/admin/counts", (res, err) -> {
+            if (err != null) { content.addView(Rows.note(this, "Gagal: " + err)); return; }
+            JSONObject c = res.optJSONObject("counts");
+            java.util.Iterator<String> it = c.keys();
+            while (it.hasNext()) {
+                String k = it.next();
+                LinearLayout card = card();
+                card.addView(Ui.text(this, k + ": " + c.optLong(k), 15, Color.WHITE, true));
+                content.addView(card);
+            }
+        });
     }
 
     // ------------------------------------------------------------------- chat
 
     private void tabChat() {
-        content.addView(Rows.note(this, "40 pesan terbaru. Hapus pesan yang melanggar atau blokir pengirimnya dari chat."));
-        final LinearLayout list = new LinearLayout(this);
-        list.setOrientation(LinearLayout.VERTICAL);
-        content.addView(list);
-        Session.db.collection("globalChat").orderBy("createdAt", Query.Direction.DESCENDING).limit(40).get()
-                .addOnCompleteListener(t -> {
-                    if (!t.isSuccessful()) { list.addView(Rows.note(this, "Gagal: " + t.getException().getMessage())); return; }
-                    for (final DocumentSnapshot d : t.getResult().getDocuments()) {
-                        final LinearLayout c = card();
-                        String name = d.getString("name") == null ? "?" : d.getString("name");
-                        c.addView(Ui.text(this, name, 13, 0xFFB48CFF, true));
-                        c.addView(Ui.text(this, d.getString("text") == null ? "" : d.getString("text"), 14, Color.WHITE, false));
-                        LinearLayout actions = new LinearLayout(this);
-                        actions.addView(mini("Hapus", new Runnable() {
-                            @Override public void run() {
-                                d.getReference().delete().addOnSuccessListener(v -> { list.removeView(c); toast("Pesan dihapus."); })
-                                        .addOnFailureListener(fail);
-                            }
-                        }));
-                        final String uid = d.getString("uid");
-                        if (uid != null) actions.addView(mini("Blokir pengirim", new Runnable() {
-                            @Override public void run() {
-                                Session.db.collection("users").document(uid).update("banned", true)
-                                        .addOnSuccessListener(v -> toast("Pengguna diblokir dari chat."))
-                                        .addOnFailureListener(fail);
-                            }
-                        }));
-                        c.addView(actions);
-                        list.addView(c);
-                    }
-                    if (t.getResult().isEmpty()) list.addView(Rows.note(this, "Belum ada pesan."));
-                });
-    }
-
-    // ------------------------------------------------------------------ users
-
-    private void tabUsers() {
-        final EditText q = field("ID, username (persis) atau email", InputType.TYPE_CLASS_TEXT);
-        content.addView(q);
-        final LinearLayout results = new LinearLayout(this);
-        results.setOrientation(LinearLayout.VERTICAL);
-        content.addView(Rows.button(this, "Cari pengguna", new Runnable() {
-            @Override public void run() {
-                String s = q.getText().toString().trim();
-                if (s.isEmpty()) return;
-                Query query = s.matches("\\d{1,9}") ? Session.db.collection("users").whereEqualTo("numId", Long.parseLong(s))
-                        : s.contains("@") ? Session.db.collection("users").whereEqualTo("email", s)
-                        : Session.db.collection("users").whereEqualTo("username", s);
-                query.limit(5).get().addOnCompleteListener(t -> {
-                    results.removeAllViews();
-                    if (!t.isSuccessful()) { results.addView(Rows.note(AdminActivity.this, "Gagal: " + t.getException().getMessage())); return; }
-                    if (t.getResult().isEmpty()) { results.addView(Rows.note(AdminActivity.this, "Tidak ditemukan.")); return; }
-                    for (DocumentSnapshot d : t.getResult().getDocuments()) results.addView(userCard(d));
-                });
-            }
-        }));
-        content.addView(results);
-    }
-
-    private View userCard(DocumentSnapshot d) {
-        final DocumentReference ref = d.getReference();
-        LinearLayout c = card();
-        c.addView(Ui.text(this, d.getString("username") + "  •  " + d.getString("email"), 14, Color.WHITE, true));
-        c.addView(Ui.text(this, "ID: " + (d.getLong("numId") == null ? "—" : d.getLong("numId")) + "   •   uid: " + d.getId(), 10.5f, Ui.MUTED, false));
-        boolean verified = Boolean.TRUE.equals(d.getBoolean("verified"));
-        boolean banned = Boolean.TRUE.equals(d.getBoolean("banned"));
-        c.addView(Ui.text(this, "Centang: " + (verified ? "ya" : "tidak") + "  •  Diblokir chat: " + (banned ? "ya" : "tidak"),
-                12, 0xFFD2C2F0, false));
-        LinearLayout row = new LinearLayout(this);
-        final boolean newBanned = !banned;
-        row.addView(mini(banned ? "Buka blokir" : "Blokir chat", new Runnable() {
-            @Override public void run() {
-                ref.update("banned", newBanned).addOnSuccessListener(v -> toast("Tersimpan. Cari lagi untuk memuat ulang."))
-                        .addOnFailureListener(fail);
-            }
-        }));
-        if (isAdmin()) {
-            final boolean newVerified = !verified;
-            row.addView(mini(verified ? "Cabut centang" : "Beri centang", new Runnable() {
-                @Override public void run() {
-                    updateWithMirror(ref, "verified", newVerified).addOnSuccessListener(v -> toast("Tersimpan."))
-                            .addOnFailureListener(fail);
-                }
-            }));
-        }
-        c.addView(row);
-        if (isAdmin()) {
-            List<String> owned = new ArrayList<>();
-            Object ob = d.get("ownedBorders");
-            if (ob instanceof List) for (Object o : (List<?>) ob) owned.add(String.valueOf(o));
-            final EditText borders = field("Border eksklusif (nama file, pisah koma)", InputType.TYPE_CLASS_TEXT);
-            borders.setText(android.text.TextUtils.join(", ", owned));
-            c.addView(borders);
-            c.addView(mini("Simpan border", new Runnable() {
-                @Override public void run() {
-                    List<String> out = new ArrayList<>();
-                    for (String x : borders.getText().toString().split(",")) {
-                        x = x.trim();
-                        if (!x.isEmpty() && !out.contains(x)) out.add(x);
-                    }
-                    ref.update("ownedBorders", out).addOnSuccessListener(v -> toast("Tersimpan.")).addOnFailureListener(fail);
-                }
-            }));
-            final EditText clan = field("Tag clan (kosongkan untuk melepas)", InputType.TYPE_CLASS_TEXT);
-            clan.setText(d.getString("clanTag"));
-            c.addView(clan);
-            c.addView(mini("Simpan clan", new Runnable() {
-                @Override public void run() {
-                    String tag = clan.getText().toString().trim().toUpperCase();
-                    updateWithMirror(ref, "clanTag", tag).addOnSuccessListener(v -> toast("Tersimpan.")).addOnFailureListener(fail);
-                }
-            }));
-            for (final String[] f : new String[][]{{"exp", "EXP"}, {"anicoin", "Anicoin"}, {"points", "Collection Point"}}) {
-                Long cur = d.getLong(f[0]);
-                final EditText e = field(f[1], InputType.TYPE_CLASS_NUMBER);
-                e.setText(String.valueOf(cur == null ? 0 : cur));
-                c.addView(e);
-                c.addView(mini("Set " + f[1], new Runnable() {
-                    @Override public void run() {
-                        long v = num(e);
-                        if (v < 0) { toast("Isi angka yang valid."); return; }
-                        ref.update(f[0], v).addOnSuccessListener(x -> toast("Tersimpan.")).addOnFailureListener(fail);
-                    }
+        content.addView(Rows.note(this, "40 pesan terbaru. Hapus pesan yang melanggar, atau blokir pengirimnya dari tab Pengguna."));
+        Net.get("/chat", (res, err) -> {
+            if (err != null) { content.addView(Rows.note(this, "Gagal: " + err)); return; }
+            JSONArray a = res.optJSONArray("messages");
+            for (int i = a.length() - 1; i >= 0 && i >= a.length() - 40; i--) {
+                final JSONObject m = a.optJSONObject(i);
+                final LinearLayout c = card();
+                c.addView(Ui.text(this, m.optString("name"), 13, 0xFFB48CFF, true));
+                c.addView(Ui.text(this, m.optString("text"), 13.5f, Color.WHITE, false));
+                LinearLayout r = new LinearLayout(this);
+                r.addView(mini("Hapus", new Runnable() {
+                    @Override public void run() { Net.delete("/chat/" + m.optString("id"), ok("Dihapus.", new Runnable() {
+                        @Override public void run() { content.removeAllViews(); tabChat(); } })); }
                 }));
+                r.addView(mini("Blokir pengirim", new Runnable() {
+                    @Override public void run() { Net.put("/admin/users/" + m.optString("uid"), j("banned", true), ok("Diblokir.", null)); }
+                }));
+                c.addView(r);
+                content.addView(c);
             }
-        }
-        return c;
-    }
-
-    /** Writes users/{uid} and, when it exists, the public profile mirror in the same batch (rules compare them). */
-    private com.google.android.gms.tasks.Task<Void> updateWithMirror(final DocumentReference ref, final String field, final Object value) {
-        final com.google.android.gms.tasks.TaskCompletionSource<Void> src = new com.google.android.gms.tasks.TaskCompletionSource<>();
-        final DocumentReference prof = Session.db.collection("profiles").document(ref.getId());
-        prof.get().addOnCompleteListener(t -> {
-            com.google.firebase.firestore.WriteBatch b = Session.db.batch();
-            b.update(ref, field, value);
-            if (t.isSuccessful() && t.getResult().exists()) {
-                Map<String, Object> m = new HashMap<>();
-                m.put(field, value);
-                b.set(prof, m, com.google.firebase.firestore.SetOptions.merge());
-            }
-            b.commit().addOnCompleteListener(x -> {
-                if (x.isSuccessful()) src.setResult(null);
-                else src.setException(x.getException() == null ? new Exception("gagal") : x.getException());
-            });
         });
-        return src.getTask();
     }
 
-    // -------------------------------------------------- reports + suggestions
+    // ---------------------------------------------- reports + suggestions
 
     private void tabInbox(final String coll) {
         final LinearLayout list = new LinearLayout(this);
@@ -458,38 +295,123 @@ public class AdminActivity extends Activity {
 
     private void loadInbox(final String coll, final LinearLayout list) {
         list.removeAllViews();
-        Session.db.collection(coll).orderBy("createdAt", Query.Direction.DESCENDING).limit(50).get().addOnCompleteListener(t -> {
+        Net.get("/admin/" + coll, (res, err) -> {
             list.removeAllViews();
-            if (!t.isSuccessful()) { list.addView(Rows.note(this, "Gagal memuat: " + t.getException().getMessage())); return; }
-            if (t.getResult().isEmpty()) { list.addView(Rows.note(this, "Belum ada masuk.")); return; }
-            for (final DocumentSnapshot d : t.getResult().getDocuments()) {
-                final boolean done = "done".equals(d.getString("status"));
-                LinearLayout c = card();
+            if (err != null) { list.addView(Rows.note(this, "Gagal memuat: " + err)); return; }
+            JSONArray a = res.optJSONArray("items");
+            if (a.length() == 0) { list.addView(Rows.note(this, "Belum ada masuk.")); return; }
+            for (int i = 0; i < a.length(); i++) {
+                final JSONObject d = a.optJSONObject(i);
+                final boolean done = "done".equals(d.optString("status"));
                 boolean rep = coll.equals("reports");
-                c.addView(Ui.text(this, (rep ? "[" + d.getString("type") + "] " : "") + d.getString("name")
+                LinearLayout c = card();
+                c.addView(Ui.text(this, (rep ? "[" + d.optString("type") + "] " : "") + d.optString("name")
                         + (done ? "  ✓ selesai" : ""), 13.5f, Color.WHITE, true));
                 if (rep) {
-                    c.addView(Ui.text(this, "Yang dilaporkan: " + d.getString("target"), 12.5f, 0xFFD2C8E4, false));
-                    c.addView(Ui.text(this, "Alasan: " + d.getString("reason"), 12.5f, 0xFFD2C8E4, false));
+                    c.addView(Ui.text(this, "Yang dilaporkan: " + d.optString("target"), 12.5f, 0xFFD2C8E4, false));
+                    c.addView(Ui.text(this, "Alasan: " + d.optString("reason"), 12.5f, 0xFFD2C8E4, false));
                 } else {
-                    c.addView(Ui.text(this, d.getString("text"), 12.5f, 0xFFD2C8E4, false));
+                    c.addView(Ui.text(this, d.optString("text"), 12.5f, 0xFFD2C8E4, false));
                 }
                 LinearLayout r = new LinearLayout(this);
                 r.addView(mini(done ? "Buka lagi" : "Tandai selesai", new Runnable() {
                     @Override public void run() {
-                        d.getReference().update("status", done ? "open" : "done")
-                                .addOnSuccessListener(v -> loadInbox(coll, list)).addOnFailureListener(fail);
+                        Net.put("/admin/" + coll + "/" + d.optString("id"), j("status", done ? "open" : "done"),
+                                ok(null, new Runnable() { @Override public void run() { loadInbox(coll, list); } }));
                     }
                 }));
                 r.addView(mini("Hapus", new Runnable() {
                     @Override public void run() {
-                        d.getReference().delete().addOnSuccessListener(v -> loadInbox(coll, list)).addOnFailureListener(fail);
+                        Net.delete("/admin/" + coll + "/" + d.optString("id"),
+                                ok(null, new Runnable() { @Override public void run() { loadInbox(coll, list); } }));
                     }
                 }));
                 c.addView(r);
                 list.addView(c);
             }
         });
+    }
+
+    // ------------------------------------------------------------------ users
+
+    private void tabUsers() {
+        final EditText q = field("ID, username atau email", InputType.TYPE_CLASS_TEXT);
+        content.addView(q);
+        final LinearLayout results = new LinearLayout(this);
+        results.setOrientation(LinearLayout.VERTICAL);
+        content.addView(Rows.button(this, "Cari pengguna", new Runnable() {
+            @Override public void run() {
+                String s = q.getText().toString().trim();
+                if (s.isEmpty()) return;
+                Net.get("/admin/users?q=" + android.net.Uri.encode(s), (res, err) -> {
+                    results.removeAllViews();
+                    if (err != null) { results.addView(Rows.note(AdminActivity.this, "Gagal: " + err)); return; }
+                    JSONArray a = res.optJSONArray("users");
+                    if (a.length() == 0) { results.addView(Rows.note(AdminActivity.this, "Tidak ditemukan.")); return; }
+                    for (int i = 0; i < a.length(); i++) results.addView(userCard(a.optJSONObject(i)));
+                });
+            }
+        }));
+        content.addView(results);
+    }
+
+    private View userCard(final JSONObject u) {
+        final String id = u.optString("id");
+        LinearLayout c = card();
+        c.addView(Ui.text(this, u.optString("username") + "  •  " + u.optString("email"), 14, Color.WHITE, true));
+        c.addView(Ui.text(this, "ID: " + u.optLong("numId") + "   •   peran: " + (u.optString("role").isEmpty() ? "-" : u.optString("role")),
+                11.5f, Ui.MUTED, false));
+        final boolean verified = u.optBoolean("verified"), banned = u.optBoolean("banned");
+        c.addView(Ui.text(this, "Centang: " + (verified ? "ya" : "tidak") + "  •  Diblokir: " + (banned ? "ya" : "tidak"),
+                12, 0xFFD2C2F0, false));
+        LinearLayout row = new LinearLayout(this);
+        row.addView(mini(banned ? "Buka blokir" : "Blokir", new Runnable() {
+            @Override public void run() { Net.put("/admin/users/" + id, j("banned", !banned), ok("Tersimpan. Cari lagi untuk memuat ulang.", null)); }
+        }));
+        if (isAdmin()) {
+            row.addView(mini(verified ? "Cabut centang" : "Beri centang", new Runnable() {
+                @Override public void run() { Net.put("/admin/users/" + id, j("verified", !verified), ok("Tersimpan.", null)); }
+            }));
+        }
+        c.addView(row);
+        if (isAdmin()) {
+            JSONArray ob = u.optJSONArray("ownedBorders");
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; ob != null && i < ob.length(); i++) { if (i > 0) sb.append(", "); sb.append(ob.optString(i)); }
+            final EditText borders = field("Border eksklusif (nama file, pisah koma)", InputType.TYPE_CLASS_TEXT);
+            borders.setText(sb.toString());
+            final EditText clan = field("Tag clan (kosongkan untuk melepas)", InputType.TYPE_CLASS_TEXT);
+            clan.setText(u.optString("clanTag"));
+            final EditText exp = field("EXP", InputType.TYPE_CLASS_NUMBER), coin = field("Anicoin", InputType.TYPE_CLASS_NUMBER),
+                    pts = field("Collection Point", InputType.TYPE_CLASS_NUMBER);
+            exp.setText(String.valueOf(u.optLong("exp")));
+            coin.setText(String.valueOf(u.optLong("anicoin")));
+            pts.setText(String.valueOf(u.optLong("points")));
+            c.addView(borders);
+            c.addView(clan);
+            c.addView(exp);
+            c.addView(coin);
+            c.addView(pts);
+            c.addView(mini("Simpan perubahan", new Runnable() {
+                @Override public void run() {
+                    JSONArray list = new JSONArray();
+                    for (String x : borders.getText().toString().split(",")) if (!x.trim().isEmpty()) list.put(x.trim());
+                    JSONObject b = j("ownedBorders", list, "clanTag", clan.getText().toString().trim().toUpperCase());
+                    long e = num(exp), a = num(coin), p = num(pts);
+                    if (e < 0 || a < 0 || p < 0) { toast("Isi angka yang valid."); return; }
+                    try { b.put("exp", e).put("anicoin", a).put("points", p); } catch (Exception ignored) { /* literal keys */ }
+                    Net.put("/admin/users/" + id, b, ok("Tersimpan.", null));
+                }
+            }));
+        }
+        if (isSuper()) {
+            final EditText pw = field("Kata sandi baru (reset)", InputType.TYPE_CLASS_TEXT);
+            c.addView(pw);
+            c.addView(mini("Reset kata sandi", new Runnable() {
+                @Override public void run() { Net.put("/admin/users/" + id, j("password", pw.getText().toString()), ok("Kata sandi diubah.", null)); }
+            }));
+        }
+        return c;
     }
 
     // ------------------------------------------------------------------ clans
@@ -514,14 +436,8 @@ public class AdminActivity extends Activity {
                     toast("Lengkapi nama, tag (2–6 huruf/angka), level, dan poin.");
                     return;
                 }
-                Map<String, Object> m = new HashMap<>();
-                m.put("name", n);
-                m.put("tag", tg);
-                m.put("level", lv);
-                m.put("points", pt);
-                Session.db.collection("clans").document(tg.toLowerCase()).set(m, com.google.firebase.firestore.SetOptions.merge())
-                        .addOnSuccessListener(v -> { toast("Clan tersimpan."); loadClans(list); })
-                        .addOnFailureListener(fail);
+                Net.put("/admin/clans", j("tag", tg, "name", n, "level", lv, "points", pt),
+                        ok("Clan tersimpan.", new Runnable() { @Override public void run() { loadClans(list); } }));
             }
         }));
         content.addView(list);
@@ -530,17 +446,19 @@ public class AdminActivity extends Activity {
 
     private void loadClans(final LinearLayout list) {
         list.removeAllViews();
-        Session.db.collection("clans").orderBy("points", Query.Direction.DESCENDING).limit(50).get().addOnCompleteListener(t -> {
-            if (!t.isSuccessful()) return;
-            for (final DocumentSnapshot d : t.getResult().getDocuments()) {
+        Net.get("/clans", (res, err) -> {
+            if (err != null) return;
+            JSONArray a = res.optJSONArray("clans");
+            for (int i = 0; i < a.length(); i++) {
+                final JSONObject d = a.optJSONObject(i);
                 LinearLayout c = card();
-                Long lv = d.getLong("level"), pt = d.getLong("points");
-                c.addView(Ui.text(this, d.getString("name") + "  [" + d.getString("tag") + "]", 14, Color.WHITE, true));
-                c.addView(Ui.text(this, "Lv. " + lv + "  •  " + pt + " poin", 12, Ui.MUTED, false));
+                c.addView(Ui.text(this, d.optString("name") + "  [" + d.optString("tag") + "]", 14, Color.WHITE, true));
+                c.addView(Ui.text(this, "Lv. " + d.optLong("level") + "  •  " + d.optLong("points") + " poin  •  "
+                        + d.optLong("members") + " anggota", 12, Ui.MUTED, false));
                 LinearLayout r = new LinearLayout(this);
                 r.addView(mini("Hapus", new Runnable() {
                     @Override public void run() {
-                        d.getReference().delete().addOnSuccessListener(v -> loadClans(list)).addOnFailureListener(fail);
+                        Net.delete("/clans/" + d.optString("tag"), ok(null, new Runnable() { @Override public void run() { loadClans(list); } }));
                     }
                 }));
                 c.addView(r);
@@ -562,21 +480,10 @@ public class AdminActivity extends Activity {
         content.addView(Rows.button(this, "Kirim pengumuman", new Runnable() {
             @Override public void run() {
                 String t1 = title.getText().toString().trim(), b = text.getText().toString().trim();
-                if (t1.isEmpty() || b.isEmpty() || t1.length() > 80 || b.length() > 500) {
-                    toast("Isi judul (maks 80) dan isi pengumuman (maks 500).");
-                    return;
-                }
-                Map<String, Object> m = new HashMap<>();
-                m.put("title", t1);
-                m.put("body", b);
-                m.put("by", Session.uid());
-                m.put("createdAt", FieldValue.serverTimestamp());
-                Session.db.collection("announcements").add(m).addOnSuccessListener(v -> {
-                    toast("Pengumuman terkirim.");
-                    title.setText("");
-                    text.setText("");
-                    loadNews(list);
-                }).addOnFailureListener(fail);
+                if (t1.isEmpty() || b.isEmpty()) { toast("Isi judul dan isi pengumuman."); return; }
+                Net.post("/announcements", j("title", t1, "body", b), ok("Pengumuman terkirim.", new Runnable() {
+                    @Override public void run() { title.setText(""); text.setText(""); loadNews(list); }
+                }));
             }
         }));
         content.addView(list);
@@ -585,16 +492,18 @@ public class AdminActivity extends Activity {
 
     private void loadNews(final LinearLayout list) {
         list.removeAllViews();
-        Session.db.collection("announcements").orderBy("createdAt", Query.Direction.DESCENDING).limit(20).get().addOnCompleteListener(t -> {
-            if (!t.isSuccessful()) return;
-            for (final DocumentSnapshot d : t.getResult().getDocuments()) {
+        Net.get("/announcements", (res, err) -> {
+            if (err != null) return;
+            JSONArray a = res.optJSONArray("items");
+            for (int i = 0; i < a.length(); i++) {
+                final JSONObject d = a.optJSONObject(i);
                 LinearLayout c = card();
-                c.addView(Ui.text(this, d.getString("title"), 14, Color.WHITE, true));
-                c.addView(Ui.text(this, d.getString("body"), 12.5f, 0xFFD2C8E4, false));
+                c.addView(Ui.text(this, d.optString("title"), 14, Color.WHITE, true));
+                c.addView(Ui.text(this, d.optString("body"), 12.5f, 0xFFD2C8E4, false));
                 LinearLayout r = new LinearLayout(this);
                 r.addView(mini("Hapus", new Runnable() {
                     @Override public void run() {
-                        d.getReference().delete().addOnSuccessListener(v -> loadNews(list)).addOnFailureListener(fail);
+                        Net.delete("/announcements/" + d.optString("id"), ok(null, new Runnable() { @Override public void run() { loadNews(list); } }));
                     }
                 }));
                 c.addView(r);
@@ -606,77 +515,76 @@ public class AdminActivity extends Activity {
     // ------------------------------------------------------------------ staff
 
     private void tabStaff() {
-        content.addView(Ui.text(this, "Tambah / ubah staf", 16, Color.WHITE, true));
-        Rows.gap(content, 8);
-        final EditText mail = field("Email pengguna (harus sudah terdaftar)", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
-        content.addView(mail);
+        content.addView(Ui.text(this, "Jadikan staf", 15, Color.WHITE, true));
+        final EditText who = field("ID atau email pengguna", InputType.TYPE_CLASS_TEXT);
+        content.addView(who);
         final String[] sel = {"moderator"};
-        final LinearLayout chips = new LinearLayout(this);
-        content.addView(chips);
         final String[] roles = {"moderator", "admin", "superadmin"};
-        final Runnable[] paint = new Runnable[1];
-        paint[0] = new Runnable() {
-            @Override public void run() {
-                chips.removeAllViews();
-                for (final String r : roles) {
-                    TextView c = Rows.chip(AdminActivity.this, r, r.equals(sel[0]));
-                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-                    lp.rightMargin = Ui.dp(8);
-                    chips.addView(c, lp);
-                    c.setOnClickListener(new View.OnClickListener() {
-                        @Override public void onClick(View v) { sel[0] = r; paint[0].run(); }
-                    });
+        LinearLayout chips = new LinearLayout(this);
+        final TextView[] cs = new TextView[roles.length];
+        for (int i = 0; i < roles.length; i++) {
+            final int ix = i;
+            cs[i] = Rows.chip(this, roles[i], i == 0);
+            cs[i].setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    sel[0] = roles[ix];
+                    for (int k = 0; k < cs.length; k++) cs[k].setBackground(k == ix
+                            ? Ui.round(0xFF6A32DD, 18, 1, 0xFFB99BFF) : Ui.round(0xCC2A2144, 18, 1, 0x665B4B78));
                 }
-            }
-        };
-        paint[0].run();
-        final LinearLayout roleList = new LinearLayout(this);
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+            lp.rightMargin = Ui.dp(8);
+            chips.addView(cs[i], lp);
+        }
+        content.addView(chips);
+        final LinearLayout roleList = new LinearLayout(this), devList = new LinearLayout(this);
         roleList.setOrientation(LinearLayout.VERTICAL);
-        content.addView(Rows.button(this, "Simpan peran", new Runnable() {
+        devList.setOrientation(LinearLayout.VERTICAL);
+        content.addView(Rows.button(this, "Jadikan staf", new Runnable() {
             @Override public void run() {
-                String e = mail.getText().toString().trim();
-                if (e.isEmpty()) return;
-                Session.db.collection("users").whereEqualTo("email", e).limit(1).get().addOnCompleteListener(t -> {
-                    if (!t.isSuccessful() || t.getResult().isEmpty()) { toast("Pengguna dengan email itu tidak ditemukan."); return; }
-                    String uid = t.getResult().getDocuments().get(0).getId();
-                    Map<String, Object> m = new HashMap<>();
-                    m.put("role", sel[0]);
-                    m.put("email", e);
-                    m.put("by", Session.uid());
-                    Session.db.collection("roles").document(uid).set(m)
-                            .addOnSuccessListener(v -> { toast("Peran tersimpan."); loadRoles(roleList); })
-                            .addOnFailureListener(fail);
+                final String s = who.getText().toString().trim();
+                if (s.isEmpty()) return;
+                Net.get("/admin/users?q=" + android.net.Uri.encode(s), (res, err) -> {
+                    if (err != null) { toast("Gagal: " + err); return; }
+                    JSONArray a = res.optJSONArray("users");
+                    if (a.length() == 0) { toast("Pengguna tidak ditemukan."); return; }
+                    JSONObject u = a.optJSONObject(0);
+                    for (int i = 0; i < a.length(); i++) {
+                        JSONObject x = a.optJSONObject(i);
+                        if (String.valueOf(x.optLong("numId")).equals(s) || x.optString("email").equalsIgnoreCase(s)) u = x;
+                    }
+                    Net.put("/admin/users/" + u.optString("id"), j("role", sel[0]), ok("Peran tersimpan.", new Runnable() {
+                        @Override public void run() { loadRoles(roleList); }
+                    }));
                 });
             }
         }));
+        content.addView(Ui.text(this, "Staf saat ini", 15, Color.WHITE, true));
         content.addView(roleList);
-        loadRoles(roleList);
-
-        Rows.gap(content, 14);
-        content.addView(Ui.text(this, "Perangkat staf", 16, Color.WHITE, true));
-        Rows.gap(content, 8);
-        final LinearLayout devList = new LinearLayout(this);
-        devList.setOrientation(LinearLayout.VERTICAL);
+        content.addView(Ui.text(this, "Perangkat staf", 15, Color.WHITE, true));
         content.addView(devList);
+        loadRoles(roleList);
         loadDevices(devList);
     }
 
     private void loadRoles(final LinearLayout list) {
         list.removeAllViews();
-        Session.db.collection("roles").get().addOnCompleteListener(t -> {
-            if (!t.isSuccessful()) return;
-            for (final DocumentSnapshot d : t.getResult().getDocuments()) {
+        Net.get("/admin/staff", (res, err) -> {
+            if (err != null) return;
+            JSONArray a = res.optJSONArray("users");
+            for (int i = 0; i < a.length(); i++) {
+                final JSONObject u = a.optJSONObject(i);
                 LinearLayout c = card();
-                String e = d.getString("email");
-                c.addView(Ui.text(this, (e == null ? d.getId() : e) + "  •  " + d.getString("role"), 13.5f, Color.WHITE, true));
-                LinearLayout r = new LinearLayout(this);
-                r.addView(mini("Cabut peran", new Runnable() {
-                    @Override public void run() {
-                        if (d.getId().equals(Session.uid())) { toast("Kamu tidak bisa mencabut perannya sendiri."); return; }
-                        d.getReference().delete().addOnSuccessListener(v -> loadRoles(list)).addOnFailureListener(fail);
-                    }
-                }));
-                c.addView(r);
+                c.addView(Ui.text(this, u.optString("username") + "  •  ID " + u.optLong("numId") + "  •  " + u.optString("role"), 13.5f, Color.WHITE, true));
+                if (u.optLong("numId") != 1) {
+                    LinearLayout r = new LinearLayout(this);
+                    r.addView(mini("Cabut peran", new Runnable() {
+                        @Override public void run() {
+                            Net.put("/admin/users/" + u.optString("id"), j("role", ""), ok(null, new Runnable() { @Override public void run() { loadRoles(list); } }));
+                        }
+                    }));
+                    c.addView(r);
+                }
                 list.addView(c);
             }
         });
@@ -684,22 +592,24 @@ public class AdminActivity extends Activity {
 
     private void loadDevices(final LinearLayout list) {
         list.removeAllViews();
-        Session.db.collection("adminDevices").orderBy("createdAt", Query.Direction.DESCENDING).limit(50).get().addOnCompleteListener(t -> {
-            if (!t.isSuccessful()) { list.addView(Rows.note(this, "Gagal: " + t.getException().getMessage())); return; }
-            for (final DocumentSnapshot d : t.getResult().getDocuments()) {
-                final boolean ok = Boolean.TRUE.equals(d.getBoolean("approved"));
+        Net.get("/admin/devices", (res, err) -> {
+            if (err != null) return;
+            JSONArray a = res.optJSONArray("devices");
+            for (int i = 0; i < a.length(); i++) {
+                final JSONObject d = a.optJSONObject(i);
+                final boolean approved = d.optBoolean("approved");
                 LinearLayout c = card();
-                c.addView(Ui.text(this, d.getString("email") + "  •  " + d.getString("platform"), 13.5f, Color.WHITE, true));
-                c.addView(Ui.text(this, d.getString("model") + "  •  " + (ok ? "disetujui" : "MENUNGGU"), 12, ok ? 0xFF7BE0A0 : 0xFFFFC857, false));
+                c.addView(Ui.text(this, d.optString("name") + " • " + d.optString("platform") + (approved ? "  ✓ disetujui" : "  (menunggu)"), 13.5f, Color.WHITE, true));
+                c.addView(Ui.text(this, d.optString("model"), 11, Ui.MUTED, false));
                 LinearLayout r = new LinearLayout(this);
-                r.addView(mini(ok ? "Cabut" : "Setujui", new Runnable() {
+                r.addView(mini(approved ? "Cabut" : "Setujui", new Runnable() {
                     @Override public void run() {
-                        d.getReference().update("approved", !ok).addOnSuccessListener(v -> loadDevices(list)).addOnFailureListener(fail);
+                        Net.put("/admin/devices/" + d.optString("id"), j("approved", !approved), ok(null, new Runnable() { @Override public void run() { loadDevices(list); } }));
                     }
                 }));
                 r.addView(mini("Hapus", new Runnable() {
                     @Override public void run() {
-                        d.getReference().delete().addOnSuccessListener(v -> loadDevices(list)).addOnFailureListener(fail);
+                        Net.delete("/admin/devices/" + d.optString("id"), ok(null, new Runnable() { @Override public void run() { loadDevices(list); } }));
                     }
                 }));
                 c.addView(r);

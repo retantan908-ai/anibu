@@ -7,8 +7,8 @@ import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 
-import com.google.firebase.firestore.DocumentSnapshot;
-import com.google.firebase.firestore.Query;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -24,21 +24,16 @@ final class AnnouncementsScreen extends Screen {
         return c.getSharedPreferences("anibu", Context.MODE_PRIVATE).getLong("annSeen", 0);
     }
 
-    private static long time(DocumentSnapshot d) {
-        Date t = d.getDate("createdAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE);
-        return t == null ? 0 : t.getTime();
-    }
-
     static void countUnread(final Context c, final CountCallback cb) {
-        if (!Session.available) return;
-        Session.db.collection("announcements").orderBy("createdAt", Query.Direction.DESCENDING).limit(30).get()
-                .addOnCompleteListener(task -> {
-                    if (!task.isSuccessful() || task.getResult() == null) return;
-                    long s = seen(c);
-                    int n = 0;
-                    for (DocumentSnapshot d : task.getResult().getDocuments()) if (time(d) > s) n++;
-                    cb.onCount(n);
-                });
+        if (!Session.loggedIn()) return;
+        Net.get("/announcements", (res, err) -> {
+            if (err != null || res == null) return;
+            JSONArray a = res.optJSONArray("items");
+            long s = seen(c);
+            int n = 0;
+            if (a != null) for (int i = 0; i < a.length(); i++) if (a.optJSONObject(i).optLong("time") > s) n++;
+            cb.onCount(n);
+        });
     }
 
     @Override View create() {
@@ -54,31 +49,32 @@ final class AnnouncementsScreen extends Screen {
         list.setPadding(Ui.dp(16), Ui.dp(4), Ui.dp(16), 0);
         col.addView(list);
         if (!Session.available) {
-            list.addView(Rows.note(act, "Firebase belum terhubung."));
+            list.addView(Rows.note(act, "Server belum diatur."));
             return sv;
         }
         list.addView(Rows.note(act, "Memuat pengumuman…"));
-        Session.db.collection("announcements").orderBy("createdAt", Query.Direction.DESCENDING).limit(30).get()
-                .addOnCompleteListener(task -> {
+        Net.get("/announcements", (res, err) -> {
                     list.removeAllViews();
-                    if (!task.isSuccessful() || task.getResult() == null) {
+                    if (err != null || res == null) {
                         list.addView(Rows.note(act, "Pengumuman gagal dimuat."));
                         return;
                     }
+                    JSONArray items = res.optJSONArray("items");
                     long s = seen(act);
-                    if (task.getResult().isEmpty()) list.addView(Rows.note(act, "Belum ada pengumuman."));
+                    if (items == null || items.length() == 0) list.addView(Rows.note(act, "Belum ada pengumuman."));
                     long latest = 0;
                     SimpleDateFormat f = new SimpleDateFormat("d MMM yyyy, HH.mm", new Locale("id", "ID"));
-                    for (DocumentSnapshot d : task.getResult().getDocuments()) {
-                        long t = time(d);
+                    for (int i = 0; items != null && i < items.length(); i++) {
+                        JSONObject d = items.optJSONObject(i);
+                        long t = d.optLong("time");
                         latest = Math.max(latest, t);
                         LinearLayout card = new LinearLayout(act);
                         card.setOrientation(LinearLayout.VERTICAL);
                         card.setPadding(Ui.dp(14), Ui.dp(12), Ui.dp(14), Ui.dp(12));
                         card.setBackground(Ui.round(t > s ? 0xDD2E2350 : 0xCC1E1836, 16, 1, t > s ? 0x889B65F5 : 0x553F3458));
-                        String title = d.getString("title") == null ? "Pengumuman" : d.getString("title");
+                        String title = d.optString("title", "Pengumuman");
                         card.addView(Ui.text(act, title, 14.5f, Color.WHITE, true));
-                        android.widget.TextView body = Ui.text(act, d.getString("body") == null ? "" : d.getString("body"),
+                        android.widget.TextView body = Ui.text(act, d.optString("body"),
                                 13, 0xFFD2C8E4, false);
                         body.setPadding(0, Ui.dp(5), 0, 0);
                         card.addView(body);
@@ -91,7 +87,7 @@ final class AnnouncementsScreen extends Screen {
                     }
                     if (latest > 0) act.getSharedPreferences("anibu", Context.MODE_PRIVATE)
                             .edit().putLong("annSeen", latest).apply();
-                });
+        });
         return sv;
     }
 }

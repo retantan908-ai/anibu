@@ -8,12 +8,11 @@ import android.net.Uri;
 import android.util.Base64;
 import android.util.LruCache;
 
-import com.google.firebase.firestore.DocumentSnapshot;
-import com.google.firebase.firestore.SetOptions;
-import com.google.firebase.firestore.WriteBatch;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import org.json.JSONObject;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
@@ -21,7 +20,7 @@ import java.util.Map;
 /**
  * Public profile mirror (profiles/{uid}: username, photo, border, clanTag, verified) so chat and
  * comments can show other people's avatars without exposing their private user document.
- * Photos are small JPEGs stored as base64 text, so no paid Firebase Storage is needed.
+ * Photos are small JPEGs stored as base64 text, and sent to the Anibu server.
  */
 final class Profiles {
     static final class Prof {
@@ -43,34 +42,45 @@ final class Profiles {
 
     static void put(String uid, Prof p) { cache.put(uid, p); }
 
-    static Prof from(DocumentSnapshot s) {
+    static Prof from(JSONObject o) {
         Prof p = new Prof();
-        if (s == null || !s.exists()) return p;
-        p.username = nz(s.getString("username"));
-        p.photo = nz(s.getString("photo"));
-        p.border = nz(s.getString("border"));
-        p.clanTag = nz(s.getString("clanTag"));
-        p.verified = Boolean.TRUE.equals(s.getBoolean("verified"));
+        if (o == null) return p;
+        p.username = o.optString("username");
+        p.photo = o.optString("photo");
+        p.border = o.optString("border");
+        p.clanTag = o.optString("clanTag");
+        p.verified = o.optBoolean("verified");
         return p;
     }
 
     private static String nz(String s) { return s == null ? "" : s; }
 
+    private static boolean flushQueued;
+
+    /** Public profiles are fetched in one batch (a short moment after the first request). */
     static void get(final String uid, Cb cb) {
         Prof hit = cache.get(uid);
         if (hit != null) { cb.on(hit); return; }
-        if (!Session.available || uid == null || uid.isEmpty()) return;
+        if (uid == null || uid.isEmpty()) return;
         ArrayList<Cb> w = waiters.get(uid);
-        if (w != null) { w.add(cb); return; }
-        w = new ArrayList<>();
+        if (w == null) { w = new ArrayList<>(); waiters.put(uid, w); }
         w.add(cb);
-        waiters.put(uid, w);
-        Session.db.collection("profiles").document(uid).get().addOnCompleteListener(t -> {
-            Prof p = t.isSuccessful() ? from(t.getResult()) : new Prof();
-            cache.put(uid, p);
-            ArrayList<Cb> list = waiters.remove(uid);
-            if (list != null) for (Cb c : list) c.on(p);
-        });
+        if (flushQueued) return;
+        flushQueued = true;
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+            flushQueued = false;
+            final ArrayList<String> ids = new ArrayList<>(waiters.keySet());
+            if (ids.isEmpty()) return;
+            Net.get("/profiles?ids=" + android.net.Uri.encode(android.text.TextUtils.join(",", ids)), (res, err) -> {
+                JSONObject map = res == null ? null : res.optJSONObject("profiles");
+                for (String id : ids) {
+                    Prof p = from(map == null ? null : map.optJSONObject(id));
+                    if (map != null) cache.put(id, p);
+                    ArrayList<Cb> list = waiters.remove(id);
+                    if (list != null) for (Cb c : list) c.on(p);
+                }
+            });
+        }, 60);
     }
 
     static Bitmap photoBitmap(String b64) {
@@ -131,73 +141,23 @@ final class Profiles {
         throw new IllegalStateException("Foto terlalu besar. Pilih foto lain.");
     }
 
-    /**
-     * Save changes to my private user doc and the public profile mirror in one batch.
-     * [userPatch] may hold bio / username / border; [photo] null = keep the current photo.
-     */
+    /** Save name / bio / border (and optionally a new photo) to the server. */
     static void saveOwn(Map<String, Object> userPatch, String photo, final Done cb) {
-        Session.Profile me = Session.me;
-        if (!Session.available || !Session.loggedIn() || me == null) { cb.done(false, "Belum masuk."); return; }
-        String uid = me.uid;
-        String username = userPatch.containsKey("username") ? String.valueOf(userPatch.get("username")) : me.username;
-        String border = userPatch.containsKey("border") ? String.valueOf(userPatch.get("border")) : me.border;
-        String newPhoto = photo != null ? photo : Session.photo;
-        Map<String, Object> pub = new HashMap<>();
-        pub.put("username", username);
-        pub.put("photo", newPhoto);
-        pub.put("border", border);
-        pub.put("clanTag", me.clanTag);
-        pub.put("verified", me.verified);
-        WriteBatch b = Session.db.batch();
-        if (!userPatch.isEmpty()) b.update(Session.db.collection("users").document(uid), userPatch);
-        b.set(Session.db.collection("profiles").document(uid), pub, SetOptions.merge());
-        b.commit().addOnCompleteListener(t -> {
-            if (t.isSuccessful()) {
-                Prof p = new Prof();
-                p.username = username;
-                p.photo = newPhoto;
-                p.border = border;
-                p.clanTag = me.clanTag;
-                p.verified = me.verified;
-                cache.put(uid, p);
-                Session.photo = newPhoto;
-                cb.done(true, "Tersimpan.");
-            } else {
-                cb.done(false, t.getException() == null ? "Gagal menyimpan." : t.getException().getMessage());
-            }
+        if (!Session.loggedIn()) { cb.done(false, "Belum masuk."); return; }
+        JSONObject body = new JSONObject();
+        try {
+            for (Map.Entry<String, Object> e : userPatch.entrySet()) body.put(e.getKey(), e.getValue());
+            if (photo != null) body.put("photo", photo);
+        } catch (Exception e) { cb.done(false, "Data tidak valid."); return; }
+        Net.put("/me", body, (res, err) -> {
+            if (err != null || res == null) { cb.done(false, err); return; }
+            Session.apply(res.optJSONObject("user"), true);
+            cb.done(true, "Tersimpan.");
         });
-    }
-
-    /** Adds "set my clanTag" (private doc + public mirror) to [b]; commit it yourself. tag "" = leave. */
-    static void clanOps(WriteBatch b, String tag) {
-        Session.Profile me = Session.me;
-        b.update(Session.db.collection("users").document(me.uid), "clanTag", tag);
-        Map<String, Object> pub = new HashMap<>();
-        pub.put("username", me.username);
-        pub.put("photo", Session.photo);
-        pub.put("border", me.border);
-        pub.put("clanTag", tag);
-        pub.put("verified", me.verified);
-        b.set(Session.db.collection("profiles").document(me.uid), pub, SetOptions.merge());
     }
 
     static void afterClanChange(String tag) {
         Prof p = cache.get(Session.uid());
         if (p != null) p.clanTag = tag;
-    }
-
-    /** Make sure the public mirror exists and matches the private doc (first login after the update). */
-    static void syncIfNeeded(Prof current) {
-        Session.Profile me = Session.me;
-        if (me == null || !Session.available) return;
-        if (me.username.equals(current.username) && me.border.equals(current.border)
-                && me.clanTag.equals(current.clanTag) && me.verified == current.verified && Session.photoKnown) return;
-        Map<String, Object> pub = new HashMap<>();
-        pub.put("username", me.username);
-        pub.put("photo", current.photo);
-        pub.put("border", me.border);
-        pub.put("clanTag", me.clanTag);
-        pub.put("verified", me.verified);
-        Session.db.collection("profiles").document(me.uid).set(pub, SetOptions.merge());
     }
 }

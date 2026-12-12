@@ -39,7 +39,7 @@ final class ProfileScreen extends Screen {
         if (box == null) return;
         box.removeAllViews();
         if (!Session.available) {
-            box.addView(Rows.note(act, "Firebase belum terhubung, jadi akun belum bisa dipakai."));
+            box.addView(Rows.note(act, "Server belum diatur."));
             return;
         }
         if (!Session.loggedIn() || Session.me == null) {
@@ -61,6 +61,9 @@ final class ProfileScreen extends Screen {
                 @Override public void run() { act.openLogin(); }
             }));
             box.addView(card);
+            box.addView(Rows.softButton(act, "Alamat server", new Runnable() {
+                @Override public void run() { ServerDialog.show(act, null); }
+            }));
             return;
         }
 
@@ -102,34 +105,17 @@ final class ProfileScreen extends Screen {
         box.addView(card);
         Rows.gap(box, 14);
 
-        if (!Session.emailVerified) {
-            box.addView(Rows.note(act, "Emailmu belum diverifikasi. Ketuk tombol di bawah untuk mengirim tautan verifikasi, "
-                    + "lalu buka tautannya dan kembali ke sini."));
-            box.addView(Rows.softButton(act, "Kirim email verifikasi", new Runnable() {
-                @Override public void run() {
-                    Session.auth.getCurrentUser().sendEmailVerification().addOnCompleteListener(t ->
-                            Ui.toast(act, t.isSuccessful() ? "Email verifikasi dikirim." : "Gagal mengirim email."));
-                }
-            }));
-            box.addView(Rows.softButton(act, "Saya sudah verifikasi", new Runnable() {
-                @Override public void run() {
-                    Session.reloadUser(new Runnable() {
-                        @Override public void run() {
-                            Ui.toast(act, Session.emailVerified ? "Email terverifikasi." : "Belum terverifikasi.");
-                        }
-                    });
-                }
-            }));
-        }
-
         box.addView(Rows.button(act, "Edit profil", new Runnable() {
             @Override public void run() { act.push(new EditProfileScreen(act)); }
         }));
         box.addView(Rows.softButton(act, "Kirim saran ke admin", new Runnable() {
             @Override public void run() { suggest(); }
         }));
+        box.addView(Rows.softButton(act, "Alamat server", new Runnable() {
+            @Override public void run() { ServerDialog.show(act, null); }
+        }));
         box.addView(Rows.softButton(act, "Keluar", new Runnable() {
-            @Override public void run() { Session.auth.signOut(); Ui.toast(act, "Kamu sudah keluar."); }
+            @Override public void run() { Session.logout(); Ui.toast(act, "Kamu sudah keluar."); }
         }));
         if (Session.isStaff()) {
             box.addView(Rows.softButton(act, "Buka Admin Panel", new Runnable() {
@@ -148,14 +134,10 @@ final class ProfileScreen extends Screen {
                 .setPositiveButton("Kirim", (d, w) -> {
                     String t = in.getText().toString().trim();
                     if (t.isEmpty()) return;
-                    Map<String, Object> m = new HashMap<>();
-                    m.put("uid", Session.uid());
-                    m.put("name", Session.me.username);
-                    m.put("text", t);
-                    m.put("createdAt", com.google.firebase.firestore.FieldValue.serverTimestamp());
-                    m.put("status", "open");
-                    Session.db.collection("suggestions").add(m).addOnCompleteListener(x ->
-                            Ui.toast(act, x.isSuccessful() ? "Terima kasih, saran terkirim." : "Gagal mengirim saran."));
+                    try {
+                        Net.post("/suggestions", new org.json.JSONObject().put("text", t), (res, err) ->
+                                Ui.toast(act, err == null ? "Terima kasih, saran terkirim." : "Gagal mengirim saran: " + err));
+                    } catch (Exception e) { Ui.toast(act, "Gagal mengirim saran."); }
                 }).show();
     }
 

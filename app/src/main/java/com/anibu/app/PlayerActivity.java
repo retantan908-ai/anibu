@@ -36,8 +36,6 @@ import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.ui.PlayerView;
 
-import com.google.firebase.firestore.FieldValue;
-import com.google.firebase.firestore.SetOptions;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -80,7 +78,7 @@ public class PlayerActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         Ui.edgeToEdge(this);
-        Session.start();
+        Session.start(this);
         Intent in = getIntent();
         String[] s = in.getStringArrayExtra("slugs");
         String[] t = in.getStringArrayExtra("titles");
@@ -602,16 +600,11 @@ public class PlayerActivity extends Activity {
     /** Counts one view per episode start; powers the Trending numbers on the home screen. */
     private void recordView() {
         if (!viewed && !animeSlug.isEmpty()) History.save(this, animeSlug, animeTitle, animePoster, index < titles.length ? titles[index] : "");
-        if (viewed || animeSlug.isEmpty() || !Session.available || !Session.loggedIn()) return;
+        if (viewed || animeSlug.isEmpty() || !Session.loggedIn()) return;
         viewed = true;
-        String id = animeSlug.replaceAll("[^A-Za-z0-9._~-]", "");
-        if (id.isEmpty() || id.length() > 150) return;
-        Map<String, Object> m = new HashMap<>();
-        m.put("slug", animeSlug);
-        m.put("title", animeTitle);
-        m.put("poster", animePoster);
-        m.put("views", FieldValue.increment(1));
-        Session.db.collection("animeStats").document(id).set(m, SetOptions.merge());
+        try {
+            Net.post("/stats/view", new JSONObject().put("slug", animeSlug).put("title", animeTitle).put("poster", animePoster), (r, e) -> { });
+        } catch (Exception ignored) { /* stats are optional */ }
     }
 
     // ------------------------------------------------------------- lifecycle

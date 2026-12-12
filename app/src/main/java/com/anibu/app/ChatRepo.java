@@ -2,19 +2,15 @@ package com.anibu.app;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Handler;
+import android.os.Looper;
 
-import com.google.firebase.firestore.DocumentSnapshot;
-import com.google.firebase.firestore.EventListener;
-import com.google.firebase.firestore.FirebaseFirestoreException;
-import com.google.firebase.firestore.ListenerRegistration;
-import com.google.firebase.firestore.Query;
-import com.google.firebase.firestore.QuerySnapshot;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Date;
 
-/** Live Global Chat feed (latest 60 messages), shared by Home and the Chat tab. */
+/** Global Chat feed (latest 60 messages), polled from the server every 3 s while signed in. */
 final class ChatRepo {
     static final class Msg {
         String id = "", uid = "", name = "", text = "", clan = "";
@@ -24,7 +20,9 @@ final class ChatRepo {
     static final ArrayList<Msg> messages = new ArrayList<>();
     static String error = "";
     private static final ArrayList<Runnable> listeners = new ArrayList<>();
-    private static ListenerRegistration reg;
+    private static final Handler main = new Handler(Looper.getMainLooper());
+    private static boolean polling;
+    private static String lastSig = "";
 
     private ChatRepo() {}
 
@@ -35,43 +33,57 @@ final class ChatRepo {
         for (Runnable r : new ArrayList<>(listeners)) r.run();
     }
 
+    private static final Runnable tick = new Runnable() {
+        @Override public void run() {
+            if (!Session.loggedIn()) { polling = false; return; }
+            fetch();
+            main.postDelayed(this, 3000);
+        }
+    };
+
     static void onAuth(String uid) {
-        if (reg != null) { reg.remove(); reg = null; }
         messages.clear();
         error = "";
-        if (uid.isEmpty() || !Session.available) { fire(); return; }
-        reg = Session.db.collection("globalChat")
-                .orderBy("createdAt", Query.Direction.DESCENDING).limit(60)
-                .addSnapshotListener(new EventListener<QuerySnapshot>() {
-                    @Override public void onEvent(QuerySnapshot snap, FirebaseFirestoreException e) {
-                        if (e != null) {
-                            error = "Chat tidak bisa dimuat: " + e.getMessage();
-                            fire();
-                            return;
-                        }
-                        if (snap == null) return;
-                        error = "";
-                        ArrayList<Msg> list = new ArrayList<>();
-                        for (DocumentSnapshot d : snap.getDocuments()) {
-                            Msg m = new Msg();
-                            m.id = d.getId();
-                            m.uid = str(d.getString("uid"));
-                            m.name = str(d.getString("name"));
-                            m.text = str(d.getString("text"));
-                            m.clan = str(d.getString("clan"));
-                            Date t = d.getDate("createdAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE);
-                            m.time = t == null ? System.currentTimeMillis() : t.getTime();
-                            list.add(m);
-                        }
-                        Collections.reverse(list);
-                        messages.clear();
-                        messages.addAll(list);
-                        fire();
-                    }
-                });
+        lastSig = "";
+        main.removeCallbacks(tick);
+        polling = false;
+        if (uid.isEmpty()) { fire(); return; }
+        polling = true;
+        main.post(tick);
     }
 
-    private static String str(String s) { return s == null ? "" : s; }
+    /** Fetch right now (used after sending). */
+    static void fetch() {
+        Net.get("/chat", (res, err) -> {
+            if (err != null || res == null) {
+                error = "Chat tidak bisa dimuat: " + err;
+                fire();
+                return;
+            }
+            error = "";
+            JSONArray a = res.optJSONArray("messages");
+            ArrayList<Msg> list = new ArrayList<>();
+            StringBuilder sig = new StringBuilder();
+            if (a != null) for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.optJSONObject(i);
+                if (o == null) continue;
+                Msg m = new Msg();
+                m.id = o.optString("id");
+                m.uid = o.optString("uid");
+                m.name = o.optString("name");
+                m.text = o.optString("text");
+                m.clan = o.optString("clan");
+                m.time = o.optLong("time");
+                list.add(m);
+                sig.append(m.id).append(',');
+            }
+            if (sig.toString().equals(lastSig) && messages.size() == list.size()) return; // nothing new: no redraw
+            lastSig = sig.toString();
+            messages.clear();
+            messages.addAll(list);
+            fire();
+        });
+    }
 
     private static SharedPreferences prefs(Context c) {
         return c.getSharedPreferences("anibu", Context.MODE_PRIVATE);

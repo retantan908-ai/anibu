@@ -14,13 +14,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import com.google.firebase.auth.FirebaseUser;
-import com.google.firebase.firestore.SetOptions;
-
-import java.util.HashMap;
-import java.util.Map;
-
-/** Email + password sign in / sign up (Firebase Auth) with a Firestore profile document. */
+/** Email + password sign in / sign up against the Anibu server. */
 public class AuthActivity extends Activity {
     private LinearLayout fields;
     private EditText username, email, password;
@@ -32,12 +26,7 @@ public class AuthActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         Ui.edgeToEdge(this);
-        Session.start();
-        if (!Session.available) {
-            Toast.makeText(this, "Firebase belum terhubung (cek google-services.json).", Toast.LENGTH_LONG).show();
-            finish();
-            return;
-        }
+        Session.start(this);
         buildUi();
     }
 
@@ -123,7 +112,7 @@ public class AuthActivity extends Activity {
             }
         });
 
-        TextView note = Ui.text(this, "Akun dilindungi Firebase Authentication. Jangan bagikan kata sandimu.",
+        TextView note = Ui.text(this, "Akunmu disimpan di server Anibu. Jangan bagikan kata sandimu.",
                 11, 0xFF9E93B1, false);
         note.setGravity(Gravity.CENTER);
         note.setPadding(0, Ui.dp(16), 0, 0);
@@ -170,10 +159,7 @@ public class AuthActivity extends Activity {
     }
 
     private void resetPassword() {
-        String mail = email.getText().toString().trim();
-        if (mail.isEmpty()) { toast("Isi emailmu dulu, lalu ketuk Lupa kata sandi."); return; }
-        Session.auth.sendPasswordResetEmail(mail).addOnCompleteListener(t ->
-                toast(t.isSuccessful() ? "Tautan reset kata sandi dikirim ke emailmu." : authError(t.getException())));
+        toast("Lupa kata sandi? Minta Super Admin mereset akunmu lewat Admin Panel.");
     }
 
     private void submitAuth() {
@@ -193,59 +179,16 @@ public class AuthActivity extends Activity {
             toast("Kata sandi minimal 6 karakter.");
             return;
         }
+        if (!Net.hasBase()) { ServerDialog.show(this, null); return; }
         setBusy(true);
-        if (registerMode) {
-            Session.auth.createUserWithEmailAndPassword(mail, pass).addOnCompleteListener(task -> {
-                FirebaseUser u = Session.auth.getCurrentUser();
-                if (!task.isSuccessful() || u == null) {
-                    setBusy(false);
-                    toast(authError(task.getException()));
-                    return;
-                }
-                Map<String, Object> profile = new HashMap<>();
-                profile.put("uid", u.getUid());
-                profile.put("username", name);
-                profile.put("email", mail);
-                profile.put("createdAt", System.currentTimeMillis());
-                profile.put("exp", 0);
-                profile.put("anicoin", 0);
-                profile.put("points", 0);
-                profile.put("bio", "");
-                profile.put("clanTag", "");
-                profile.put("verified", false);
-                profile.put("banned", false);
-                u.sendEmailVerification();
-                Session.db.collection("users").document(u.getUid()).set(profile, SetOptions.merge())
-                        .addOnCompleteListener(save -> {
-                            setBusy(false);
-                            toast(save.isSuccessful()
-                                    ? "Akun dibuat. Cek emailmu untuk verifikasi."
-                                    : "Akun dibuat, tetapi profil belum tersimpan. Periksa aturan Firestore.");
-                            finish();
-                        });
-            });
-        } else {
-            Session.auth.signInWithEmailAndPassword(mail, pass).addOnCompleteListener(task -> {
-                setBusy(false);
-                if (task.isSuccessful()) {
-                    toast("Berhasil masuk.");
-                    finish();
-                } else toast(authError(task.getException()));
-            });
-        }
-    }
-
-    private String authError(Exception e) {
-        if (e == null) return "Autentikasi gagal. Coba lagi.";
-        String m = e.getMessage() == null ? "" : e.getMessage().toLowerCase();
-        if (m.contains("already in use")) return "Email sudah terdaftar.";
-        if (m.contains("badly formatted")) return "Format email tidak valid.";
-        if (m.contains("no user record") || m.contains("user-not-found") || m.contains("invalid login credentials")
-                || m.contains("credential is incorrect") || m.contains("password is invalid") || m.contains("supplied auth credential"))
-            return "Email atau kata sandi salah.";
-        if (m.contains("network")) return "Koneksi internet bermasalah.";
-        if (m.contains("too many")) return "Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.";
-        return "Gagal: " + e.getMessage();
+        Net.Cb done = (res, err) -> {
+            setBusy(false);
+            if (err != null) { toast(err); return; }
+            toast(registerMode ? "Akun dibuat." : "Berhasil masuk.");
+            finish();
+        };
+        if (registerMode) Session.register(mail, pass, name, done);
+        else Session.login(mail, pass, done);
     }
 
     private void setBusy(boolean value) {

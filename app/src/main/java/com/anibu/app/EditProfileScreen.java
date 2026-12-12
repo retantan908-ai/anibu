@@ -185,25 +185,16 @@ final class EditProfileScreen extends Screen {
                 Ui.toast(act, "Profil tersimpan.");
                 act.pop();
             } else {
-                alert("Gagal menyimpan: " + msg + (msg != null && msg.contains("PERMISSION")
-                        ? "\n\nPublish firestore.rules terbaru di Firebase Console dulu, lalu coba lagi." : ""));
+                alert("Gagal menyimpan: " + msg + "");
             }
         });
     }
 
-    /** The save did not get an answer: test whether the Firestore server is reachable at all. */
+    /** The save did not get an answer: test whether the Anibu server answers at all. */
     private void diagnose() {
-        Session.db.collection("users").document(Session.uid()).get(com.google.firebase.firestore.Source.SERVER)
-                .addOnCompleteListener(t -> {
-                    if (t.isSuccessful()) {
-                        alert("Server Firebase terjangkau, tetapi penyimpanan belum dikonfirmasi. Perubahan sudah antre dan akan "
-                                + "tersimpan otomatis. Jika tidak berubah setelah beberapa saat, publish firestore.rules terbaru.");
-                    } else {
-                        alert("Server Firebase tidak terjangkau dari jaringan ini: "
-                                + (t.getException() == null ? "" : t.getException().getMessage())
-                                + "\n\nCoba ganti jaringan (WiFi/data), matikan VPN/DNS khusus, lalu coba lagi.");
-                    }
-                });
+        Net.get("/health", (res, err) -> alert(err == null
+                ? "Server terjangkau tetapi penyimpanan lambat. Coba simpan lagi."
+                : err + "\n\nPeriksa apakah server Pterodactyl menyala dan alamatnya benar (Profil > Alamat server)."));
     }
 
     private void alert(String msg) {

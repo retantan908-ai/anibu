@@ -19,8 +19,6 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-import com.google.firebase.firestore.DocumentSnapshot;
-import com.google.firebase.firestore.Query;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -534,23 +532,22 @@ final class HomeScreen extends Screen {
     }
 
     private void loadStats() {
-        if (!Session.available || System.currentTimeMillis() - statsAt < 60000) return;
+        if (System.currentTimeMillis() - statsAt < 60000) return;
         statsAt = System.currentTimeMillis();
-        Session.db.collection("animeStats").orderBy("views", Query.Direction.DESCENDING).limit(12).get()
-                .addOnCompleteListener(task -> {
-                    if (!task.isSuccessful() || task.getResult() == null) return;
-                    statsList.clear();
-                    for (DocumentSnapshot d : task.getResult().getDocuments()) {
-                        String slug = d.getString("slug");
-                        String title = d.getString("title");
-                        if (slug == null || title == null) continue;
-                        Anime a = new Anime(title, d.getString("poster"), slug, "", "");
-                        Long v = d.getLong("views");
-                        a.views = v == null ? 0 : v;
-                        statsList.add(a);
-                    }
-                    if (visible) rebuildTrending();
-                });
+        Net.get("/stats/top", (res, err) -> {
+            if (err != null || res == null) return;
+            org.json.JSONArray arr = res.optJSONArray("items");
+            statsList.clear();
+            for (int i = 0; arr != null && i < arr.length(); i++) {
+                org.json.JSONObject d = arr.optJSONObject(i);
+                String slug = d.optString("slug"), title = d.optString("title");
+                if (slug.isEmpty() || title.isEmpty()) continue;
+                Anime a = new Anime(title, d.optString("poster"), slug, "", "");
+                a.views = d.optLong("views");
+                statsList.add(a);
+            }
+            if (visible) rebuildTrending();
+        });
     }
 
     // --------------------------------------------------------- clan + chat
@@ -635,8 +632,7 @@ final class HomeScreen extends Screen {
     private void renderClans() {
         clanBox.removeAllViews();
         if (clans.isEmpty()) {
-            TextView e = t(Session.available ? "Belum ada clan.\nAdmin bisa membuat clan dari Admin Panel."
-                    : "Clan aktif setelah Firebase terhubung.", 11.5f, Ui.MUTED, false);
+            TextView e = t("Belum ada clan.\nBuat clan pertama dari menu Clan.", 11.5f, Ui.MUTED, false);
             clanBox.addView(e);
             clanWatermark.setText("");
             return;
@@ -709,24 +705,24 @@ final class HomeScreen extends Screen {
     }
 
     private void loadClans() {
-        if (!Session.available || System.currentTimeMillis() - clansAt < 60000) return;
+        if (System.currentTimeMillis() - clansAt < 60000) return;
         clansAt = System.currentTimeMillis();
-        Session.db.collection("clans").orderBy("points", Query.Direction.DESCENDING).limit(3).get()
-                .addOnCompleteListener(task -> {
-                    if (!task.isSuccessful() || task.getResult() == null) return;
-                    clans.clear();
-                    for (DocumentSnapshot d : task.getResult().getDocuments()) {
-                        Long lv = d.getLong("level");
-                        clans.add(new Object[]{nz(d.getString("name")), nz(d.getString("tag")), lv == null ? 1 : lv});
-                    }
-                    renderClans();
-                });
+        Net.get("/clans", (res, err) -> {
+            if (err != null || res == null) return;
+            org.json.JSONArray arr = res.optJSONArray("clans");
+            clans.clear();
+            for (int i = 0; arr != null && i < arr.length() && i < 3; i++) {
+                org.json.JSONObject d = arr.optJSONObject(i);
+                clans.add(new Object[]{d.optString("name"), d.optString("tag"), d.optLong("level", 1)});
+            }
+            renderClans();
+        });
     }
 
     private static String nz(String s) { return s == null ? "" : s; }
 
     private void loadNotifs() {
-        if (!Session.available || System.currentTimeMillis() - notifAt < 60000) return;
+        if (System.currentTimeMillis() - notifAt < 60000) return;
         notifAt = System.currentTimeMillis();
         AnnouncementsScreen.countUnread(act, new AnnouncementsScreen.CountCallback() {
             @Override public void onCount(int n) {

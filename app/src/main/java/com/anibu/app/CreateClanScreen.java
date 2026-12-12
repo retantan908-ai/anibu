@@ -9,11 +9,8 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-import com.google.firebase.firestore.FieldValue;
-import com.google.firebase.firestore.WriteBatch;
 
-import java.util.HashMap;
-import java.util.Map;
+import org.json.JSONObject;
 
 /** Found a clan: tag, name, description and a logo photo. The founder joins it automatically. */
 final class CreateClanScreen extends Screen {
@@ -102,39 +99,18 @@ final class CreateClanScreen extends Screen {
         if (name.length() < 3) { Ui.toast(act, "Nama clan minimal 3 karakter."); return; }
         busy = true;
         saveBtn.setText("Membuat…");
-        final String id = tag.toLowerCase();
-        Session.db.collection("clans").document(id).get().addOnCompleteListener(t -> {
-            if (t.isSuccessful() && t.getResult() != null && t.getResult().exists()) {
-                finish("Tag [" + tag + "] sudah dipakai clan lain.", false);
-                return;
-            }
-            Map<String, Object> m = new HashMap<>();
-            m.put("name", name);
-            m.put("tag", tag);
-            m.put("desc", descIn.trim());
-            m.put("photo", photo);
-            m.put("level", 1L);
-            m.put("points", 0L);
-            m.put("ownerUid", Session.uid());
-            m.put("ownerName", Session.me.username);
-            m.put("createdAt", FieldValue.serverTimestamp());
-            WriteBatch b = Session.db.batch();
-            b.set(Session.db.collection("clans").document(id), m);
-            Profiles.clanOps(b, tag);
-            b.commit().addOnCompleteListener(x -> {
-                if (x.isSuccessful()) {
-                    Profiles.afterClanChange(tag);
-                    Ui.toast(act, "Clan [" + tag + "] dibuat. Kamu ketuanya.");
-                    busy = false;
-                    act.pop();
-                    act.pop();
-                    act.push(new ClansScreen(act));
-                } else {
-                    finish("Gagal membuat clan: " + (x.getException() == null ? "" : x.getException().getMessage())
-                            + "\n\nJika tertulis PERMISSION_DENIED, publish firestore.rules terbaru di Firebase Console.", true);
-                }
+        try {
+            JSONObject body = new JSONObject().put("tag", tag).put("name", name).put("desc", descIn.trim()).put("photo", photo);
+            Net.post("/clans", body, (res, err) -> {
+                if (err != null) { finish(err, true); return; }
+                Session.apply(res.optJSONObject("user"), true);
+                Ui.toast(act, "Clan [" + tag + "] dibuat. Kamu ketuanya.");
+                busy = false;
+                act.pop();
+                act.pop();
+                act.push(new ClansScreen(act));
             });
-        });
+        } catch (Exception e) { finish("Gagal membuat clan.", true); }
     }
 
     private void finish(String msg, boolean dialog) {

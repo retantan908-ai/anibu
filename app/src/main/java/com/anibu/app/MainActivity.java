@@ -56,7 +56,7 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         startedAt = System.currentTimeMillis();
         Ui.edgeToEdge(this);
-        Session.start();
+        Session.start(this);
 
         rootFrame = new FrameLayout(this);
         rootFrame.setBackgroundColor(Ui.BG);
@@ -84,13 +84,15 @@ public class MainActivity extends Activity {
         Session.listen(chatChanged);
         Catalog.load(false);
         showTab("home");
+        if (!Net.hasBase()) handler.postDelayed(new Runnable() {
+            @Override public void run() { ServerDialog.show(MainActivity.this, null); }
+        }, 1500);
         handler.postDelayed(new Runnable() { @Override public void run() { maybeDismissSplash(); } }, 1300);
         handler.postDelayed(new Runnable() { @Override public void run() { dismissSplash(); } }, 3500);
     }
 
     @Override protected void onResume() {
         super.onResume();
-        if (Session.loggedIn() && !Session.emailVerified) Session.reloadUser(null);
         updateBadge();
     }
 

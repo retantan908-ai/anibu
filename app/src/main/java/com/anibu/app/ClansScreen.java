@@ -8,8 +8,8 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-import com.google.firebase.firestore.DocumentSnapshot;
-import com.google.firebase.firestore.Query;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 /** Clan ranking; members can found a clan, join one, or leave. */
 final class ClansScreen extends Screen {
@@ -28,7 +28,7 @@ final class ClansScreen extends Screen {
         list.setPadding(Ui.dp(16), Ui.dp(4), Ui.dp(16), 0);
         col.addView(list);
         if (!Session.available) {
-            list.addView(Rows.note(act, "Firebase belum terhubung."));
+            list.addView(Rows.note(act, "Server belum diatur."));
             return sv;
         }
         if (Session.loggedIn() && Session.me != null) {
@@ -47,40 +47,36 @@ final class ClansScreen extends Screen {
         items.setOrientation(LinearLayout.VERTICAL);
         list.addView(items);
         items.addView(Rows.note(act, "Memuat clan…"));
-        Session.db.collection("clans").orderBy("points", Query.Direction.DESCENDING).limit(30).get()
-                .addOnCompleteListener(task -> {
-                    items.removeAllViews();
-                    if (!task.isSuccessful() || task.getResult() == null) {
-                        items.addView(Rows.note(act, "Clan gagal dimuat."));
-                        return;
-                    }
-                    if (task.getResult().isEmpty()) {
-                        items.addView(Rows.note(act, "Belum ada clan."));
-                        return;
-                    }
-                    int rank = 1;
-                    for (DocumentSnapshot d : task.getResult().getDocuments()) {
-                        items.addView(row(rank++, d));
-                    }
-                });
+        Net.get("/clans", (res, err) -> {
+            items.removeAllViews();
+            if (err != null || res == null) {
+                items.addView(Rows.note(act, "Clan gagal dimuat: " + err));
+                return;
+            }
+            JSONArray arr = res.optJSONArray("clans");
+            if (arr == null || arr.length() == 0) {
+                items.addView(Rows.note(act, "Belum ada clan."));
+                return;
+            }
+            for (int i = 0; i < arr.length(); i++) items.addView(row(i + 1, arr.optJSONObject(i)));
+        });
         return sv;
     }
 
     private void setClan(final String tag) {
         if (Session.me == null) return;
-        com.google.firebase.firestore.WriteBatch b = Session.db.batch();
-        Profiles.clanOps(b, tag);
-        b.commit().addOnCompleteListener(t -> {
-            if (t.isSuccessful()) {
-                Profiles.afterClanChange(tag);
+        try {
+            Net.post(tag.isEmpty() ? "/clans/leave" : "/clans/join", new JSONObject().put("tag", tag), (res, err) -> {
+                if (err != null) { Ui.toast(act, "Gagal: " + err); return; }
+                Session.apply(res.optJSONObject("user"), true);
                 Ui.toast(act, tag.isEmpty() ? "Kamu keluar dari clan." : "Kamu bergabung ke clan [" + tag + "].");
                 act.pop();
                 act.push(new ClansScreen(act));
-            } else Ui.toast(act, "Gagal: " + (t.getException() == null ? "" : t.getException().getMessage()));
-        });
+            });
+        } catch (Exception e) { Ui.toast(act, "Gagal."); }
     }
 
-    private View row(int rank, final DocumentSnapshot d) {
+    private View row(int rank, final JSONObject d) {
         LinearLayout r = new LinearLayout(act);
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setPadding(Ui.dp(12), Ui.dp(12), Ui.dp(14), Ui.dp(12));
@@ -91,23 +87,23 @@ final class ClansScreen extends Screen {
         m.setGravity(Gravity.CENTER);
         m.setBackground(Ui.grad(medal, android.graphics.drawable.GradientDrawable.Orientation.TL_BR, 16, 1.5f, 0x88FFFFFF));
         r.addView(m, new LinearLayout.LayoutParams(Ui.dp(32), Ui.dp(32)));
-        String photo = d.getString("photo");
+        String photo = d.optString("photo");
         if (photo != null && !photo.isEmpty()) {
             LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(Ui.dp(40), Ui.dp(40));
             pp.leftMargin = Ui.dp(10);
-            r.addView(new AvatarView(act, 40).bind(d.getString("name"), photo, ""), pp);
+            r.addView(new AvatarView(act, 40).bind(d.optString("name"), photo, ""), pp);
         }
         LinearLayout tx = new LinearLayout(act);
         tx.setOrientation(LinearLayout.VERTICAL);
         tx.setPadding(Ui.dp(12), 0, 0, 0);
-        String name = d.getString("name") == null ? "Clan" : d.getString("name");
-        String tag = d.getString("tag") == null ? "" : d.getString("tag");
+        String name = d.optString("name", "Clan");
+        String tag = d.optString("tag");
         tx.addView(Ui.text(act, tag.isEmpty() ? name : name + "  [" + tag + "]", 14.5f, Color.WHITE, true));
-        Long lv = d.getLong("level"), pts = d.getLong("points");
-        tx.addView(Ui.text(act, "Lv. " + (lv == null ? 1 : lv) + "  •  " + Ui.compact(pts == null ? 0 : pts) + " poin",
+        long lv = d.optLong("level", 1), pts = d.optLong("points"), mem = d.optLong("members");
+        tx.addView(Ui.text(act, "Lv. " + lv + "  •  " + Ui.compact(pts) + " poin  •  " + mem + " anggota",
                 12, Ui.MUTED, false));
-        String desc = d.getString("desc");
-        if (desc != null && !desc.isEmpty()) {
+        String desc = d.optString("desc");
+        if (!desc.isEmpty()) {
             TextView dt = Ui.text(act, desc, 11.5f, 0xFFD2C8E4, false);
             dt.setMaxLines(2);
             tx.addView(dt);

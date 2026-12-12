@@ -1,0 +1,8 @@
+{
+  "name": "anibu-server",
+  "version": "1.0.0",
+  "description": "Anibu backend: accounts, chat, clans, comments, admin. Zero dependencies, stores everything in data/db.json",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" }
+}

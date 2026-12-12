@@ -5,8 +5,6 @@ import android.content.Context;
 import android.text.InputFilter;
 import android.widget.EditText;
 
-import com.google.firebase.firestore.FieldValue;
-
 import java.util.HashMap;
 import java.util.Map;
 
@@ -24,16 +22,11 @@ final class Reports {
                 .setPositiveButton("Kirim", (d, w) -> {
                     String reason = in.getText().toString().trim();
                     if (reason.isEmpty()) { Ui.toast(c, "Isi alasannya dulu."); return; }
-                    Map<String, Object> m = new HashMap<>();
-                    m.put("uid", Session.uid());
-                    m.put("name", Session.me.username);
-                    m.put("type", type);
-                    m.put("target", target.length() > 300 ? target.substring(0, 300) : target);
-                    m.put("reason", reason);
-                    m.put("createdAt", FieldValue.serverTimestamp());
-                    m.put("status", "open");
-                    Session.db.collection("reports").add(m).addOnCompleteListener(t ->
-                            Ui.toast(c, t.isSuccessful() ? "Laporan terkirim." : "Gagal mengirim laporan."));
+                    try {
+                        Net.post("/reports", new org.json.JSONObject().put("type", type)
+                                .put("target", target.length() > 300 ? target.substring(0, 300) : target).put("reason", reason),
+                                (res, err) -> Ui.toast(c, err == null ? "Laporan terkirim." : "Gagal: " + err));
+                    } catch (Exception e) { Ui.toast(c, "Gagal mengirim laporan."); }
                 }).show();
     }
 }

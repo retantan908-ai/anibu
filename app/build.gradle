@@ -1,6 +1,5 @@
 plugins {
     id 'com.android.application'
-    id 'com.google.gms.google-services'
 }
 
 android {
@@ -11,8 +10,8 @@ android {
         applicationId 'com.anibu.app'
         minSdk 23
         targetSdk 35
-        versionCode 7
-        versionName '0.6.0'
+        versionCode 8
+        versionName '0.7.0'
     }
 
     compileOptions {
@@ -22,10 +21,6 @@ android {
 }
 
 dependencies {
-    implementation platform('com.google.firebase:firebase-bom:34.0.0')
-    implementation 'com.google.firebase:firebase-auth'
-    implementation 'com.google.firebase:firebase-firestore'
-
     implementation 'androidx.media3:media3-exoplayer:1.5.1'
     implementation 'androidx.media3:media3-datasource:1.5.1'
     implementation 'androidx.media3:media3-exoplayer-hls:1.5.1'
