@@ -11,7 +11,7 @@ import android.widget.TextView;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.Query;
 
-/** Ranking of the top clans (read-only; admins create clans from the Admin Panel). */
+/** Clan ranking; members can found a clan, join one, or leave. */
 final class ClansScreen extends Screen {
     ClansScreen(MainActivity a) { super(a); }
 
@@ -31,27 +31,56 @@ final class ClansScreen extends Screen {
             list.addView(Rows.note(act, "Firebase belum terhubung."));
             return sv;
         }
-        list.addView(Rows.note(act, "Memuat clan…"));
+        if (Session.loggedIn() && Session.me != null) {
+            if (Session.me.clanTag.isEmpty()) {
+                list.addView(Rows.button(act, "+  Buat clan baru", new Runnable() {
+                    @Override public void run() { act.push(new CreateClanScreen(act)); }
+                }));
+            } else {
+                list.addView(Rows.note(act, "Kamu ada di clan [" + Session.me.clanTag + "]."));
+                list.addView(Rows.softButton(act, "Keluar dari clan", new Runnable() {
+                    @Override public void run() { setClan(""); }
+                }));
+            }
+        }
+        final LinearLayout items = new LinearLayout(act);
+        items.setOrientation(LinearLayout.VERTICAL);
+        list.addView(items);
+        items.addView(Rows.note(act, "Memuat clan…"));
         Session.db.collection("clans").orderBy("points", Query.Direction.DESCENDING).limit(30).get()
                 .addOnCompleteListener(task -> {
-                    list.removeAllViews();
+                    items.removeAllViews();
                     if (!task.isSuccessful() || task.getResult() == null) {
-                        list.addView(Rows.note(act, "Clan gagal dimuat."));
+                        items.addView(Rows.note(act, "Clan gagal dimuat."));
                         return;
                     }
                     if (task.getResult().isEmpty()) {
-                        list.addView(Rows.note(act, "Belum ada clan."));
+                        items.addView(Rows.note(act, "Belum ada clan."));
                         return;
                     }
                     int rank = 1;
                     for (DocumentSnapshot d : task.getResult().getDocuments()) {
-                        list.addView(row(rank++, d));
+                        items.addView(row(rank++, d));
                     }
                 });
         return sv;
     }
 
-    private View row(int rank, DocumentSnapshot d) {
+    private void setClan(final String tag) {
+        if (Session.me == null) return;
+        com.google.firebase.firestore.WriteBatch b = Session.db.batch();
+        Profiles.clanOps(b, tag);
+        b.commit().addOnCompleteListener(t -> {
+            if (t.isSuccessful()) {
+                Profiles.afterClanChange(tag);
+                Ui.toast(act, tag.isEmpty() ? "Kamu keluar dari clan." : "Kamu bergabung ke clan [" + tag + "].");
+                act.pop();
+                act.push(new ClansScreen(act));
+            } else Ui.toast(act, "Gagal: " + (t.getException() == null ? "" : t.getException().getMessage()));
+        });
+    }
+
+    private View row(int rank, final DocumentSnapshot d) {
         LinearLayout r = new LinearLayout(act);
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setPadding(Ui.dp(12), Ui.dp(12), Ui.dp(14), Ui.dp(12));
@@ -62,6 +91,12 @@ final class ClansScreen extends Screen {
         m.setGravity(Gravity.CENTER);
         m.setBackground(Ui.grad(medal, android.graphics.drawable.GradientDrawable.Orientation.TL_BR, 16, 1.5f, 0x88FFFFFF));
         r.addView(m, new LinearLayout.LayoutParams(Ui.dp(32), Ui.dp(32)));
+        String photo = d.getString("photo");
+        if (photo != null && !photo.isEmpty()) {
+            LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(Ui.dp(40), Ui.dp(40));
+            pp.leftMargin = Ui.dp(10);
+            r.addView(new AvatarView(act, 40).bind(d.getString("name"), photo, ""), pp);
+        }
         LinearLayout tx = new LinearLayout(act);
         tx.setOrientation(LinearLayout.VERTICAL);
         tx.setPadding(Ui.dp(12), 0, 0, 0);
@@ -71,7 +106,21 @@ final class ClansScreen extends Screen {
         Long lv = d.getLong("level"), pts = d.getLong("points");
         tx.addView(Ui.text(act, "Lv. " + (lv == null ? 1 : lv) + "  •  " + Ui.compact(pts == null ? 0 : pts) + " poin",
                 12, Ui.MUTED, false));
+        String desc = d.getString("desc");
+        if (desc != null && !desc.isEmpty()) {
+            TextView dt = Ui.text(act, desc, 11.5f, 0xFFD2C8E4, false);
+            dt.setMaxLines(2);
+            tx.addView(dt);
+        }
         r.addView(tx, new LinearLayout.LayoutParams(0, -2, 1));
+        final String clanTag = tag;
+        if (Session.loggedIn() && Session.me != null && Session.me.clanTag.isEmpty() && !clanTag.isEmpty()) {
+            TextView join = Ui.text(act, "Gabung", 12, Color.WHITE, true);
+            join.setPadding(Ui.dp(12), Ui.dp(7), Ui.dp(12), Ui.dp(7));
+            join.setBackground(Ui.round(0xFF6A32DD, 14, 1, 0xFFB99BFF));
+            join.setOnClickListener(v -> setClan(clanTag));
+            r.addView(join);
+        }
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.bottomMargin = Ui.dp(8);
         r.setLayoutParams(lp);

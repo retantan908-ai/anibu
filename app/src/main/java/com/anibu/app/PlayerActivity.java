@@ -283,7 +283,8 @@ public class PlayerActivity extends Activity {
                     setStatus("Gagal mengambil server: " + (error == null ? "respons kosong" : error.getMessage()));
                     return;
                 }
-                collectStreams(json.opt("data") != null ? json.opt("data") : json, new HashSet<String>(), 0);
+                Object payload = json.opt("data") != null ? json.opt("data") : json;
+                if (!collectApiStreams(payload)) collectStreams(payload, new HashSet<String>(), 0);
                 if (links.isEmpty() && ri + 1 < routes.length) { fetchStreams(safe, token, routes, ri + 1); return; }
                 if (links.isEmpty()) {
                     setStatus("API tidak menyediakan server untuk episode ini. Kunci respons: " + Catalog.keys(json));
@@ -299,6 +300,48 @@ public class PlayerActivity extends Activity {
                 playSource(0);
             }
         });
+    }
+
+    /**
+     * /api/episode answers data.stream = [{reso, video_data:[{provide, reso, data(url)}]}], direct MP4 files.
+     * 720p goes first (good on mobile data), then 480p, 1080p, 360p; every provider is kept as a fallback.
+     */
+    private boolean collectApiStreams(Object payload) {
+        if (!(payload instanceof JSONObject)) return false;
+        JSONArray st = ((JSONObject) payload).optJSONArray("stream");
+        if (st == null) return false;
+        final String[] pref = {"720p", "480p", "1080p", "360p"};
+        HashSet<String> seen = new HashSet<>();
+        ArrayList<String[]> found = new ArrayList<>();
+        for (int i = 0; i < st.length(); i++) {
+            JSONObject g = st.optJSONObject(i);
+            if (g == null) continue;
+            String reso = Anime.str(g, "reso");
+            JSONArray vd = g.optJSONArray("video_data");
+            if (vd == null) continue;
+            for (int j = 0; j < vd.length(); j++) {
+                JSONObject v = vd.optJSONObject(j);
+                if (v == null) continue;
+                String u = Anime.str(v, "data", "url");
+                if (u.startsWith("//")) u = "https:" + u;
+                if (!u.startsWith("http") || !seen.add(u)) continue;
+                apiDirect.add(u);
+                String r = Anime.str(v, "reso");
+                if (r.isEmpty()) r = reso;
+                found.add(new String[]{r, Anime.str(v, "provide"), u});
+            }
+        }
+        for (String want : pref) {
+            for (String[] f : found) {
+                if (f[0].equals(want)) links.add(new String[]{(f[0].isEmpty() ? "" : f[0] + " • ") + "Server " + (f[1].isEmpty() ? String.valueOf(links.size() + 1) : f[1]), f[2]});
+            }
+        }
+        for (String[] f : found) {
+            boolean listed = false;
+            for (String[] l : links) if (l[1].equals(f[2])) { listed = true; break; }
+            if (!listed) links.add(new String[]{"Server " + (links.size() + 1), f[2]});
+        }
+        return !links.isEmpty();
     }
 
     private void collectStreams(Object node, HashSet<String> seen, int depth) {
@@ -333,7 +376,14 @@ public class PlayerActivity extends Activity {
         return x.contains(".m3u8") || x.contains("hls.php");
     }
 
-    private static boolean isDirect(String url) {
+    private final HashSet<String> apiDirect = new HashSet<>();
+
+    private boolean isDirect(String url) {
+        if (apiDirect.contains(url)) return true;
+        return isDirectUrl(url);
+    }
+
+    private static boolean isDirectUrl(String url) {
         String x = url.toLowerCase(Locale.ROOT);
         return isHls(url) || x.contains(".mp4") || x.contains(".mpd") || x.contains(".webm");
     }
@@ -509,12 +559,7 @@ public class PlayerActivity extends Activity {
             }
         });
         stage.addView(w, new FrameLayout.LayoutParams(-1, -1));
-        HashMap<String, String> headers = new HashMap<>();
-        String host = Uri.parse(url).getHost();
-        if (host != null && (host.equalsIgnoreCase("anime-indo.lol") || host.endsWith(".anime-indo.lol"))) {
-            headers.put("Referer", "https://anime-indo.lol/");
-        }
-        w.loadUrl(url, headers);
+        w.loadUrl(url);
     }
 
     private void hideCustomView() {

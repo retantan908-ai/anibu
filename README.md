@@ -53,3 +53,8 @@ GitHub Actions builds a debug APK on each push to `main` (Actions > Build Anibu 
 - **Super Admin pertama**: akun pertama yang login setelah rules dipublish otomatis jadi Super Admin (`meta/bootstrap`). Verifikasi emailnya agar hak staf aktif.
 - **Komentar** per episode, **Laporan** (tekan lama chat/komentar) dan **Saran** (Profil > Kirim saran), dikelola di Admin Panel.
 - Publish ulang `firestore.rules` di Firebase Console setelah update ini.
+
+## v0.5.1
+
+- Video: `/api/episode/:id` → `data.stream[].video_data[]` (MP4 langsung, 720p dulu lalu 480p/1080p/360p; server lain jadi cadangan otomatis).
+- Buat clan (tag, nama, deskripsi, foto), gabung, dan keluar dari clan (Beranda → Clan). Publish ulang `firestore.rules`.

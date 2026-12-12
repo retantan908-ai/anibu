@@ -89,11 +89,13 @@ final class DetailScreen extends Screen {
         if (!posterUrl.isEmpty() && anime.poster.isEmpty()) anime.poster = posterUrl;
         String synopsis = textOf(data.opt("synopsis"));
         if (synopsis.isEmpty()) synopsis = textOf(data.opt("description"));
+        if (synopsis.isEmpty()) synopsis = textOf(data.opt("sinopsis"));
 
         // genres can be plain strings or {title, slug} objects
         ArrayList<String> names = new ArrayList<>();
         boolean restricted = false;
         JSONArray ga = data.optJSONArray("genres");
+        if (ga == null) ga = data.optJSONArray("genre");
         if (ga != null) {
             for (int i = 0; i < ga.length(); i++) {
                 Object g = ga.opt(i);

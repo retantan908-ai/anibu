@@ -518,7 +518,7 @@ public class AdminActivity extends Activity {
                 m.put("tag", tg);
                 m.put("level", lv);
                 m.put("points", pt);
-                Session.db.collection("clans").document(tg.toLowerCase()).set(m)
+                Session.db.collection("clans").document(tg.toLowerCase()).set(m, com.google.firebase.firestore.SetOptions.merge())
                         .addOnSuccessListener(v -> { toast("Clan tersimpan."); loadClans(list); })
                         .addOnFailureListener(fail);
             }

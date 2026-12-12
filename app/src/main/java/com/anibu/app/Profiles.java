@@ -168,6 +168,24 @@ final class Profiles {
         });
     }
 
+    /** Adds "set my clanTag" (private doc + public mirror) to [b]; commit it yourself. tag "" = leave. */
+    static void clanOps(WriteBatch b, String tag) {
+        Session.Profile me = Session.me;
+        b.update(Session.db.collection("users").document(me.uid), "clanTag", tag);
+        Map<String, Object> pub = new HashMap<>();
+        pub.put("username", me.username);
+        pub.put("photo", Session.photo);
+        pub.put("border", me.border);
+        pub.put("clanTag", tag);
+        pub.put("verified", me.verified);
+        b.set(Session.db.collection("profiles").document(me.uid), pub, SetOptions.merge());
+    }
+
+    static void afterClanChange(String tag) {
+        Prof p = cache.get(Session.uid());
+        if (p != null) p.clanTag = tag;
+    }
+
     /** Make sure the public mirror exists and matches the private doc (first login after the update). */
     static void syncIfNeeded(Prof current) {
         Session.Profile me = Session.me;

@@ -18,6 +18,8 @@ final class EditProfileScreen extends Screen {
     private String border;
     private EditText name, bio;
     private LinearLayout preview, borderBox;
+    private TextView saveBtn;
+    private boolean saving;
 
     EditProfileScreen(MainActivity a) { super(a); }
 
@@ -73,9 +75,10 @@ final class EditProfileScreen extends Screen {
         refreshBorders();
         Rows.gap(box, 14);
 
-        box.addView(Rows.button(act, "Simpan", new Runnable() {
+        saveBtn = Rows.button(act, "Simpan", new Runnable() {
             @Override public void run() { save(); }
-        }));
+        });
+        box.addView(saveBtn);
         refreshPreview();
         return sv;
     }
@@ -153,15 +156,42 @@ final class EditProfileScreen extends Screen {
 
 
     private void save() {
+        if (saving) return;
         String n = name.getText().toString().trim();
         if (n.length() < 3 || n.length() > 20) { Ui.toast(act, "Nama 3–20 karakter."); return; }
         Map<String, Object> patch = new HashMap<>();
         patch.put("username", n);
         patch.put("bio", bio.getText().toString().trim());
         patch.put("border", border);
+        saving = true;
+        saveBtn.setText("Menyimpan…");
+        final boolean[] answered = {false};
+        final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+        final Runnable timeout = new Runnable() {
+            @Override public void run() {
+                if (answered[0]) return;
+                saving = false;
+                saveBtn.setText("Simpan");
+                alert("Tidak ada respons dari server. Periksa koneksi internet, lalu coba lagi.");
+            }
+        };
+        h.postDelayed(timeout, 15000);
         Profiles.saveOwn(patch, newPhoto, (ok, msg) -> {
-            Ui.toast(act, ok ? "Profil tersimpan." : "Gagal: " + msg);
-            if (ok) act.pop();
+            answered[0] = true;
+            h.removeCallbacks(timeout);
+            saving = false;
+            saveBtn.setText("Simpan");
+            if (ok) {
+                Ui.toast(act, "Profil tersimpan.");
+                act.pop();
+            } else {
+                alert("Gagal menyimpan: " + msg + (msg != null && msg.contains("PERMISSION")
+                        ? "\n\nPublish firestore.rules terbaru di Firebase Console dulu, lalu coba lagi." : ""));
+            }
         });
+    }
+
+    private void alert(String msg) {
+        new android.app.AlertDialog.Builder(act).setMessage(msg).setPositiveButton("OK", null).show();
     }
 }
