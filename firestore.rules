@@ -1,0 +1,106 @@
+rules_version = '2';
+
+// Anibu Firestore rules. Paste into Firebase Console > Firestore Database > Rules, then Publish.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------------------------------------------------------------- helpers
+    function signedIn() { return request.auth != null; }
+    function emailOk() { return signedIn() && request.auth.token.email_verified == true; }
+    function roleDoc() { return get(/databases/$(database)/documents/roles/$(request.auth.uid)); }
+    function hasRole() {
+      return signedIn() && exists(/databases/$(database)/documents/roles/$(request.auth.uid));
+    }
+    // Staff powers need a role document AND a verified email.
+    function isStaff() { return hasRole() && emailOk() && roleDoc().data.role in ['moderator', 'admin', 'superadmin']; }
+    function isAdmin() { return hasRole() && emailOk() && roleDoc().data.role in ['admin', 'superadmin']; }
+    function isSuper() { return hasRole() && emailOk() && roleDoc().data.role == 'superadmin'; }
+    function myUser() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function notBanned() { return myUser().get('banned', false) != true; }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+    // ------------------------------------------------------------------ users
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isStaff());
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['uid', 'username', 'email', 'createdAt', 'exp', 'anicoin',
+                                                 'points', 'bio', 'clanTag', 'verified', 'banned'])
+        && request.resource.data.uid == uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.username is string
+        && request.resource.data.username.size() >= 3 && request.resource.data.username.size() <= 20
+        && request.resource.data.exp == 0 && request.resource.data.anicoin == 0
+        && request.resource.data.points == 0 && request.resource.data.verified == false
+        && request.resource.data.banned == false && request.resource.data.clanTag == ''
+        && request.resource.data.bio is string && request.resource.data.bio.size() <= 60;
+      allow update: if signedIn() && (
+        (request.auth.uid == uid && changed().hasOnly(['bio'])
+          && request.resource.data.bio is string && request.resource.data.bio.size() <= 60)
+        || (isStaff() && changed().hasOnly(['banned']))
+        || (isAdmin() && changed().hasOnly(['banned', 'verified', 'clanTag', 'exp', 'anicoin', 'points'])));
+      allow delete: if isSuper();
+    }
+
+    // ------------------------------------------------------------ global chat
+    match /globalChat/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn() && notBanned()
+        && request.resource.data.keys().hasOnly(['uid', 'name', 'clan', 'text', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.name == myUser().username
+        && request.resource.data.clan == myUser().get('clanTag', '')
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 300
+        && request.resource.data.createdAt == request.time;
+      allow update: if false;
+      allow delete: if isStaff();
+    }
+
+    // ------------------------------------------------------- clans + news
+    match /clans/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /announcements/{id} {
+      allow read: if true;
+      allow create, delete: if isAdmin();
+      allow update: if false;
+    }
+
+    // --------------------------------------------------- watch counter (Trending)
+    // NOTE: any signed-in user can add +1 per call. Before running a "most watched wins" event,
+    // move counting to a Cloud Function that de-duplicates per user.
+    match /animeStats/{id} {
+      allow read: if true;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['slug', 'title', 'poster', 'views'])
+        && request.resource.data.views == 1
+        && request.resource.data.title is string && request.resource.data.title.size() < 200;
+      allow update: if signedIn()
+        && request.resource.data.views == resource.data.views + 1
+        && changed().hasOnly(['views', 'title', 'poster']);
+      allow delete: if isAdmin();
+    }
+
+    // ------------------------------------------------------------ staff
+    match /roles/{uid} {
+      allow get: if signedIn() && (request.auth.uid == uid || isSuper());
+      allow list: if isSuper();
+      allow create, update: if isSuper() && request.resource.data.role in ['moderator', 'admin', 'superadmin'];
+      allow delete: if isSuper();
+    }
+
+    // Device ids look like "<uid>_<random>". A superadmin may pre-approve their own device;
+    // every other staff member's device waits for a superadmin to approve it.
+    match /adminDevices/{id} {
+      allow get: if signedIn() && (id.matches(request.auth.uid + '_.*') || isSuper());
+      allow list: if isSuper();
+      allow create: if hasRole()
+        && id == request.auth.uid + '_' + request.resource.data.deviceId
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'deviceId', 'model', 'platform', 'approved', 'createdAt', 'email'])
+        && (request.resource.data.approved == false || isSuper());
+      allow update, delete: if isSuper();
+    }
+  }
+}

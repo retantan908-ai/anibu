@@ -1,0 +1,232 @@
+package com.anibu.app;
+
+import android.content.Intent;
+import android.graphics.Color;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+
+/** Anime detail: poster, genres, synopsis and the episode list that opens the player. */
+final class DetailScreen extends Screen {
+    private final Anime anime;
+    private LinearLayout col;
+    private final ArrayList<String> epSlugs = new ArrayList<>();
+    private final ArrayList<String> epTitles = new ArrayList<>();
+
+    DetailScreen(MainActivity a, Anime anime) { super(a); this.anime = anime; }
+
+    @Override View create() {
+        ScrollView sv = new ScrollView(act);
+        sv.setVerticalScrollBarEnabled(false);
+        col = new LinearLayout(act);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(0, Ui.dp(2), 0, Ui.dp(20));
+        sv.addView(col, new ViewGroup.LayoutParams(-1, -2));
+        col.addView(Rows.topBar(act, anime.title, true));
+        load();
+        return sv;
+    }
+
+    private LinearLayout body() {
+        LinearLayout b = new LinearLayout(act);
+        b.setOrientation(LinearLayout.VERTICAL);
+        b.setPadding(Ui.dp(16), Ui.dp(4), Ui.dp(16), 0);
+        return b;
+    }
+
+    private void load() {
+        final LinearLayout b = body();
+        col.addView(b);
+        b.addView(Rows.note(act, "Mengambil detail anime…"));
+        String safe = anime.slug.replaceAll("[^A-Za-z0-9._~-]", "");
+        ApiClient.shared().get("/anime/stream/anime/" + safe, 10 * 60 * 1000L, new ApiClient.JsonCallback() {
+            @Override public void onResult(JSONObject json, Exception e) {
+                b.removeAllViews();
+                if (e != null || json == null) {
+                    b.addView(Rows.note(act, "Detail gagal dimuat: " + (e == null ? "respons kosong" : e.getMessage())));
+                    b.addView(Rows.button(act, "Coba lagi", new Runnable() {
+                        @Override public void run() { col.removeView(b); load(); }
+                    }));
+                    return;
+                }
+                render(b, json);
+            }
+        });
+    }
+
+    private static String textOf(Object o) {
+        if (o instanceof String) return ((String) o).trim();
+        StringBuilder sb = new StringBuilder();
+        if (o instanceof JSONArray) {
+            JSONArray a = (JSONArray) o;
+            for (int i = 0; i < a.length(); i++) {
+                String s = textOf(a.opt(i));
+                if (!s.isEmpty()) { if (sb.length() > 0) sb.append("\n\n"); sb.append(s); }
+            }
+        } else if (o instanceof JSONObject) {
+            JSONObject j = (JSONObject) o;
+            String s = textOf(j.opt("paragraphs"));
+            if (s.isEmpty()) s = Anime.str(j, "text", "content");
+            return s;
+        }
+        return sb.toString();
+    }
+
+    private void render(LinearLayout b, JSONObject json) {
+        JSONObject data = json.optJSONObject("data");
+        if (data == null) data = json;
+
+        String posterUrl = Anime.str(data, "poster", "image", "thumbnail", "cover");
+        if (!posterUrl.isEmpty() && anime.poster.isEmpty()) anime.poster = posterUrl;
+        String synopsis = textOf(data.opt("synopsis"));
+        if (synopsis.isEmpty()) synopsis = textOf(data.opt("description"));
+
+        // genres can be plain strings or {title, slug} objects
+        ArrayList<String> names = new ArrayList<>();
+        boolean restricted = false;
+        JSONArray ga = data.optJSONArray("genres");
+        if (ga != null) {
+            for (int i = 0; i < ga.length(); i++) {
+                Object g = ga.opt(i);
+                String name = g instanceof JSONObject ? Anime.str((JSONObject) g, "title", "name") : String.valueOf(g);
+                String slug = g instanceof JSONObject ? Anime.str((JSONObject) g, "slug", "title", "name") : name;
+                if (name.isEmpty() || "null".equals(name)) continue;
+                if (!Genre.allowed(slug) || !Genre.allowed(name)) restricted = true;
+                else names.add(name);
+            }
+        }
+
+        LinearLayout head = new LinearLayout(act);
+        ImageView poster = new ImageView(act);
+        poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        poster.setBackground(Ui.round(0xFF2A1A52, 14, 0, 0));
+        head.addView(poster, new LinearLayout.LayoutParams(Ui.dp(112), Ui.dp(158)));
+        Ui.clip(poster, 14);
+        Ui.poster(poster, anime, Ui.dp(180));
+
+        LinearLayout info = new LinearLayout(act);
+        info.setOrientation(LinearLayout.VERTICAL);
+        info.setPadding(Ui.dp(14), 0, 0, 0);
+        String title = Anime.str(data, "title", "name");
+        TextView t = Ui.text(act, title.isEmpty() ? anime.title : title, 19, Color.WHITE, true);
+        info.addView(t);
+        String[][] facts = {{"type", "Tipe"}, {"status", "Status"}, {"score", "Skor"}, {"rating", "Rating"},
+                {"studio", "Studio"}, {"duration", "Durasi"}, {"aired", "Tayang"}, {"released", "Rilis"},
+                {"total_episode", "Episode"}};
+        for (String[] f : facts) {
+            Object v = data.opt(f[0]);
+            if (v == null || v == JSONObject.NULL) continue;
+            String s = String.valueOf(v).trim();
+            if (s.isEmpty() || s.startsWith("{") || s.startsWith("[")) continue;
+            TextView r = Ui.text(act, f[1] + ": " + s, 12, Ui.MUTED, false);
+            r.setPadding(0, Ui.dp(4), 0, 0);
+            info.addView(r);
+        }
+        head.addView(info, new LinearLayout.LayoutParams(0, -2, 1));
+        b.addView(head);
+        Rows.gap(b, 14);
+
+        if (!names.isEmpty()) {
+            FlowLayout flow = new FlowLayout(act);
+            for (String n : names) flow.addView(Rows.chip(act, n, false));
+            b.addView(flow, new LinearLayout.LayoutParams(-1, -2));
+            Rows.gap(b, 14);
+        }
+        b.addView(Ui.text(act, "Sinopsis", 17, Color.WHITE, true));
+        Rows.gap(b, 6);
+        TextView syn = Ui.text(act, synopsis.isEmpty() ? "Sinopsis belum tersedia." : synopsis, 13, 0xFFD2C8E4, false);
+        syn.setLineSpacing(Ui.dp(3), 1f);
+        b.addView(syn);
+        Rows.gap(b, 18);
+
+        b.addView(Ui.text(act, "Daftar episode", 17, Color.WHITE, true));
+        Rows.gap(b, 8);
+        if (restricted) {
+            b.addView(Rows.note(act, "Daftar episode disembunyikan karena anime ini memuat kategori yang dibatasi untuk pengalaman remaja."));
+            return;
+        }
+        collectEpisodes(data);
+        if (epSlugs.isEmpty()) {
+            b.addView(Rows.note(act, "Daftar episode belum tersedia. Kunci respons: " + Catalog.keys(data)));
+            return;
+        }
+        b.addView(Rows.button(act, "▶  Mulai nonton", new Runnable() {
+            @Override public void run() { play(firstEpisode()); }
+        }));
+        for (int i = 0; i < epSlugs.size(); i++) {
+            final int idx = i;
+            LinearLayout row = new LinearLayout(act);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(Ui.dp(14), Ui.dp(13), Ui.dp(14), Ui.dp(13));
+            row.setBackground(Ui.round(0xCC1E1836, 14, 1, 0x553F3458));
+            row.addView(new IconView(act, IconView.PLAY, Ui.PURPLE), new LinearLayout.LayoutParams(Ui.dp(14), Ui.dp(14)));
+            TextView et = Ui.text(act, epTitles.get(i), 13.5f, Color.WHITE, true);
+            et.setPadding(Ui.dp(12), 0, 0, 0);
+            row.addView(et, new LinearLayout.LayoutParams(0, -2, 1));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            lp.bottomMargin = Ui.dp(7);
+            b.addView(row, lp);
+            row.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { play(idx); }
+            });
+        }
+    }
+
+    private void collectEpisodes(JSONObject data) {
+        JSONArray eps = null;
+        for (String k : new String[]{"episodes", "episode_list", "episodeList", "eps"}) {
+            eps = data.optJSONArray(k);
+            if (eps != null && eps.length() > 0) break;
+        }
+        if (eps == null) return;
+        for (int i = 0; i < eps.length(); i++) {
+            JSONObject o = eps.optJSONObject(i);
+            if (o == null) continue;
+            String slug = Anime.str(o, "eps_slug", "slug", "episodeId", "episode_id");
+            if (slug.isEmpty()) {
+                String href = Anime.str(o, "href", "url", "link");
+                while (href.endsWith("/")) href = href.substring(0, href.length() - 1);
+                if (!href.isEmpty()) slug = href.substring(href.lastIndexOf('/') + 1);
+            }
+            if (slug.isEmpty()) continue;
+            String t = Anime.str(o, "eps_title", "title", "episode");
+            epSlugs.add(slug);
+            epTitles.add(t.isEmpty() ? "Episode " + (i + 1) : t);
+        }
+    }
+
+    /** The API usually lists newest first, so pick the episode with the lowest number in its title. */
+    private int firstEpisode() {
+        int best = 0;
+        long bestNum = Long.MAX_VALUE;
+        for (int i = 0; i < epTitles.size(); i++) {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d+)").matcher(epTitles.get(i));
+            long last = -1;
+            while (m.find()) {
+                try { last = Long.parseLong(m.group(1)); } catch (NumberFormatException ignored) { }
+            }
+            if (last >= 0 && last < bestNum) { bestNum = last; best = i; }
+        }
+        return best;
+    }
+
+    private void play(int index) {
+        Intent i = new Intent(act, PlayerActivity.class);
+        i.putExtra("slugs", epSlugs.toArray(new String[0]));
+        i.putExtra("titles", epTitles.toArray(new String[0]));
+        i.putExtra("index", index);
+        i.putExtra("animeSlug", anime.slug);
+        i.putExtra("animeTitle", anime.title);
+        i.putExtra("animePoster", anime.poster);
+        act.startActivity(i);
+    }
+}

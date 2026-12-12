@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anibu Admin</title>
+<style>
+  :root { --bg:#0a0613; --panel:#1b1530; --line:#3f3458; --text:#fff; --muted:#aba4bc; --accent:#8f5bff; --accent2:#5b2bc0; --ok:#7be0a0; --warn:#ffc857; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, sans-serif; background: radial-gradient(1200px 600px at 10% -10%, #3e1c8a55, transparent), var(--bg); color: var(--text); min-height:100vh; }
+  header { display:flex; align-items:center; gap:12px; padding:14px 20px; border-bottom:1px solid var(--line); }
+  header h1 { font-size:20px; margin:0; flex:1; }
+  main { max-width: 860px; margin: 0 auto; padding: 18px 16px 60px; }
+  .card { background:#1e1836cc; border:1px solid var(--line); border-radius:16px; padding:14px; margin-bottom:10px; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .tabs { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px; }
+  button, .tab { cursor:pointer; border:1px solid #8f5bff; background:#4a2a9a; color:#fff; border-radius:12px; padding:8px 14px; font-weight:600; }
+  button.ghost, .tab { background:#2a2144; border-color:#5b4b78; }
+  .tab.on { background:#6a32dd; border-color:#b99bff; }
+  input, textarea { width:100%; background:#120e1e; border:1px solid #5f4a91; color:#fff; border-radius:12px; padding:10px 12px; margin:4px 0 8px; font:inherit; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; margin-top:6px; }
+  .ok { color: var(--ok); } .warn { color: var(--warn); }
+</style>
+</head>
+<body>
+<header><h1>Anibu Admin</h1><span id="who" class="muted"></span><button id="out" class="ghost" hidden>Keluar</button></header>
+<main id="app"></main>
+<script type="module">
+import { firebaseConfig } from "./firebase-config.js";
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendEmailVerification, reload } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, where, orderBy, limit, getDocs, addDoc, serverTimestamp, getCountFromServer } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+const app = initializeApp(firebaseConfig), auth = getAuth(app), db = getFirestore(app);
+const $app = document.getElementById("app"), $who = document.getElementById("who"), $out = document.getElementById("out");
+let role = "";
+
+// tiny DOM helper: text always goes through textContent (chat text is user input)
+function h(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === "class") e.className = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else e[k] = v;
+  }
+  for (const k of kids.flat()) if (k != null) e.append(k.nodeType ? k : document.createTextNode(String(k)));
+  return e;
+}
+const card = (...k) => h("div", { class: "card" }, ...k);
+const note = (t) => card(h("div", { class: "muted" }, t));
+const btn = (t, f, ghost) => h("button", { class: ghost ? "ghost" : "", onclick: f }, t);
+const isAdmin = () => role === "admin" || role === "superadmin";
+const isSuper = () => role === "superadmin";
+const num = (v) => { const n = parseInt(v, 10); return Number.isFinite(n) && n >= 0 ? Math.min(n, 1e9) : -1; };
+const err = (e) => alert("Gagal: " + (e.message || e));
+
+$out.onclick = () => signOut(auth);
+
+onAuthStateChanged(auth, (u) => { $out.hidden = !u; $who.textContent = u ? u.email : ""; gate(u); });
+
+function loginForm() {
+  const email = h("input", { type: "email", placeholder: "Email staf" });
+  const pass = h("input", { type: "password", placeholder: "Kata sandi" });
+  $app.replaceChildren(card(h("h2", {}, "Masuk"), email, pass,
+    btn("Masuk", () => signInWithEmailAndPassword(auth, email.value.trim(), pass.value).catch(err))));
+}
+
+async function gate(u) {
+  if (!u) return loginForm();
+  $app.replaceChildren(note("Memeriksa akun…"));
+  await reload(u);
+  if (!u.emailVerified) {
+    return $app.replaceChildren(card(h("p", {}, "Langkah 1: verifikasi email. Kirim tautan, buka di email, lalu periksa lagi."),
+      h("div", { class: "row" }, btn("Kirim email verifikasi", () => sendEmailVerification(u).then(() => alert("Terkirim."), err)),
+        btn("Periksa lagi", () => gate(auth.currentUser), true))));
+  }
+  await u.getIdToken(true); // fresh token so the rules see email_verified
+  const r = await getDoc(doc(db, "roles", u.uid)).catch(() => null);
+  if (!r || !r.exists()) return $app.replaceChildren(note("Akun ini bukan staf Anibu."));
+  role = r.data().role;
+  let did = localStorage.getItem("anibuAdminDevice");
+  if (!did) { did = crypto.randomUUID().replaceAll("-", ""); localStorage.setItem("anibuAdminDevice", did); }
+  const ref = doc(db, "adminDevices", u.uid + "_" + did);
+  let d = await getDoc(ref).catch(err);
+  if (!d) return;
+  if (!d.exists()) {
+    await setDoc(ref, { uid: u.uid, deviceId: did, model: navigator.userAgent.slice(0, 120), platform: "web",
+      approved: isSuper(), createdAt: Date.now(), email: u.email }).catch(err);
+    d = await getDoc(ref);
+  }
+  if (!d.data().approved) {
+    return $app.replaceChildren(card(h("p", {}, "Langkah 2: perangkat ini menunggu persetujuan Super Admin."),
+      h("p", { class: "muted" }, "Kode perangkat: " + ref.id), btn("Periksa lagi", () => gate(auth.currentUser), true)));
+  }
+  panel();
+}
+
+function panel() {
+  const tabs = ["Dashboard", "Chat"]; if (isAdmin()) tabs.push("Pengguna", "Clan", "Pengumuman"); if (isSuper()) tabs.push("Staf & Perangkat");
+  const bar = h("div", { class: "tabs" }), box = h("div");
+  const open = (name) => {
+    [...bar.children].forEach((b) => b.classList.toggle("on", b.textContent === name));
+    box.replaceChildren();
+    ({ Dashboard: tabDash, Chat: tabChat, Pengguna: tabUsers, Clan: tabClans, Pengumuman: tabNews, "Staf & Perangkat": tabStaff })[name](box);
+  };
+  tabs.forEach((t) => bar.append(h("button", { class: "tab", onclick: () => open(t) }, t)));
+  $app.replaceChildren(h("p", { class: "muted" }, "Peran: " + role), bar, box);
+  open("Dashboard");
+}
+
+async function tabDash(box) {
+  for (const [c, label] of [["users", "Pengguna"], ["globalChat", "Pesan chat"], ["clans", "Clan"], ["announcements", "Pengumuman"]]) {
+    const line = h("b", {}, label + ": …"); box.append(card(line));
+    getCountFromServer(collection(db, c)).then((s) => (line.textContent = label + ": " + s.data().count), () => (line.textContent = label + ": tidak bisa dihitung"));
+  }
+}
+
+async function tabChat(box) {
+  box.append(note("40 pesan terbaru."));
+  const snap = await getDocs(query(collection(db, "globalChat"), orderBy("createdAt", "desc"), limit(40))).catch(err);
+  snap?.forEach((d) => {
+    const c = card(h("b", {}, d.data().name || "?"), h("div", {}, d.data().text || ""));
+    c.append(h("div", { class: "row" },
+      btn("Hapus", () => deleteDoc(d.ref).then(() => c.remove(), err)),
+      d.data().uid ? btn("Blokir pengirim", () => updateDoc(doc(db, "users", d.data().uid), { banned: true }).then(() => alert("Diblokir."), err), true) : null));
+    box.append(c);
+  });
+}
+
+function tabUsers(box) {
+  const q = h("input", { placeholder: "Username (persis) atau email" }), res = h("div");
+  box.append(q, btn("Cari", async () => {
+    const s = q.value.trim(); if (!s) return;
+    const snap = await getDocs(query(collection(db, "users"), where(s.includes("@") ? "email" : "username", "==", s), limit(5))).catch(err);
+    res.replaceChildren();
+    if (!snap || snap.empty) return res.append(note("Tidak ditemukan."));
+    snap.forEach((d) => res.append(userCard(d)));
+  }), res);
+}
+
+function userCard(d) {
+  const x = d.data(), c = card(h("b", {}, x.username + " • " + x.email), h("div", { class: "muted" }, "uid: " + d.id),
+    h("div", {}, "Centang: " + (x.verified ? "ya" : "tidak") + " • Diblokir chat: " + (x.banned ? "ya" : "tidak")));
+  const upd = (patch) => updateDoc(d.ref, patch).then(() => alert("Tersimpan."), err);
+  c.append(h("div", { class: "row" }, btn(x.banned ? "Buka blokir" : "Blokir chat", () => upd({ banned: !x.banned })),
+    btn(x.verified ? "Cabut centang" : "Beri centang", () => upd({ verified: !x.verified }))));
+  const clan = h("input", { placeholder: "Tag clan", value: x.clanTag || "" });
+  c.append(clan, btn("Simpan clan", () => upd({ clanTag: clan.value.trim().toUpperCase() }), true));
+  for (const [k, label] of [["exp", "EXP"], ["anicoin", "Anicoin"], ["points", "Collection Point"]]) {
+    const i = h("input", { type: "number", value: x[k] ?? 0 });
+    c.append(h("div", { class: "muted" }, label), i, btn("Set " + label, () => { const n = num(i.value); n < 0 ? alert("Angka tidak valid") : upd({ [k]: n }); }, true));
+  }
+  return c;
+}
+
+function tabClans(box) {
+  const n = h("input", { placeholder: "Nama clan" }), t = h("input", { placeholder: "Tag (2–6 huruf/angka)" }),
+    l = h("input", { type: "number", placeholder: "Level" }), p = h("input", { type: "number", placeholder: "Poin" }), list = h("div");
+  const load = async () => {
+    list.replaceChildren();
+    const snap = await getDocs(query(collection(db, "clans"), orderBy("points", "desc"), limit(50))).catch(err);
+    snap?.forEach((d) => list.append(card(h("b", {}, d.data().name + " [" + d.data().tag + "]"), h("div", { class: "muted" }, "Lv. " + d.data().level + " • " + d.data().points + " poin"),
+      h("div", { class: "row" }, btn("Hapus", () => deleteDoc(d.ref).then(load, err), true)))));
+  };
+  box.append(n, t, l, p, btn("Simpan clan (tag sama = perbarui)", async () => {
+    const tag = t.value.trim().toUpperCase(), lv = num(l.value), pt = num(p.value);
+    if (!n.value.trim() || !/^[A-Z0-9]{2,6}$/.test(tag) || lv < 0 || pt < 0) return alert("Lengkapi nama, tag, level, dan poin.");
+    await setDoc(doc(db, "clans", tag.toLowerCase()), { name: n.value.trim(), tag, level: lv, points: pt }).then(load, err);
+  }), list);
+  load();
+}
+
+function tabNews(box) {
+  const t = h("input", { placeholder: "Judul (maks 80)", maxLength: 80 }), b = h("textarea", { rows: 4, placeholder: "Isi (maks 500)", maxLength: 500 }), list = h("div");
+  const load = async () => {
+    list.replaceChildren();
+    const snap = await getDocs(query(collection(db, "announcements"), orderBy("createdAt", "desc"), limit(20))).catch(err);
+    snap?.forEach((d) => list.append(card(h("b", {}, d.data().title), h("div", {}, d.data().body),
+      h("div", { class: "row" }, btn("Hapus", () => deleteDoc(d.ref).then(load, err), true)))));
+  };
+  box.append(t, b, btn("Kirim pengumuman", async () => {
+    if (!t.value.trim() || !b.value.trim()) return alert("Isi judul dan isi pengumuman.");
+    await addDoc(collection(db, "announcements"), { title: t.value.trim(), body: b.value.trim(), by: auth.currentUser.uid, createdAt: serverTimestamp() }).then(() => { t.value = b.value = ""; load(); }, err);
+  }), list);
+  load();
+}
+
+function tabStaff(box) {
+  const mail = h("input", { type: "email", placeholder: "Email pengguna (sudah terdaftar)" });
+  const sel = h("select", {}, ...["moderator", "admin", "superadmin"].map((r) => h("option", { value: r }, r)));
+  const roles = h("div"), devs = h("div");
+  const loadRoles = async () => {
+    roles.replaceChildren();
+    const snap = await getDocs(collection(db, "roles")).catch(err);
+    snap?.forEach((d) => roles.append(card(h("b", {}, (d.data().email || d.id) + " • " + d.data().role),
+      h("div", { class: "row" }, btn("Cabut peran", () => d.id === auth.currentUser.uid ? alert("Tidak bisa mencabut diri sendiri.") : deleteDoc(d.ref).then(loadRoles, err), true)))));
+  };
+  const loadDevs = async () => {
+    devs.replaceChildren();
+    const snap = await getDocs(query(collection(db, "adminDevices"), orderBy("createdAt", "desc"), limit(50))).catch(err);
+    snap?.forEach((d) => {
+      const x = d.data();
+      devs.append(card(h("b", {}, x.email + " • " + x.platform),
+        h("div", { class: x.approved ? "ok" : "warn" }, (x.model || "") + " • " + (x.approved ? "disetujui" : "MENUNGGU")),
+        h("div", { class: "row" }, btn(x.approved ? "Cabut" : "Setujui", () => updateDoc(d.ref, { approved: !x.approved }).then(loadDevs, err)),
+          btn("Hapus", () => deleteDoc(d.ref).then(loadDevs, err), true))));
+    });
+  };
+  box.append(h("h3", {}, "Tambah / ubah staf"), mail, sel, h("div", { class: "row" }, btn("Simpan peran", async () => {
+    const snap = await getDocs(query(collection(db, "users"), where("email", "==", mail.value.trim()), limit(1))).catch(err);
+    if (!snap || snap.empty) return alert("Pengguna tidak ditemukan.");
+    await setDoc(doc(db, "roles", snap.docs[0].id), { role: sel.value, email: mail.value.trim(), by: auth.currentUser.uid }).then(loadRoles, err);
+  })), roles, h("h3", {}, "Perangkat staf"), devs);
+  loadRoles(); loadDevs();
+}
+</script>
+</body>
+</html>

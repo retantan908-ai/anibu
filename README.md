@@ -1,37 +1,45 @@
-# Anibu Android
+# Anibu Android (v0.4.0)
 
-Android native Java project for the Anibu anime catalog and community app.
+Native Java Android app: anime catalog + community (Home, Explore, Global Chat, Clan, Profile) with an Admin Panel for Android and Web.
 
-## Current foundation
+## What is in v0.4.0
 
-- Native Android Java application (no Kotlin).
-- Dark purple interface with Home, Explore, central feature shortcut, Chat, and Profile navigation.
-- Catalog index request: `GET /anime/stream/list`.
-- Genre list: `GET /anime/stream/genres`.
-- Anime by genre: `GET /anime/stream/genres/:slug/:page`.
-- Anime detail and episode metadata: `GET /anime/stream/anime/:slug`.
-- Local search over catalog data already loaded.
-- Genre filter omits explicit adult categories from this teen-oriented build.
-- Poster image loading and basic network error states.
+- Home screen rebuilt to match the design reference: header, profile card (EXP / Anicoin / Collection Point), swipeable banner, Trending Anime with view counts, Clan Teratas, Global Chat, floating bottom navigation with the raised centre button (opens the feature sheet), opening screen.
+- Vector icons (no more font glyphs), edge-to-edge layout that works on Android 15.
+- Video player: ExoPlayer with redirect/User-Agent support, WebView fallback with fullscreen and pop-up/ad-redirect blocking, automatic next-server on failure, 16:9 stage, episode + server pickers.
+- Global Chat (Firestore, live), Profile screen with sign out / bio / email verification, Notifications (announcements), Clan ranking.
+- Admin Panel on Android (`AdminActivity`) and Web (`admin-web/`).
+- Catalog parser accepts any JSON nesting; posters missing from list endpoints are fetched from the detail endpoint.
 
-## Streaming and account status
+## Firebase setup (do this once)
 
-The player is intentionally not connected to third-party stream URLs in this foundation. Streaming can only be enabled for providers that authorize third-party playback and supply a documented integration method. The app does not collect, embed, or transmit browser cookies.
+1. Firebase Console > Firestore Database > **Rules**: paste `firestore.rules`, **Publish**.
+2. Authentication > Sign-in method: Email/Password enabled.
+3. Register in the app, open the verification email and tap the link.
+4. Make yourself Super Admin: Firestore > Start collection `roles` > Document ID = your **uid** (Authentication > Users) > field `role` (string) = `superadmin`.
+5. Open Admin Panel (centre button > Admin Panel). A Super Admin's first device is trusted automatically; other staff devices wait for approval under "Staf & Perangkat".
+6. Optional composite indexes are not needed; all queries use a single `orderBy`.
 
-Firebase login, user IDs, clan backend, Anicoin ledger, creator marketplace, and admin authorization are not configured yet. They require a Firebase project and secure backend rules before being enabled.
+### Web admin
+1. Firebase Console > Project settings > Your apps > add a **Web app**; copy its config into `admin-web/firebase-config.js`.
+2. Authentication > Settings > Authorized domains: add the domain where you host `admin-web/` (GitHub Pages, Firebase Hosting, ...).
+
+## Roles
+
+| Role | Can |
+|---|---|
+| Moderator | delete chat messages, block users from chat |
+| Admin | + verified badge, clan tag, EXP/Anicoin/Points, clans, announcements |
+| Super Admin | + staff roles, approve/revoke staff devices |
+
+Staff actions need a verified email + role document (enforced by the Firestore rules). **Device approval is enforced by the panels only** (Android and Web); enforcing it on the server needs a Cloud Function or custom claims (Blaze plan).
+
+## Known limits
+
+- The watch counter behind Trending lets any signed-in user add +1 per playback. Move it to a Cloud Function before running a "most watched wins" event.
+- Streaming API (`https://www.sankavollerei.web.id`) response shapes could not be verified while writing this version; parsers are tolerant, and error messages list the keys the API returned so mismatches are easy to report.
+- `usesCleartextTraffic` is on so embed players that use `http://` can load.
 
 ## Build APK
 
-GitHub Actions builds a debug APK on each push to `main`.
-
-1. Open the repository's **Actions** tab.
-2. Open **Build Anibu APK**.
-3. Download the `anibu-debug-apk` artifact after the workflow succeeds.
-
-## API base URL
-
-The current API base URL is set in `ApiClient.java` to:
-
-`https://www.sankavollerei.web.id`
-
-The API host and response schema may change; check the API documentation before release.
+GitHub Actions builds a debug APK on each push to `main` (Actions > Build Anibu APK > artifact `anibu-debug-apk`).

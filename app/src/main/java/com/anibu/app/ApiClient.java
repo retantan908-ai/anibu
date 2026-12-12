@@ -4,96 +4,161 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.LruCache;
 
 import org.json.JSONObject;
 
-import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.Reader;
 import java.net.HttpURLConnection;
 import java.net.URL;
-import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import android.util.LruCache;
 
+/**
+ * One shared client. API calls and image downloads use SEPARATE thread pools: before this change
+ * a screen full of posters could keep every worker busy and the catalog request waited behind them.
+ */
 public class ApiClient {
-    // API host is the documentation host supplied for Anibu.
-    // Keep this as a public catalog API only; no cookies or private session data are sent.
     public static final String BASE_URL = "https://www.sankavollerei.web.id";
-    private final ExecutorService network = Executors.newFixedThreadPool(2);
-    private final LruCache<String, Bitmap> imageCache = new LruCache<String, Bitmap>(24 * 1024 * 1024) {
+    public static final String USER_AGENT =
+            "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) "
+                    + "Chrome/124.0.0.0 Mobile Safari/537.36 Anibu/0.4";
+
+    private static final ApiClient INSTANCE = new ApiClient();
+
+    public static ApiClient shared() { return INSTANCE; }
+
+    private final ExecutorService apiPool = Executors.newFixedThreadPool(3);
+    private final ExecutorService imagePool = Executors.newFixedThreadPool(4);
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final HashMap<String, Object[]> jsonCache = new HashMap<>();
+    private final LruCache<String, Bitmap> images = new LruCache<String, Bitmap>(32 * 1024 * 1024) {
         @Override protected int sizeOf(String key, Bitmap value) { return value.getByteCount(); }
     };
-    private final Handler main = new Handler(Looper.getMainLooper());
 
-    public interface JsonCallback {
-        void onResult(JSONObject result, Exception error);
-    }
+    public interface JsonCallback { void onResult(JSONObject result, Exception error); }
+    public interface ImageCallback { void onImage(Bitmap bitmap); }
 
-    public void get(String path, JsonCallback callback) {
-        network.execute(() -> {
-            HttpURLConnection connection = null;
-            try {
-                URL url = new URL(BASE_URL + path);
-                connection = (HttpURLConnection) url.openConnection();
-                connection.setRequestMethod("GET");
-                connection.setConnectTimeout(12000);
-                connection.setReadTimeout(15000);
-                connection.setRequestProperty("Accept", "application/json");
-                connection.setRequestProperty("User-Agent", "Anibu-Android/0.1");
-                int code = connection.getResponseCode();
-                InputStream stream = code >= 200 && code < 400
-                        ? connection.getInputStream() : connection.getErrorStream();
-                if (stream == null) throw new IllegalStateException("API tidak mengirim response.");
-                StringBuilder body = new StringBuilder();
-                try (BufferedReader reader = new BufferedReader(
-                        new InputStreamReader(stream, StandardCharsets.UTF_8))) {
-                    String line;
-                    while ((line = reader.readLine()) != null) body.append(line);
+    public void get(String path, JsonCallback callback) { get(path, 0, callback); }
+
+    /** GET [path]; when [ttlMs] > 0 a fresh in-memory copy is returned without hitting the network. */
+    public void get(final String path, final long ttlMs, final JsonCallback callback) {
+        if (ttlMs > 0) {
+            Object[] hit;
+            synchronized (jsonCache) { hit = jsonCache.get(path); }
+            if (hit != null && System.currentTimeMillis() - (Long) hit[0] < ttlMs) {
+                final JSONObject cached = (JSONObject) hit[1];
+                main.post(new Runnable() { @Override public void run() { callback.onResult(cached, null); } });
+                return;
+            }
+        }
+        apiPool.execute(new Runnable() {
+            @Override public void run() {
+                HttpURLConnection connection = null;
+                try {
+                    connection = (HttpURLConnection) new URL(BASE_URL + path).openConnection();
+                    connection.setRequestMethod("GET");
+                    connection.setConnectTimeout(12000);
+                    connection.setReadTimeout(20000);
+                    connection.setInstanceFollowRedirects(true);
+                    connection.setRequestProperty("Accept", "application/json");
+                    connection.setRequestProperty("User-Agent", USER_AGENT);
+                    int code = connection.getResponseCode();
+                    InputStream stream = code >= 200 && code < 400
+                            ? connection.getInputStream() : connection.getErrorStream();
+                    if (stream == null) throw new IllegalStateException("API tidak mengirim response (HTTP " + code + ").");
+                    String body = readAll(stream);
+                    if (code < 200 || code >= 400) {
+                        String snip = body.length() > 160 ? body.substring(0, 160) : body;
+                        throw new IllegalStateException("HTTP " + code + ": " + snip);
+                    }
+                    final JSONObject json = new JSONObject(body);
+                    if (ttlMs > 0) synchronized (jsonCache) {
+                        jsonCache.put(path, new Object[]{System.currentTimeMillis(), json});
+                    }
+                    main.post(new Runnable() { @Override public void run() { callback.onResult(json, null); } });
+                } catch (final Exception error) {
+                    main.post(new Runnable() { @Override public void run() { callback.onResult(null, error); } });
+                } finally {
+                    if (connection != null) connection.disconnect();
                 }
-                if (code < 200 || code >= 400) {
-                    throw new IllegalStateException("HTTP " + code + ": " + body);
-                }
-                JSONObject json = new JSONObject(body.toString());
-                main.post(() -> callback.onResult(json, null));
-            } catch (Exception error) {
-                main.post(() -> callback.onResult(null, error));
-            } finally {
-                if (connection != null) connection.disconnect();
             }
         });
     }
 
-    public void loadImage(String imageUrl, ImageCallback callback) {
-        Bitmap cached = imageCache.get(imageUrl);
+    private static String readAll(InputStream in) throws java.io.IOException {
+        StringBuilder sb = new StringBuilder();
+        try (Reader r = new InputStreamReader(in, "UTF-8")) {
+            char[] buf = new char[8192];
+            int n;
+            while ((n = r.read(buf)) != -1) sb.append(buf, 0, n);
+        }
+        return sb.toString();
+    }
+
+    public void loadImage(String url, ImageCallback callback) { loadImage(url, 480, callback); }
+
+    /** Decode no larger than needed for [reqWidth] pixels so lists stay light on memory. */
+    public void loadImage(final String imageUrl, final int reqWidthIn, final ImageCallback callback) {
+        final int reqWidth = reqWidthIn <= 0 ? 480 : reqWidthIn;
+        final String key = imageUrl + "#" + reqWidth;
+        Bitmap cached = images.get(key);
         if (cached != null) { callback.onImage(cached); return; }
-        network.execute(() -> {
-            Bitmap bitmap = null;
-            HttpURLConnection connection = null;
-            try {
-                connection = (HttpURLConnection) new URL(imageUrl).openConnection();
-                connection.setConnectTimeout(10000);
-                connection.setReadTimeout(12000);
-                connection.setInstanceFollowRedirects(true);
-                try (InputStream input = connection.getInputStream()) {
-                    BitmapFactory.Options options = new BitmapFactory.Options();
-                    options.inSampleSize = 2;
-                    options.inPreferredConfig = Bitmap.Config.RGB_565;
-                    bitmap = BitmapFactory.decodeStream(input, null, options);
+        imagePool.execute(new Runnable() {
+            @Override public void run() {
+                String https = imageUrl.startsWith("http://") ? "https://" + imageUrl.substring(7) : imageUrl;
+                byte[] data = download(https);
+                if (data == null && !https.equals(imageUrl)) data = download(imageUrl);
+                Bitmap bmp = null;
+                if (data != null) {
+                    try {
+                        BitmapFactory.Options o = new BitmapFactory.Options();
+                        o.inJustDecodeBounds = true;
+                        BitmapFactory.decodeByteArray(data, 0, data.length, o);
+                        int sample = 1;
+                        while (o.outWidth / (sample * 2) >= reqWidth) sample *= 2;
+                        BitmapFactory.Options d = new BitmapFactory.Options();
+                        d.inSampleSize = sample;
+                        bmp = BitmapFactory.decodeByteArray(data, 0, data.length, d);
+                    } catch (Throwable ignored) {
+                        // A broken poster must never break browsing.
+                    }
                 }
-            } catch (Exception ignored) {
-                // A missing poster should not stop catalog browsing.
-            } finally {
-                if (connection != null) connection.disconnect();
+                final Bitmap result = bmp;
+                if (result != null) images.put(key, result);
+                main.post(new Runnable() { @Override public void run() { callback.onImage(result); } });
             }
-            Bitmap result = bitmap;
-            if (result != null) imageCache.put(imageUrl, result);
-            main.post(() -> callback.onImage(result));
         });
     }
 
-    public interface ImageCallback {
-        void onImage(Bitmap bitmap);
+    private static byte[] download(String url) {
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(url).openConnection();
+            c.setConnectTimeout(10000);
+            c.setReadTimeout(15000);
+            c.setInstanceFollowRedirects(true);
+            c.setRequestProperty("User-Agent", USER_AGENT);
+            if (c.getResponseCode() != 200) return null;
+            try (InputStream in = c.getInputStream()) {
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                byte[] buf = new byte[16384];
+                int n, total = 0;
+                while ((n = in.read(buf)) != -1) {
+                    total += n;
+                    if (total > 8 * 1024 * 1024) return null;
+                    out.write(buf, 0, n);
+                }
+                return out.toByteArray();
+            }
+        } catch (Exception e) {
+            return null;
+        } finally {
+            if (c != null) c.disconnect();
+        }
     }
 }
