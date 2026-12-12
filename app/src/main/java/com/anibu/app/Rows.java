@@ -81,6 +81,28 @@ final class Rows {
         return card;
     }
 
+    /** Poster tile for 3-column grids. */
+    static View posterCard(final MainActivity act, final Anime a) {
+        LinearLayout c = new LinearLayout(act);
+        c.setOrientation(LinearLayout.VERTICAL);
+        ImageView poster = new ImageView(act);
+        poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        poster.setBackground(Ui.grad(new int[]{0xFF3B1C78, 0xFF140C2A},
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR, 0, 0, 0));
+        c.addView(poster, new LinearLayout.LayoutParams(-1, 0, 1));
+        Ui.clip(poster, 14);
+        Ui.poster(poster, a, Ui.dp(140));
+        TextView t = Ui.text(act, a.title, 11.5f, Color.WHITE, true);
+        t.setMaxLines(2);
+        t.setEllipsize(TextUtils.TruncateAt.END);
+        t.setPadding(Ui.dp(2), Ui.dp(5), Ui.dp(2), 0);
+        c.addView(t, new LinearLayout.LayoutParams(-1, -2));
+        c.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { act.openDetail(a); }
+        });
+        return c;
+    }
+
     static TextView button(Context c, String label, final Runnable click) {
         TextView b = Ui.text(c, label, 13.5f, Color.WHITE, true);
         b.setGravity(Gravity.CENTER);

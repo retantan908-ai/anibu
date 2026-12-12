@@ -24,6 +24,8 @@ import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.Query;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -188,6 +190,8 @@ public class AdminActivity extends Activity {
 
         addTab("Dashboard");
         addTab("Chat");
+        addTab("Laporan");
+        if (isAdmin()) addTab("Saran");
         if (isAdmin()) { addTab("Pengguna"); addTab("Clan"); addTab("Pengumuman"); }
         if (isSuper()) addTab("Staf & Perangkat");
         open("Dashboard");
@@ -216,6 +220,8 @@ public class AdminActivity extends Activity {
         content.removeAllViews();
         if (name.equals("Dashboard")) tabDashboard();
         else if (name.equals("Chat")) tabChat();
+        else if (name.equals("Laporan")) tabInbox("reports");
+        else if (name.equals("Saran")) tabInbox("suggestions");
         else if (name.equals("Pengguna")) tabUsers();
         else if (name.equals("Clan")) tabClans();
         else if (name.equals("Pengumuman")) tabNews();
@@ -278,7 +284,7 @@ public class AdminActivity extends Activity {
 
     private void tabDashboard() {
         String[][] cols = {{"users", "Pengguna"}, {"globalChat", "Pesan chat (semua)"}, {"clans", "Clan"},
-                {"announcements", "Pengumuman"}};
+                {"announcements", "Pengumuman"}, {"reports", "Laporan"}, {"suggestions", "Saran"}};
         for (final String[] c : cols) {
             final TextView row = Ui.text(this, c[1] + ": …", 15, Color.WHITE, true);
             LinearLayout card = card();
@@ -371,20 +377,36 @@ public class AdminActivity extends Activity {
             final boolean newVerified = !verified;
             row.addView(mini(verified ? "Cabut centang" : "Beri centang", new Runnable() {
                 @Override public void run() {
-                    ref.update("verified", newVerified).addOnSuccessListener(v -> toast("Tersimpan."))
+                    updateWithMirror(ref, "verified", newVerified).addOnSuccessListener(v -> toast("Tersimpan."))
                             .addOnFailureListener(fail);
                 }
             }));
         }
         c.addView(row);
         if (isAdmin()) {
+            List<String> owned = new ArrayList<>();
+            Object ob = d.get("ownedBorders");
+            if (ob instanceof List) for (Object o : (List<?>) ob) owned.add(String.valueOf(o));
+            final EditText borders = field("Border eksklusif (nama file, pisah koma)", InputType.TYPE_CLASS_TEXT);
+            borders.setText(android.text.TextUtils.join(", ", owned));
+            c.addView(borders);
+            c.addView(mini("Simpan border", new Runnable() {
+                @Override public void run() {
+                    List<String> out = new ArrayList<>();
+                    for (String x : borders.getText().toString().split(",")) {
+                        x = x.trim();
+                        if (!x.isEmpty() && !out.contains(x)) out.add(x);
+                    }
+                    ref.update("ownedBorders", out).addOnSuccessListener(v -> toast("Tersimpan.")).addOnFailureListener(fail);
+                }
+            }));
             final EditText clan = field("Tag clan (kosongkan untuk melepas)", InputType.TYPE_CLASS_TEXT);
             clan.setText(d.getString("clanTag"));
             c.addView(clan);
             c.addView(mini("Simpan clan", new Runnable() {
                 @Override public void run() {
                     String tag = clan.getText().toString().trim().toUpperCase();
-                    ref.update("clanTag", tag).addOnSuccessListener(v -> toast("Tersimpan.")).addOnFailureListener(fail);
+                    updateWithMirror(ref, "clanTag", tag).addOnSuccessListener(v -> toast("Tersimpan.")).addOnFailureListener(fail);
                 }
             }));
             for (final String[] f : new String[][]{{"exp", "EXP"}, {"anicoin", "Anicoin"}, {"points", "Collection Point"}}) {
@@ -402,6 +424,71 @@ public class AdminActivity extends Activity {
             }
         }
         return c;
+    }
+
+    /** Writes users/{uid} and, when it exists, the public profile mirror in the same batch (rules compare them). */
+    private com.google.android.gms.tasks.Task<Void> updateWithMirror(final DocumentReference ref, final String field, final Object value) {
+        final com.google.android.gms.tasks.TaskCompletionSource<Void> src = new com.google.android.gms.tasks.TaskCompletionSource<>();
+        final DocumentReference prof = Session.db.collection("profiles").document(ref.getId());
+        prof.get().addOnCompleteListener(t -> {
+            com.google.firebase.firestore.WriteBatch b = Session.db.batch();
+            b.update(ref, field, value);
+            if (t.isSuccessful() && t.getResult().exists()) {
+                Map<String, Object> m = new HashMap<>();
+                m.put(field, value);
+                b.set(prof, m, com.google.firebase.firestore.SetOptions.merge());
+            }
+            b.commit().addOnCompleteListener(x -> {
+                if (x.isSuccessful()) src.setResult(null);
+                else src.setException(x.getException() == null ? new Exception("gagal") : x.getException());
+            });
+        });
+        return src.getTask();
+    }
+
+    // -------------------------------------------------- reports + suggestions
+
+    private void tabInbox(final String coll) {
+        final LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        content.addView(list);
+        loadInbox(coll, list);
+    }
+
+    private void loadInbox(final String coll, final LinearLayout list) {
+        list.removeAllViews();
+        Session.db.collection(coll).orderBy("createdAt", Query.Direction.DESCENDING).limit(50).get().addOnCompleteListener(t -> {
+            list.removeAllViews();
+            if (!t.isSuccessful()) { list.addView(Rows.note(this, "Gagal memuat: " + t.getException().getMessage())); return; }
+            if (t.getResult().isEmpty()) { list.addView(Rows.note(this, "Belum ada masuk.")); return; }
+            for (final DocumentSnapshot d : t.getResult().getDocuments()) {
+                final boolean done = "done".equals(d.getString("status"));
+                LinearLayout c = card();
+                boolean rep = coll.equals("reports");
+                c.addView(Ui.text(this, (rep ? "[" + d.getString("type") + "] " : "") + d.getString("name")
+                        + (done ? "  ✓ selesai" : ""), 13.5f, Color.WHITE, true));
+                if (rep) {
+                    c.addView(Ui.text(this, "Yang dilaporkan: " + d.getString("target"), 12.5f, 0xFFD2C8E4, false));
+                    c.addView(Ui.text(this, "Alasan: " + d.getString("reason"), 12.5f, 0xFFD2C8E4, false));
+                } else {
+                    c.addView(Ui.text(this, d.getString("text"), 12.5f, 0xFFD2C8E4, false));
+                }
+                LinearLayout r = new LinearLayout(this);
+                r.addView(mini(done ? "Buka lagi" : "Tandai selesai", new Runnable() {
+                    @Override public void run() {
+                        d.getReference().update("status", done ? "open" : "done")
+                                .addOnSuccessListener(v -> loadInbox(coll, list)).addOnFailureListener(fail);
+                    }
+                }));
+                r.addView(mini("Hapus", new Runnable() {
+                    @Override public void run() {
+                        d.getReference().delete().addOnSuccessListener(v -> loadInbox(coll, list)).addOnFailureListener(fail);
+                    }
+                }));
+                c.addView(r);
+                list.addView(c);
+            }
+        });
     }
 
     // ------------------------------------------------------------------ clans

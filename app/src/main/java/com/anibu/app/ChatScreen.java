@@ -132,10 +132,10 @@ final class ChatScreen extends Screen {
             LinearLayout row = new LinearLayout(act);
             row.setGravity(mine ? Gravity.END : Gravity.START);
             if (!mine) {
-                LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(Ui.dp(34), Ui.dp(34));
+                LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(Ui.dp(40), Ui.dp(40));
                 ap.rightMargin = Ui.dp(8);
                 ap.gravity = Gravity.TOP;
-                row.addView(Ui.avatar(act, m.name, 34), ap);
+                row.addView(new AvatarView(act, 40).bindUid(m.uid, m.name), ap);
             }
             LinearLayout bubble = new LinearLayout(act);
             bubble.setOrientation(LinearLayout.VERTICAL);
@@ -154,11 +154,13 @@ final class ChatScreen extends Screen {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
             lp.topMargin = Ui.dp(7);
             list.addView(row, lp);
-            if (Session.isStaff()) {
-                bubble.setOnLongClickListener(new View.OnLongClickListener() {
-                    @Override public boolean onLongClick(View v) { confirmDelete(m); return true; }
-                });
-            }
+            bubble.setOnLongClickListener(new View.OnLongClickListener() {
+                @Override public boolean onLongClick(View v) {
+                    if (Session.isStaff()) confirmDelete(m);
+                    else if (!mineMsg(m)) Reports.report(act, "chat", m.name + ": " + m.text);
+                    return true;
+                }
+            });
         }
         if (firstFill || nearBottom) {
             firstFill = false;
@@ -166,6 +168,8 @@ final class ChatScreen extends Screen {
         }
         if (act != null) ChatRepo.markSeen(act);
     }
+
+    private static boolean mineMsg(ChatRepo.Msg m) { return m.uid.equals(Session.uid()); }
 
     private void confirmDelete(final ChatRepo.Msg m) {
         new AlertDialog.Builder(act).setTitle("Hapus pesan?")

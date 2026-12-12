@@ -70,6 +70,7 @@ public class PlayerActivity extends Activity {
     private View customView;
     private WebChromeClient.CustomViewCallback customCb;
     private Runnable watchdog;
+    private Comments comments;
 
     private String[] slugs = new String[0], titles = new String[0];
     private int index, active = -1, loadToken;
@@ -178,6 +179,8 @@ public class PlayerActivity extends Activity {
         episodeBox = new LinearLayout(this);
         episodeBox.setOrientation(LinearLayout.VERTICAL);
         pc.addView(episodeBox);
+        Rows.gap(pc, 16);
+        comments = new Comments(this, pc);
     }
 
     @Override public void onConfigurationChanged(Configuration c) {
@@ -262,18 +265,26 @@ public class PlayerActivity extends Activity {
         stopWeb();
         releasePlayer();
         heading.setText(currentTitle());
+        if (comments != null) comments.show(slugs[idx]);
         renderServers();
         renderEpisodes();
         setStatus("Memuat server video…");
         String safe = slugs[idx].replaceAll("[^A-Za-z0-9._~/-]", "");
-        ApiClient.shared().get("/anime/stream/episode/" + safe, new ApiClient.JsonCallback() {
+        fetchStreams(safe, token, new String[]{"/api/episode/", "/api/url/"}, 0);
+    }
+
+    /** Tries /api/episode/<id>, then /api/url/<id> until one of them yields playable links. */
+    private void fetchStreams(final String safe, final int token, final String[] routes, final int ri) {
+        ApiClient.shared().get(routes[ri] + safe, new ApiClient.JsonCallback() {
             @Override public void onResult(JSONObject json, Exception error) {
                 if (isFinishing() || isDestroyed() || token != loadToken) return;
                 if (error != null || json == null) {
+                    if (ri + 1 < routes.length) { fetchStreams(safe, token, routes, ri + 1); return; }
                     setStatus("Gagal mengambil server: " + (error == null ? "respons kosong" : error.getMessage()));
                     return;
                 }
                 collectStreams(json.opt("data") != null ? json.opt("data") : json, new HashSet<String>(), 0);
+                if (links.isEmpty() && ri + 1 < routes.length) { fetchStreams(safe, token, routes, ri + 1); return; }
                 if (links.isEmpty()) {
                     setStatus("API tidak menyediakan server untuk episode ini. Kunci respons: " + Catalog.keys(json));
                     return;
@@ -297,7 +308,7 @@ public class PlayerActivity extends Activity {
             for (int i = 0; i < a.length(); i++) collectStreams(a.opt(i), seen, depth + 1);
         } else if (node instanceof JSONObject) {
             JSONObject o = (JSONObject) node;
-            String u = Anime.str(o, "url", "stream_url", "link", "src", "embed", "iframe");
+            String u = Anime.str(o, "url", "stream_url", "streamUrl", "hls", "m3u8", "mp4", "file", "video", "videoUrl", "video_url", "playlist", "source", "link", "src", "embed", "iframe");
             if (u.startsWith("//")) u = "https:" + u;
             if (u.startsWith("http") && seen.add(u)) {
                 String name = Anime.str(o, "server", "name", "title", "provider", "quality");
@@ -344,7 +355,8 @@ public class PlayerActivity extends Activity {
 
     private void playNext(int ix) {
         if (ix >= links.size()) {
-            setStatus("Semua server gagal. Pilih server lain secara manual, tekan Muat ulang, atau coba lagi nanti.");
+            setStatus("Semua server untuk episode ini sedang bermasalah di sisi penyedia video (halaman 404 / ditolak). "
+                    + "Coba episode lain, tekan Muat ulang nanti, atau pilih server manual.");
             return;
         }
         playSource(ix);
@@ -436,7 +448,15 @@ public class PlayerActivity extends Activity {
 
             @Override public void onHideCustomView() { hideCustomView(); }
         });
+        final boolean[] dead = {false};
         w.setWebViewClient(new WebViewClient() {
+            private void fail(String why) {
+                if (dead[0] || active != ix) return;
+                dead[0] = true;
+                setStatus(name + " " + why + ". Mencoba server berikutnya…");
+                handler.post(new Runnable() { @Override public void run() { if (active == ix) playNext(ix + 1); } });
+            }
+
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 String scheme = r.getUrl().getScheme();
                 if (scheme == null || !(scheme.equals("http") || scheme.equals("https"))) return true;
@@ -449,20 +469,37 @@ public class PlayerActivity extends Activity {
                 return false;
             }
 
-            @Override public void onPageFinished(WebView v, String u) {
-                if (active == ix) {
-                    setStatus("Pemutar siap. Tekan Play pada video jika belum berjalan. Kalau gagal, coba server lain.");
-                    recordView();
-                }
+            @Override public void onPageFinished(final WebView v, String u) {
                 CookieManager.getInstance().flush();
+                if (dead[0] || active != ix) return;
+                // some hosts answer 200 with a "404 / not found" page, so look at what was rendered
+                handler.postDelayed(new Runnable() {
+                    @Override public void run() {
+                        if (dead[0] || active != ix || webView != v) return;
+                        v.evaluateJavascript("(function(){var b=document.body;return (document.title||'')+' '+"
+                                + "(b?b.innerText:'').slice(0,500);})()", new android.webkit.ValueCallback<String>() {
+                            @Override public void onReceiveValue(String val) {
+                                String x = val == null ? "" : val.toLowerCase(Locale.ROOT);
+                                boolean bad = x.contains("404") || x.contains("not found") || x.contains("lost in cyberspace")
+                                        || x.contains("has been removed") || x.contains("video unavailable")
+                                        || x.contains("file doesn't exist") || x.contains("access denied");
+                                if (bad) { fail("tidak punya video (halaman error)"); return; }
+                                if (active == ix && !dead[0]) {
+                                    setStatus("Memutar via " + name + ". Tekan Play pada video jika belum berjalan.");
+                                    recordView();
+                                }
+                            }
+                        });
+                    }
+                }, 1200);
             }
 
             @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
-                if (r.isForMainFrame()) setStatus("Embed gagal dimuat (" + e.getErrorCode() + "). Coba server lain.");
+                if (r.isForMainFrame()) fail("gagal dimuat (" + e.getErrorCode() + ")");
             }
 
             @Override public void onReceivedHttpError(WebView v, WebResourceRequest r, WebResourceResponse resp) {
-                if (r.isForMainFrame()) setStatus("Situs video menolak permintaan (HTTP " + resp.getStatusCode() + "). Coba server lain.");
+                if (r.isForMainFrame() && resp.getStatusCode() >= 400) fail("ditolak situs video (HTTP " + resp.getStatusCode() + ")");
             }
 
             @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
@@ -556,6 +593,7 @@ public class PlayerActivity extends Activity {
 
     @Override protected void onDestroy() {
         handler.removeCallbacksAndMessages(null);
+        if (comments != null) comments.detach();
         releasePlayer();
         stopWeb();
         super.onDestroy();

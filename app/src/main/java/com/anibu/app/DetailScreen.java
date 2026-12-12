@@ -48,7 +48,7 @@ final class DetailScreen extends Screen {
         col.addView(b);
         b.addView(Rows.note(act, "Mengambil detail anime…"));
         String safe = anime.slug.replaceAll("[^A-Za-z0-9._~-]", "");
-        ApiClient.shared().get("/anime/stream/anime/" + safe, 10 * 60 * 1000L, new ApiClient.JsonCallback() {
+        ApiClient.shared().get("/api/series/" + safe, 10 * 60 * 1000L, new ApiClient.JsonCallback() {
             @Override public void onResult(JSONObject json, Exception e) {
                 b.removeAllViews();
                 if (e != null || json == null) {
@@ -181,24 +181,42 @@ final class DetailScreen extends Screen {
         }
     }
 
-    private void collectEpisodes(JSONObject data) {
-        JSONArray eps = null;
-        for (String k : new String[]{"episodes", "episode_list", "episodeList", "eps"}) {
-            eps = data.optJSONArray(k);
-            if (eps != null && eps.length() > 0) break;
+    /** Finds the episode list wherever the API put it: first array of objects that carry an id/slug/url. */
+    private static JSONArray findEpisodes(Object node, int depth) {
+        if (node == null || depth > 4) return null;
+        if (node instanceof JSONObject) {
+            JSONObject o = (JSONObject) node;
+            for (String k : new String[]{"episodes", "episode_list", "episodeList", "eps", "chapters"}) {
+                JSONArray a = o.optJSONArray(k);
+                if (a != null && a.length() > 0) return a;
+            }
+            java.util.Iterator<String> it = o.keys();
+            while (it.hasNext()) {
+                JSONArray r = findEpisodes(o.opt(it.next()), depth + 1);
+                if (r != null) return r;
+            }
         }
+        return null;
+    }
+
+    private void collectEpisodes(JSONObject data) {
+        JSONArray eps = findEpisodes(data, 0);
         if (eps == null) return;
         for (int i = 0; i < eps.length(); i++) {
             JSONObject o = eps.optJSONObject(i);
             if (o == null) continue;
-            String slug = Anime.str(o, "eps_slug", "slug", "episodeId", "episode_id");
+            String slug = Anime.str(o, "eps_slug", "episodeSlug", "episode_slug", "slug", "episodeId", "episode_id", "id");
             if (slug.isEmpty()) {
                 String href = Anime.str(o, "href", "url", "link");
                 while (href.endsWith("/")) href = href.substring(0, href.length() - 1);
                 if (!href.isEmpty()) slug = href.substring(href.lastIndexOf('/') + 1);
             }
+            if (slug.isEmpty() && o.opt("id") != null && !o.isNull("id")) slug = String.valueOf(o.opt("id"));
             if (slug.isEmpty()) continue;
-            String t = Anime.str(o, "eps_title", "title", "episode");
+            String t = Anime.str(o, "eps_title", "title", "name", "episode", "number").replaceAll("\\s+", " ");
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("-episode-(\\d+)$").matcher(slug);
+            if (m.find()) t = "Episode " + Integer.parseInt(m.group(1));
+            else if (t.matches("\\d+(\\.\\d+)?")) t = "Episode " + t;
             epSlugs.add(slug);
             epTitles.add(t.isEmpty() ? "Episode " + (i + 1) : t);
         }

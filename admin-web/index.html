@@ -94,12 +94,12 @@ async function gate(u) {
 }
 
 function panel() {
-  const tabs = ["Dashboard", "Chat"]; if (isAdmin()) tabs.push("Pengguna", "Clan", "Pengumuman"); if (isSuper()) tabs.push("Staf & Perangkat");
+  const tabs = ["Dashboard", "Chat", "Laporan"]; if (isAdmin()) tabs.push("Saran"); if (isAdmin()) tabs.push("Pengguna", "Clan", "Pengumuman"); if (isSuper()) tabs.push("Staf & Perangkat");
   const bar = h("div", { class: "tabs" }), box = h("div");
   const open = (name) => {
     [...bar.children].forEach((b) => b.classList.toggle("on", b.textContent === name));
     box.replaceChildren();
-    ({ Dashboard: tabDash, Chat: tabChat, Pengguna: tabUsers, Clan: tabClans, Pengumuman: tabNews, "Staf & Perangkat": tabStaff })[name](box);
+    ({ Dashboard: tabDash, Chat: tabChat, Laporan: (b) => tabInbox(b, "reports"), Saran: (b) => tabInbox(b, "suggestions"), Pengguna: tabUsers, Clan: tabClans, Pengumuman: tabNews, "Staf & Perangkat": tabStaff })[name](box);
   };
   tabs.forEach((t) => bar.append(h("button", { class: "tab", onclick: () => open(t) }, t)));
   $app.replaceChildren(h("p", { class: "muted" }, "Peran: " + role), bar, box);
@@ -107,7 +107,7 @@ function panel() {
 }
 
 async function tabDash(box) {
-  for (const [c, label] of [["users", "Pengguna"], ["globalChat", "Pesan chat"], ["clans", "Clan"], ["announcements", "Pengumuman"]]) {
+  for (const [c, label] of [["users", "Pengguna"], ["globalChat", "Pesan chat"], ["clans", "Clan"], ["announcements", "Pengumuman"], ["reports", "Laporan"], ["suggestions", "Saran"]]) {
     const line = h("b", {}, label + ": …"); box.append(card(line));
     getCountFromServer(collection(db, c)).then((s) => (line.textContent = label + ": " + s.data().count), () => (line.textContent = label + ": tidak bisa dihitung"));
   }
@@ -123,6 +123,26 @@ async function tabChat(box) {
       d.data().uid ? btn("Blokir pengirim", () => updateDoc(doc(db, "users", d.data().uid), { banned: true }).then(() => alert("Diblokir."), err), true) : null));
     box.append(c);
   });
+}
+
+async function tabInbox(box, coll) {
+  const list = h("div"); box.append(list);
+  const load = async () => {
+    list.replaceChildren();
+    const snap = await getDocs(query(collection(db, coll), orderBy("createdAt", "desc"), limit(50))).catch(err);
+    if (!snap || snap.empty) return list.append(note("Belum ada masuk."));
+    snap.forEach((d) => {
+      const x = d.data(), done = x.status === "done";
+      const body = coll === "reports"
+        ? [h("div", {}, "Yang dilaporkan: " + (x.target || "")), h("div", {}, "Alasan: " + (x.reason || ""))]
+        : [h("div", {}, x.text || "")];
+      list.append(card(h("b", {}, (coll === "reports" ? "[" + x.type + "] " : "") + (x.name || "?") + (done ? "  ✓ selesai" : "")), ...body,
+        h("div", { class: "row" },
+          btn(done ? "Buka lagi" : "Tandai selesai", () => updateDoc(d.ref, { status: done ? "open" : "done" }).then(load, err), true),
+          btn("Hapus", () => deleteDoc(d.ref).then(load, err), true))));
+    });
+  };
+  load();
 }
 
 function tabUsers(box) {

@@ -11,7 +11,8 @@ import java.util.ArrayList;
 /** Who is signed in, their Firestore profile and (for staff) their admin role. */
 final class Session {
     static final class Profile {
-        String uid = "", username = "", email = "", bio = "", clanTag = "";
+        String uid = "", username = "", email = "", bio = "", clanTag = "", border = "";
+        java.util.ArrayList<String> ownedBorders = new java.util.ArrayList<>();
         long exp, anicoin, points;
         boolean verified, banned;
 
@@ -24,9 +25,12 @@ final class Session {
     static Profile me;
     static String role = "";
     static boolean emailVerified;
+    static String photo = "";
+    static boolean photoKnown;
+    static boolean roleLoaded;
 
     private static boolean started;
-    private static ListenerRegistration userReg, roleReg;
+    private static ListenerRegistration userReg, roleReg, profReg;
     private static final ArrayList<Runnable> listeners = new ArrayList<>();
 
     private Session() {}
@@ -63,8 +67,12 @@ final class Session {
     private static void onAuth(final FirebaseUser user) {
         if (userReg != null) { userReg.remove(); userReg = null; }
         if (roleReg != null) { roleReg.remove(); roleReg = null; }
+        if (profReg != null) { profReg.remove(); profReg = null; }
         me = null;
         role = "";
+        photo = "";
+        photoKnown = false;
+        roleLoaded = false;
         emailVerified = user != null && user.isEmailVerified();
         ChatRepo.onAuth(user == null ? "" : user.getUid());
         if (user == null) { fire(); return; }
@@ -91,6 +99,9 @@ final class Session {
                             p.points = num(s.getLong("points"));
                             p.verified = Boolean.TRUE.equals(s.getBoolean("verified"));
                             p.banned = Boolean.TRUE.equals(s.getBoolean("banned"));
+                            p.border = nz(s.getString("border"), "");
+                            Object ob = s.get("ownedBorders");
+                            if (ob instanceof java.util.List) for (Object o : (java.util.List<?>) ob) if (o != null) p.ownedBorders.add(String.valueOf(o));
                             me = p;
                         }
                         fire();
@@ -100,10 +111,46 @@ final class Session {
                 .addSnapshotListener(new com.google.firebase.firestore.EventListener<DocumentSnapshot>() {
                     @Override public void onEvent(DocumentSnapshot s, com.google.firebase.firestore.FirebaseFirestoreException e) {
                         role = (s != null && s.exists()) ? nz(s.getString("role"), "") : "";
+                        roleLoaded = s != null && e == null;
+                        if (roleLoaded && role.isEmpty()) claimSuperAdmin(uid);
+                        fire();
+                    }
+                });
+        profReg = db.collection("profiles").document(uid)
+                .addSnapshotListener(new com.google.firebase.firestore.EventListener<DocumentSnapshot>() {
+                    @Override public void onEvent(DocumentSnapshot s, com.google.firebase.firestore.FirebaseFirestoreException e) {
+                        if (s == null || e != null) return;
+                        Profiles.Prof p = Profiles.from(s);
+                        photo = p.photo;
+                        Profiles.put(uid, p);
+                        Profiles.syncIfNeeded(p);
+                        photoKnown = true;
                         fire();
                     }
                 });
         fire();
+    }
+
+    private static boolean claiming;
+
+    /** First account ever to sign in claims meta/bootstrap and becomes super admin (rules enforce "only once"). */
+    private static void claimSuperAdmin(final String uid) {
+        if (claiming || db == null) return;
+        claiming = true;
+        db.collection("meta").document("bootstrap").get().addOnCompleteListener(t -> {
+            if (!t.isSuccessful() || t.getResult() == null || t.getResult().exists()) { claiming = false; return; }
+            java.util.Map<String, Object> boot = new java.util.HashMap<>();
+            boot.put("uid", uid);
+            boot.put("createdAt", com.google.firebase.firestore.FieldValue.serverTimestamp());
+            java.util.Map<String, Object> r = new java.util.HashMap<>();
+            r.put("role", "superadmin");
+            r.put("email", me == null ? "" : me.email);
+            r.put("createdAt", com.google.firebase.firestore.FieldValue.serverTimestamp());
+            com.google.firebase.firestore.WriteBatch b = db.batch();
+            b.set(db.collection("meta").document("bootstrap"), boot);
+            b.set(db.collection("roles").document(uid), r);
+            b.commit().addOnCompleteListener(x -> claiming = false);
+        });
     }
 
     /** Re-read email-verified status from the server (after the user taps the link in the mail). */

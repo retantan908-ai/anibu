@@ -1,0 +1,141 @@
+package com.anibu.app;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.graphics.Color;
+import android.text.InputFilter;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import com.google.firebase.firestore.DocumentSnapshot;
+import com.google.firebase.firestore.FieldValue;
+import com.google.firebase.firestore.ListenerRegistration;
+import com.google.firebase.firestore.Query;
+import com.google.firebase.firestore.QuerySnapshot;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/** Live comment section under the video, one thread per episode (episodes/{slug}/comments). */
+final class Comments {
+    private final Activity act;
+    private final LinearLayout box, list;
+    private ListenerRegistration reg;
+    private String slug = "";
+    private long lastSend;
+
+    Comments(Activity act, LinearLayout parent) {
+        this.act = act;
+        box = new LinearLayout(act);
+        box.setOrientation(LinearLayout.VERTICAL);
+        parent.addView(box, new LinearLayout.LayoutParams(-1, -2));
+        box.addView(Ui.text(act, "KOMENTAR", 12, 0xFFDCC7FF, true));
+        Rows.gap(box, 8);
+        list = new LinearLayout(act);
+        list.setOrientation(LinearLayout.VERTICAL);
+        buildInput();
+    }
+
+    private void buildInput() {
+        if (!Session.available || !Session.loggedIn() || Session.me == null) {
+            box.addView(Rows.softButton(act, "Masuk untuk berkomentar", new Runnable() {
+                @Override public void run() { act.startActivity(new android.content.Intent(act, AuthActivity.class)); }
+            }));
+        } else if (Session.me.banned) {
+            box.addView(Rows.note(act, "Akunmu dibatasi dari berkomentar."));
+        } else {
+            LinearLayout row = new LinearLayout(act);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            final EditText in = new EditText(act);
+            in.setHint("Tulis komentar…");
+            in.setHintTextColor(Ui.MUTED);
+            in.setTextColor(Color.WHITE);
+            in.setTextSize(14);
+            in.setMaxLines(3);
+            in.setFilters(new InputFilter[]{new InputFilter.LengthFilter(300)});
+            in.setBackground(Ui.round(0xCC1E1836, 20, 1, 0x665F4B91));
+            in.setPadding(Ui.dp(14), Ui.dp(10), Ui.dp(14), Ui.dp(10));
+            row.addView(in, new LinearLayout.LayoutParams(0, -2, 1));
+            FrameLayout send = new FrameLayout(act);
+            send.setBackground(Ui.circle(0xFF6A32DD, 1, 0xFFB99BFF));
+            send.addView(new IconView(act, IconView.SEND, Color.WHITE), new FrameLayout.LayoutParams(Ui.dp(20), Ui.dp(20), Gravity.CENTER));
+            LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(Ui.dp(44), Ui.dp(44));
+            sp.leftMargin = Ui.dp(8);
+            row.addView(send, sp);
+            send.setOnClickListener(v -> {
+                String t = in.getText().toString().trim();
+                if (t.isEmpty() || slug.isEmpty()) return;
+                long now = System.currentTimeMillis();
+                if (now - lastSend < 2000) { Ui.toast(act, "Pelan-pelan ya."); return; }
+                lastSend = now;
+                Map<String, Object> m = new HashMap<>();
+                m.put("uid", Session.uid());
+                m.put("name", Session.me.username);
+                m.put("text", t);
+                m.put("createdAt", FieldValue.serverTimestamp());
+                in.setText("");
+                Session.db.collection("episodes").document(slug).collection("comments").add(m)
+                        .addOnFailureListener(e -> Ui.toast(act, "Komentar gagal: " + e.getMessage()));
+            });
+            box.addView(row);
+            Rows.gap(box, 10);
+        }
+        box.addView(list);
+    }
+
+    /** Switch to another episode's thread. */
+    void show(String episodeSlug) {
+        detach();
+        slug = episodeSlug.replaceAll("[^A-Za-z0-9._~-]", "_");
+        list.removeAllViews();
+        if (!Session.available || !Session.loggedIn() || slug.isEmpty()) {
+            list.addView(Rows.note(act, "Masuk untuk melihat komentar."));
+            return;
+        }
+        reg = Session.db.collection("episodes").document(slug).collection("comments")
+                .orderBy("createdAt", Query.Direction.DESCENDING).limit(50)
+                .addSnapshotListener((QuerySnapshot snap, com.google.firebase.firestore.FirebaseFirestoreException e) -> {
+                    list.removeAllViews();
+                    if (e != null) { list.addView(Rows.note(act, "Komentar belum bisa dimuat.")); return; }
+                    if (snap == null || snap.isEmpty()) { list.addView(Rows.note(act, "Belum ada komentar. Jadilah yang pertama!")); return; }
+                    for (DocumentSnapshot d : snap.getDocuments()) list.addView(row(d));
+                });
+    }
+
+    private View row(final DocumentSnapshot d) {
+        final String uid = d.getString("uid") == null ? "" : d.getString("uid");
+        final String name = d.getString("name") == null ? "?" : d.getString("name");
+        final String text = d.getString("text") == null ? "" : d.getString("text");
+        LinearLayout row = new LinearLayout(act);
+        row.setPadding(0, Ui.dp(6), 0, Ui.dp(6));
+        LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(Ui.dp(40), Ui.dp(40));
+        ap.rightMargin = Ui.dp(10);
+        ap.gravity = Gravity.TOP;
+        row.addView(new AvatarView(act, 40).bindUid(uid, name), ap);
+        LinearLayout col = new LinearLayout(act);
+        col.setOrientation(LinearLayout.VERTICAL);
+        java.util.Date ts = d.getDate("createdAt");
+        String when = ts == null ? "" : "  " + Ui.clock(ts.getTime());
+        col.addView(Ui.text(act, name + when, 12, 0xFFB48CFF, true));
+        col.addView(Ui.text(act, text, 14, Color.WHITE, false));
+        row.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
+        row.setOnLongClickListener(v -> {
+            boolean mine = uid.equals(Session.uid());
+            if (mine || Session.isStaff()) {
+                new AlertDialog.Builder(act).setTitle("Hapus komentar?").setNegativeButton("Batal", null)
+                        .setPositiveButton("Hapus", (x, w) -> d.getReference().delete()
+                                .addOnFailureListener(e -> Ui.toast(act, "Gagal menghapus."))).show();
+            } else {
+                Reports.report(act, "comment", name + ": " + text);
+            }
+            return true;
+        });
+        return row;
+    }
+
+    void detach() { if (reg != null) { reg.remove(); reg = null; } }
+}

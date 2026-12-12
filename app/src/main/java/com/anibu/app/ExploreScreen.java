@@ -82,6 +82,14 @@ final class ExploreScreen extends Screen {
             if (res.isEmpty()) searchBox.addView(Rows.note(act, Catalog.loaded
                     ? "Tidak ada anime dengan judul itu." : "Katalog masih dimuat…"));
             else for (Anime a : res) searchBox.addView(Rows.animeRow(act, a));
+            final String qNow = query;
+            Catalog.searchRemote(query, new Catalog.Results() {
+                @Override public void on(ArrayList<Anime> list) {
+                    if (!qNow.equals(query) || list.isEmpty()) return;
+                    searchBox.removeAllViews();
+                    for (Anime a : list) searchBox.addView(Rows.animeRow(act, a));
+                }
+            });
         }
     }
 
@@ -121,7 +129,18 @@ final class ExploreScreen extends Screen {
             listHost.removeViewAt(listHost.getChildCount() - 1);
         }
         int end = Math.min(Catalog.all.size(), shown + PAGE);
-        for (int i = shown; i < end; i++) listHost.addView(Rows.animeRow(act, Catalog.all.get(i)));
+        for (int i = shown; i < end; i += 3) {
+            LinearLayout row = new LinearLayout(act);
+            for (int k = 0; k < 3; k++) {
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dp(190), 1);
+                lp.setMargins(Ui.dp(4), 0, Ui.dp(4), 0);
+                if (i + k < end) row.addView(Rows.posterCard(act, Catalog.all.get(i + k)), lp);
+                else row.addView(new View(act), lp);
+            }
+            LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
+            rp.bottomMargin = Ui.dp(10);
+            listHost.addView(row, rp);
+        }
         shown = end;
         if (shown < Catalog.all.size()) {
             TextView more = Rows.softButton(act, "Muat lebih banyak (" + (Catalog.all.size() - shown) + " lagi)",

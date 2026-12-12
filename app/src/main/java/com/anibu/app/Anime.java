@@ -32,6 +32,8 @@ public class Anime {
             if (v instanceof String) {
                 String s = ((String) v).trim();
                 if (!s.isEmpty()) return s;
+            } else if (v instanceof Number) {
+                return String.valueOf(v);
             }
         }
         return "";
@@ -47,9 +49,9 @@ public class Anime {
     }
 
     public static Anime fromJson(JSONObject o) {
-        String title = str(o, "title", "name", "judul");
-        String poster = str(o, "poster", "image", "thumbnail", "cover", "img");
-        String slug = str(o, "slug", "animeId", "anime_id");
+        String title = str(o, "title", "name", "judul", "series_title", "seriesTitle");
+        String poster = str(o, "poster", "posterUrl", "poster_url", "image", "image_url", "thumbnail", "thumb", "cover", "cover_url", "img");
+        String slug = str(o, "slug", "seriesSlug", "series_slug", "animeId", "anime_id", "seriesId", "series_id", "id");
         if (slug.isEmpty()) {
             String href = str(o, "href", "url", "link");
             if (!href.isEmpty()) slug = lastSegment(href);

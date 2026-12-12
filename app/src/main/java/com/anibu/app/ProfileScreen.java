@@ -71,7 +71,7 @@ final class ProfileScreen extends Screen {
         card.setBackground(Ui.round(0xD9211A35, 22, 1, Ui.STROKE));
         LinearLayout top = new LinearLayout(act);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        top.addView(Ui.avatar(act, p.username, 64), new LinearLayout.LayoutParams(Ui.dp(64), Ui.dp(64)));
+        top.addView(new AvatarView(act, 84).bind(p.username, Session.photo, p.border), new LinearLayout.LayoutParams(Ui.dp(84), Ui.dp(84)));
         LinearLayout info = new LinearLayout(act);
         info.setOrientation(LinearLayout.VERTICAL);
         info.setPadding(Ui.dp(14), 0, 0, 0);
@@ -122,28 +122,11 @@ final class ProfileScreen extends Screen {
             }));
         }
 
-        TextView bioTitle = Ui.text(act, "Bio", 16, Color.WHITE, true);
-        bioTitle.setPadding(0, Ui.dp(6), 0, Ui.dp(6));
-        box.addView(bioTitle);
-        final EditText bio = new EditText(act);
-        bio.setText(p.bio);
-        bio.setHint("Tulis bio singkatmu…");
-        bio.setHintTextColor(Ui.MUTED);
-        bio.setTextColor(Color.WHITE);
-        bio.setTextSize(14);
-        bio.setSingleLine(true);
-        bio.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(60)});
-        bio.setBackground(Ui.round(0xCC1E1836, 14, 1, 0x665F4B91));
-        bio.setPadding(Ui.dp(14), Ui.dp(12), Ui.dp(14), Ui.dp(12));
-        box.addView(bio, new LinearLayout.LayoutParams(-1, -2));
-        Rows.gap(box, 8);
-        box.addView(Rows.button(act, "Simpan bio", new Runnable() {
-            @Override public void run() {
-                Map<String, Object> m = new HashMap<>();
-                m.put("bio", bio.getText().toString().trim());
-                Session.db.collection("users").document(p.uid).update(m).addOnCompleteListener(t ->
-                        Ui.toast(act, t.isSuccessful() ? "Bio tersimpan." : "Gagal menyimpan bio."));
-            }
+        box.addView(Rows.button(act, "Edit profil", new Runnable() {
+            @Override public void run() { act.push(new EditProfileScreen(act)); }
+        }));
+        box.addView(Rows.softButton(act, "Kirim saran ke admin", new Runnable() {
+            @Override public void run() { suggest(); }
         }));
         if (Session.isStaff()) {
             box.addView(Rows.softButton(act, "Buka Admin Panel", new Runnable() {
@@ -153,6 +136,27 @@ final class ProfileScreen extends Screen {
         box.addView(Rows.softButton(act, "Keluar", new Runnable() {
             @Override public void run() { Session.auth.signOut(); Ui.toast(act, "Kamu sudah keluar."); }
         }));
+    }
+
+    private void suggest() {
+        final EditText in = new EditText(act);
+        in.setHint("Saran untuk Anibu…");
+        in.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(500)});
+        in.setMinLines(3);
+        new android.app.AlertDialog.Builder(act).setTitle("Kirim saran").setView(in)
+                .setNegativeButton("Batal", null)
+                .setPositiveButton("Kirim", (d, w) -> {
+                    String t = in.getText().toString().trim();
+                    if (t.isEmpty()) return;
+                    Map<String, Object> m = new HashMap<>();
+                    m.put("uid", Session.uid());
+                    m.put("name", Session.me.username);
+                    m.put("text", t);
+                    m.put("createdAt", com.google.firebase.firestore.FieldValue.serverTimestamp());
+                    m.put("status", "open");
+                    Session.db.collection("suggestions").add(m).addOnCompleteListener(x ->
+                            Ui.toast(act, x.isSuccessful() ? "Terima kasih, saran terkirim." : "Gagal mengirim saran."));
+                }).show();
     }
 
     private View stat(String label, long v) {

@@ -43,3 +43,13 @@ Staff actions need a verified email + role document (enforced by the Firestore r
 ## Build APK
 
 GitHub Actions builds a debug APK on each push to `main` (Actions > Build Anibu APK > artifact `anibu-debug-apk`).
+
+## v0.5.0
+
+- **API**: `https://rest-api-anime-muehehehe.vercel.app` (fallback `http://node-free-sgp-5.hostkita.xyz:20573`), see `ApiClient.BASES`.
+  Routes used: `/api/trending`, `/api/ongoing`, `/api/search?q=`, `/api/series/:id`, `/api/episode/:id`, `/api/url/:slug`.
+- **Edit profil**: foto (disimpan sebagai JPEG kecil di `profiles/{uid}`), nama, bio, border. Border = file di `app/src/main/assets/borders/`;
+  `free_*` bebas dipakai, lainnya eksklusif dan diberikan admin lewat kolom "Border eksklusif" di tab Pengguna.
+- **Super Admin pertama**: akun pertama yang login setelah rules dipublish otomatis jadi Super Admin (`meta/bootstrap`). Verifikasi emailnya agar hak staf aktif.
+- **Komentar** per episode, **Laporan** (tekan lama chat/komentar) dan **Saran** (Profil > Kirim saran), dikelola di Admin Panel.
+- Publish ulang `firestore.rules` di Firebase Console setelah update ini.

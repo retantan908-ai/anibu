@@ -154,6 +154,32 @@ public class MainActivity extends Activity {
 
     void openDetail(Anime a) { push(new DetailScreen(this, a)); }
 
+    private static final int REQ_PICK = 4411;
+    private ImagePick pickCb;
+
+    interface ImagePick { void on(android.net.Uri uri); }
+
+    void pickImage(ImagePick cb) {
+        pickCb = cb;
+        Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+        i.setType("image/*");
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        try {
+            startActivityForResult(Intent.createChooser(i, "Pilih foto"), REQ_PICK);
+        } catch (Exception e) {
+            Ui.toast(this, "Tidak ada aplikasi galeri.");
+        }
+    }
+
+    @Override protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req == REQ_PICK && res == RESULT_OK && data != null && data.getData() != null && pickCb != null) {
+            ImagePick cb = pickCb;
+            pickCb = null;
+            cb.on(data.getData());
+        }
+    }
+
     void openLogin() { startActivity(new Intent(this, AuthActivity.class)); }
 
     @Override public void onBackPressed() {

@@ -23,7 +23,11 @@ import java.util.concurrent.Executors;
  * a screen full of posters could keep every worker busy and the catalog request waited behind them.
  */
 public class ApiClient {
-    public static final String BASE_URL = "https://rest-api-anime-muehehehe.vercel.app/";
+    /** Tried in order; the one that last worked is tried first. */
+    public static final String[] BASES = {
+            "https://rest-api-anime-muehehehe.vercel.app",
+            "http://node-free-sgp-5.hostkita.xyz:20573"};
+    private volatile int preferred = 0;
     public static final String USER_AGENT =
             "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) "
                     + "Chrome/124.0.0.0 Mobile Safari/537.36 Anibu/0.4";
@@ -58,34 +62,43 @@ public class ApiClient {
         }
         apiPool.execute(new Runnable() {
             @Override public void run() {
-                HttpURLConnection connection = null;
-                try {
-                    connection = (HttpURLConnection) new URL(BASE_URL + path).openConnection();
-                    connection.setRequestMethod("GET");
-                    connection.setConnectTimeout(12000);
-                    connection.setReadTimeout(20000);
-                    connection.setInstanceFollowRedirects(true);
-                    connection.setRequestProperty("Accept", "application/json");
-                    connection.setRequestProperty("User-Agent", USER_AGENT);
-                    int code = connection.getResponseCode();
-                    InputStream stream = code >= 200 && code < 400
-                            ? connection.getInputStream() : connection.getErrorStream();
-                    if (stream == null) throw new IllegalStateException("API tidak mengirim response (HTTP " + code + ").");
-                    String body = readAll(stream);
-                    if (code < 200 || code >= 400) {
-                        String snip = body.length() > 160 ? body.substring(0, 160) : body;
-                        throw new IllegalStateException("HTTP " + code + ": " + snip);
+                Exception last = null;
+                for (int n = 0; n < BASES.length; n++) {
+                    int bi = (preferred + n) % BASES.length;
+                    HttpURLConnection connection = null;
+                    try {
+                        connection = (HttpURLConnection) new URL(BASES[bi] + path).openConnection();
+                        connection.setRequestMethod("GET");
+                        connection.setConnectTimeout(10000);
+                        connection.setReadTimeout(20000);
+                        connection.setInstanceFollowRedirects(true);
+                        connection.setRequestProperty("Accept", "application/json");
+                        connection.setRequestProperty("User-Agent", USER_AGENT);
+                        int code = connection.getResponseCode();
+                        InputStream stream = code >= 200 && code < 400
+                                ? connection.getInputStream() : connection.getErrorStream();
+                        if (stream == null) throw new IllegalStateException("API tidak mengirim response (HTTP " + code + ").");
+                        String body = readAll(stream);
+                        if (code < 200 || code >= 400) {
+                            String snip = body.length() > 160 ? body.substring(0, 160) : body;
+                            throw new IllegalStateException("HTTP " + code + ": " + snip);
+                        }
+                        final JSONObject json = body.trim().startsWith("[")
+                                ? new JSONObject().put("data", new org.json.JSONArray(body)) : new JSONObject(body);
+                        preferred = bi;
+                        if (ttlMs > 0) synchronized (jsonCache) {
+                            jsonCache.put(path, new Object[]{System.currentTimeMillis(), json});
+                        }
+                        main.post(new Runnable() { @Override public void run() { callback.onResult(json, null); } });
+                        return;
+                    } catch (Exception error) {
+                        last = error;
+                    } finally {
+                        if (connection != null) connection.disconnect();
                     }
-                    final JSONObject json = new JSONObject(body);
-                    if (ttlMs > 0) synchronized (jsonCache) {
-                        jsonCache.put(path, new Object[]{System.currentTimeMillis(), json});
-                    }
-                    main.post(new Runnable() { @Override public void run() { callback.onResult(json, null); } });
-                } catch (final Exception error) {
-                    main.post(new Runnable() { @Override public void run() { callback.onResult(null, error); } });
-                } finally {
-                    if (connection != null) connection.disconnect();
                 }
+                final Exception fail = last;
+                main.post(new Runnable() { @Override public void run() { callback.onResult(null, fail); } });
             }
         });
     }
