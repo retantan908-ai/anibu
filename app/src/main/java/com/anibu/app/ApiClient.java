@@ -23,7 +23,7 @@ import java.util.concurrent.Executors;
  * a screen full of posters could keep every worker busy and the catalog request waited behind them.
  */
 public class ApiClient {
-    public static final String BASE_URL = "https://www.sankavollerei.web.id";
+    public static final String BASE_URL = "https://anime-indo.lol";
     public static final String USER_AGENT =
             "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) "
                     + "Chrome/124.0.0.0 Mobile Safari/537.36 Anibu/0.4";
