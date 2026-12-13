@@ -883,7 +883,7 @@ route('GET', '/leaderboard', (req, p, b, q) => {
   const metric = ['exp', 'watch', 'donor'].includes(q.get('metric')) ? q.get('metric') : 'exp';
   const period = ['daily', 'weekly', 'all'].includes(q.get('period')) ? q.get('period') : 'all';
   const today = dayKey();
-  const start = period === 'daily' ? today : period === 'weekly' ? dayKeyAt(Date.now() - 6 * 86400000) : '';
+  const start = period === 'daily' ? today : period === 'weekly' ? weekKey() : '';
   const users = db.users.filter((u) => !u.role && !u.banned).map((u) => {
     let value = 0;
     if (metric === 'exp') value = period === 'all' ? (u.exp || 0) : Object.entries(u.lbDaily || {}).reduce((n, e) => n + (e[0] >= start && e[0] <= today ? (e[1].exp || 0) : 0), 0);
