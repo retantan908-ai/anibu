@@ -24,9 +24,9 @@ import java.util.HashMap;
  * bottom navigation with the raised centre button, the centre-button sheet and the opening screen.
  */
 public class MainActivity extends Activity {
-    private static final String[] KEYS = {"home", "explore", "more", "chat", "market"};
-    private static final String[] LABELS = {"Beranda", "Explore", "", "Chat", "Market"};
-    private static final int[] ICONS = {IconView.HOME, IconView.COMPASS, IconView.SPARKLE, IconView.CHAT, IconView.BAG};
+    private static final String[] KEYS = {"home", "explore", "more", "chat", "profile"};
+    private static final String[] LABELS = {"Beranda", "Explore", "", "Chat", "Profil"};
+    private static final int[] ICONS = {IconView.HOME, IconView.COMPASS, IconView.SPARKLE, IconView.CHAT, IconView.USER};
     private static final int NAV_IDLE = 0xFFB8ADC9;
     private static final int NAV_ACTIVE = 0xFFB48CFF;
 
@@ -351,6 +351,7 @@ public class MainActivity extends Activity {
         items.add(new Object[]{IconView.TROPHY, "Clan", "Peringkat clan", "clans"});
         items.add(new Object[]{IconView.BELL, "Notifikasi", "Pengumuman", "notif"});
         items.add(new Object[]{IconView.USER, "Profil", "Akun & statistik", "profile"});
+        items.add(new Object[]{IconView.BAG, "Market", "Border, badge, stiker", "market"});
         items.add(new Object[]{IconView.TARGET, "Misi", "Harian & mingguan", "missions"});
         items.add(new Object[]{IconView.STAR, "Pangkat", "16 tingkatan rank", "rank"});
         items.add(new Object[]{IconView.BOOKMARK, "Tersimpan", "Anime favoritmu", "saved"});
@@ -406,6 +407,7 @@ public class MainActivity extends Activity {
                 closeSheetNow();
                 if ("chat".equals(action)) showTab("chat");
                 else if ("profile".equals(action)) showTab("profile");
+                else if ("market".equals(action)) showTab("market");
                 else if ("missions".equals(action)) push(new MissionsScreen(MainActivity.this));
                 else if ("rank".equals(action)) push(new RankScreen(MainActivity.this));
                 else if ("saved".equals(action)) push(new SavedScreen(MainActivity.this));
