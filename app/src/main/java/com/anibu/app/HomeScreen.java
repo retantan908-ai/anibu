@@ -432,40 +432,26 @@ final class HomeScreen extends Screen {
 
     private void buildQuickActions() {
         gap(14);
-        LinearLayout row = new LinearLayout(act);
-        Object[][] q = {
-                {IconView.TARGET, "Misi", 0xFFE0A030, "missions"},
-                {IconView.BAG, "Market", 0xFF7A3FE0, "market"},
-                {IconView.STAR, "Pangkat", 0xFF2E9CCB, "rank"},
-                {IconView.HEART, "Donatur", 0xFFE0508F, "donors"}};
-        for (final Object[] it : q) {
-            LinearLayout t = new LinearLayout(act);
-            t.setOrientation(LinearLayout.VERTICAL);
-            t.setGravity(Gravity.CENTER);
-            t.setPadding(0, dp(10), 0, dp(9));
-            t.setBackground(Ui.glass(18, false));
-            FrameLayout b = new FrameLayout(act);
-            b.setBackground(Ui.grad(new int[]{(Integer) it[2], ((Integer) it[2] & 0x00FFFFFF) | 0xAA000000},
-                    android.graphics.drawable.GradientDrawable.Orientation.TL_BR, 14, 1, 0x88FFFFFF));
-            b.addView(new IconView(act, (Integer) it[0], Color.WHITE), new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER));
-            t.addView(b, new LinearLayout.LayoutParams(dp(44), dp(44)));
-            TextView l = t((String) it[1], 12, Color.WHITE, true);
-            l.setPadding(0, dp(6), 0, 0);
-            t.addView(l);
-            final String key = (String) it[3];
-            t.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) {
-                    if (key.equals("missions")) act.push(new MissionsScreen(act));
-                    else if (key.equals("market")) act.showTab("market");
-                    else if (key.equals("rank")) act.push(new RankScreen(act));
-                    else act.push(new DonorsScreen(act));
-                }
-            });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
-            lp.setMargins(dp(3), 0, dp(3), 0);
-            row.addView(t, lp);
-        }
-        col.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout card = new LinearLayout(act);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setPadding(dp(18), dp(16), dp(18), dp(16));
+        card.setBackground(Ui.grad(new int[]{0xEE2C174D, 0xEE17112F, 0xEE3A1B65},
+                GradientDrawable.Orientation.LEFT_RIGHT, 22, 1.2f, 0x887E5BC6));
+        FrameLayout icon = new FrameLayout(act);
+        icon.setBackground(Ui.round(0xFF7B3FE4, 14, 1, 0xFFB99BFF));
+        icon.addView(new IconView(act, IconView.CHAT, Color.WHITE),
+                new FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER));
+        card.addView(icon, new LinearLayout.LayoutParams(dp(52), dp(52)));
+        LinearLayout tx = new LinearLayout(act);
+        tx.setOrientation(LinearLayout.VERTICAL);
+        tx.setPadding(dp(13), 0, dp(8), 0);
+        tx.addView(t("Global Chat", 17, Color.WHITE, true));
+        tx.addView(t("Ngobrol dengan semua pengguna Anibu", 12, 0xFFD2C2F0, false));
+        card.addView(tx, new LinearLayout.LayoutParams(0, -2, 1));
+        card.addView(new IconView(act, IconView.CHEVRON, 0xFFE4D7FF),
+                new LinearLayout.LayoutParams(dp(22), dp(22)));
+        card.setOnClickListener(v -> act.showTab("chat"));
+        col.addView(card, new LinearLayout.LayoutParams(-1, dp(86)));
         gap(16);
     }
 
