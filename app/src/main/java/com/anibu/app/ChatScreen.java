@@ -4,6 +4,8 @@ import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.graphics.Color;
 import android.text.InputFilter;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.EditText;
@@ -24,6 +26,8 @@ final class ChatScreen extends Screen {
     private LinearLayout list, inputHost;
     private EditText input;
     private LinearLayout clanBar;
+    private LinearLayout animeSuggestions;
+    private String lastAnimeQuery = "";
     private ChatUi.ReplyBar replyBar;
     private long lastSend;
     private boolean firstFill = true;
@@ -111,7 +115,64 @@ final class ChatScreen extends Screen {
         send.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { send(); }
         });
+        animeSuggestions = new LinearLayout(act);
+        animeSuggestions.setOrientation(LinearLayout.VERTICAL);
+        animeSuggestions.setPadding(Ui.dp(8), Ui.dp(4), Ui.dp(8), Ui.dp(4));
+        animeSuggestions.setBackground(Ui.round(0xEE211A35, 14, 1, 0x665F4B91));
+        animeSuggestions.setVisibility(View.GONE);
+        inputHost.addView(animeSuggestions, new LinearLayout.LayoutParams(-1, -2));
         inputHost.addView(row);
+        input.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                suggestAnime(s == null ? "" : s.toString());
+            }
+            @Override public void afterTextChanged(Editable e) { }
+        });
+    }
+
+    private void suggestAnime(String value) {
+        if (animeSuggestions == null) return;
+        int hash = value.lastIndexOf('#');
+        if (hash < 0 || (hash > 0 && !Character.isWhitespace(value.charAt(hash - 1)))) {
+            animeSuggestions.setVisibility(View.GONE);
+            return;
+        }
+        String query = value.substring(hash + 1).trim();
+        if (query.startsWith("anime:")) { animeSuggestions.setVisibility(View.GONE); return; }
+        if (query.length() < 2 || query.contains(" ")) {
+            animeSuggestions.setVisibility(View.GONE);
+            return;
+        }
+        if (query.equals(lastAnimeQuery)) return;
+        lastAnimeQuery = query;
+        Catalog.searchRemote(query, results -> {
+            if (input == null || !input.getText().toString().equals(value)) return;
+            animeSuggestions.removeAllViews();
+            int count = Math.min(5, results.size());
+            for (int i = 0; i < count; i++) {
+                final Anime anime = results.get(i);
+                TextView item = Ui.text(act, "🎬  " + anime.title, 13, Color.WHITE, true);
+                item.setPadding(Ui.dp(10), Ui.dp(9), Ui.dp(10), Ui.dp(9));
+                animeSuggestions.addView(item, new LinearLayout.LayoutParams(-1, -2));
+                item.setOnClickListener(v -> {
+                    String current = input.getText().toString();
+                    int at = current.lastIndexOf('#');
+                    if (at < 0) return;
+                    String tag = "#anime:" + anime.slug;
+                    input.setText(current.substring(0, at) + tag + " ");
+                    input.setSelection(input.length());
+                    animeSuggestions.setVisibility(View.GONE);
+                    lastAnimeQuery = "";
+                });
+            }
+            if (count == 0) {
+                TextView empty = Ui.text(act, "Anime tidak ditemukan", 12, Ui.MUTED, false);
+                empty.setPadding(Ui.dp(10), Ui.dp(8), Ui.dp(10), Ui.dp(8));
+                animeSuggestions.addView(empty);
+            }
+            animeSuggestions.setVisibility(View.VISIBLE);
+        });
     }
 
     private void send() {
