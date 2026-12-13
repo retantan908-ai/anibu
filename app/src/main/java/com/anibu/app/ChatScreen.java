@@ -136,12 +136,14 @@ final class ChatScreen extends Screen {
         int hash = value.lastIndexOf('#');
         if (hash < 0 || (hash > 0 && !Character.isWhitespace(value.charAt(hash - 1)))) {
             animeSuggestions.setVisibility(View.GONE);
+            lastAnimeQuery = "";
             return;
         }
         String query = value.substring(hash + 1).trim();
         if (query.startsWith("anime:")) { animeSuggestions.setVisibility(View.GONE); return; }
         if (query.length() < 2 || query.contains(" ")) {
             animeSuggestions.setVisibility(View.GONE);
+            lastAnimeQuery = "";
             return;
         }
         if (query.equals(lastAnimeQuery)) return;
