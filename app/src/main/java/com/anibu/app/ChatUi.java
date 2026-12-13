@@ -3,6 +3,10 @@ package com.anibu.app;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.graphics.Color;
+import android.graphics.drawable.Drawable;
+import android.os.Handler;
+import android.os.Looper;
+import android.widget.ScrollView;
 import android.text.SpannableString;
 import android.text.TextPaint;
 import android.text.style.ClickableSpan;
@@ -68,6 +72,8 @@ final class ChatUi {
         b.setOrientation(LinearLayout.VERTICAL);
         b.setPadding(Ui.dp(12), Ui.dp(8), Ui.dp(12), Ui.dp(8));
         b.setBackground(mine ? Ui.round(0xE04A2A9A, 16, 1, 0xFF8F5BFF) : Ui.glass(16, false));
+        b.setMinimumWidth(Ui.dp(128));
+        row.setTag(m.optString("id"));
         b.addView(NameTag.make(act, m));
         JSONObject rp = m.optJSONObject("reply");
         if (rp != null) {
@@ -78,10 +84,14 @@ final class ChatUi {
             q.addView(Ui.text(act, rp.optString("name"), 11, 0xFFB99BFF, true));
             TextView qt = Ui.text(act, rp.optString("text"), 11.5f, 0xFFD2C2F0, false);
             qt.setMaxLines(2);
+            qt.setMaxWidth(Ui.dp(250));
             q.addView(qt);
             LinearLayout.LayoutParams qp = new LinearLayout.LayoutParams(-2, -2);
             qp.bottomMargin = Ui.dp(4);
             b.addView(q, qp);
+            q.setClickable(true);
+            q.setFocusable(true);
+            q.setOnClickListener(v -> scrollToRepliedMessage(act, q, rp.optString("id")));
         }
         String text = m.optString("text");
         if (!text.isEmpty()) {
@@ -147,6 +157,43 @@ final class ChatUi {
         b.setOnLongClickListener(v -> { menu(act, m, mine, num, menu); return true; });
         b.setOnClickListener(v -> { if (menu != null) menu.reply(m); });
         return row;
+    }
+
+    /** Scrolls to the original message when its reply preview is tapped. */
+    private static void scrollToRepliedMessage(MainActivity act, View quote, String messageId) {
+        if (messageId == null || messageId.isEmpty()) {
+            Ui.toast(act, "ID pesan asli tidak tersedia.");
+            return;
+        }
+        View p = quote;
+        ScrollView scroll = null;
+        while (p != null) {
+            if (p instanceof ScrollView) { scroll = (ScrollView) p; break; }
+            if (!(p.getParent() instanceof View)) break;
+            p = (View) p.getParent();
+        }
+        if (scroll == null || scroll.getChildCount() == 0 || !(scroll.getChildAt(0) instanceof LinearLayout)) {
+            Ui.toast(act, "Pesan asli tidak ditemukan di chat ini.");
+            return;
+        }
+        LinearLayout messages = (LinearLayout) scroll.getChildAt(0);
+        View target = null;
+        for (int i = 0; i < messages.getChildCount(); i++) {
+            View child = messages.getChildAt(i);
+            Object tag = child.getTag();
+            if (tag != null && messageId.equals(String.valueOf(tag))) { target = child; break; }
+        }
+        if (target == null) {
+            Ui.toast(act, "Pesan aslinya sudah tidak ada di daftar chat yang dimuat.");
+            return;
+        }
+        final View found = target;
+        scroll.post(() -> {
+            scroll.smoothScrollTo(0, Math.max(0, found.getTop() - Ui.dp(24)));
+            Drawable original = found.getBackground();
+            found.setBackground(Ui.round(0x665F45A8, 14, 2, 0xFFFFD36B));
+            new Handler(Looper.getMainLooper()).postDelayed(() -> found.setBackground(original), 1300);
+        });
     }
 
     private static void addMentionNames(MainActivity act, LinearLayout parent, String text) {
