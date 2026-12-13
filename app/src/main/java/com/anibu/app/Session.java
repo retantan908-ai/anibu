@@ -14,7 +14,7 @@ final class Session {
     static final class Profile {
         String uid = "", username = "", email = "", bio = "", clanTag = "", border = "";
         java.util.ArrayList<String> ownedBorders = new java.util.ArrayList<>();
-        long exp, anicoin, points, numId;
+        long exp, anicoin, points, numId, watchMinutes;
         boolean verified, banned, premium;
         String badge = "", bf = "", fx = "", rankName = "";
         int rank = -1;
@@ -92,6 +92,7 @@ final class Session {
         p.exp = u.optLong("exp");
         p.anicoin = u.optLong("anicoin");
         p.points = u.optLong("points");
+        p.watchMinutes = u.optLong("watchMinutes");
         p.verified = u.optBoolean("verified");
         p.banned = u.optBoolean("banned");
         p.premium = u.optBoolean("premium");
