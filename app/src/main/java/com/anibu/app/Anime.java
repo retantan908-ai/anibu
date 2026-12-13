@@ -18,6 +18,7 @@ public class Anime {
     public int eps;
     public String synopsis = "";
     public long updated;
+    public boolean genresTried;
 
     public Anime(String title, String poster, String slug, String type, String status) {
         this.title = title == null ? "" : title;

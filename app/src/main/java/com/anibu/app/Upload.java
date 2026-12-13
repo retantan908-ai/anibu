@@ -46,7 +46,7 @@ final class Upload {
             int n;
             while ((n = in.read(buf)) > 0) {
                 out.write(buf, 0, n);
-                if (out.size() > 450000) throw new Exception("File terlalu besar (maks 450 KB). Kecilkan dulu.");
+                if (out.size() > 2621440) throw new Exception("File terlalu besar (maks 2,5 MB). Kecilkan dulu.");
             }
             return Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
         }

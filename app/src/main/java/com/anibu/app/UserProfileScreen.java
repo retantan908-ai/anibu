@@ -73,10 +73,10 @@ final class UserProfileScreen extends Screen {
         chips.setGravity(Gravity.CENTER);
         chips.setPadding(0, Ui.dp(8), 0, 0);
         int ri = u.optInt("rank", -1);
-        if (ri >= 0) chips.addView(new RankBadge(act, ri, 11));
+        if (!u.optString("role").isEmpty()) chips.addView(NameTag.roleChip(act, u.optString("role"), 11));
+        else if (ri >= 0) chips.addView(new RankBadge(act, ri, 11));
         chips.addView(chip("ID " + u.optLong("numId")));
         if (!u.optString("clanTag").isEmpty()) chips.addView(chip("[" + u.optString("clanTag") + "]"));
-        if (!u.optString("role").isEmpty()) chips.addView(chip(u.optString("role")));
         hero.addView(chips);
         if (!u.optString("bio").isEmpty()) {
             TextView bio = Ui.text(act, u.optString("bio"), 12.5f, 0xFFCBBBE4, false);

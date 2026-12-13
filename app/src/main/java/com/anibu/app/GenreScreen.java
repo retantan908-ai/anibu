@@ -55,7 +55,7 @@ final class GenreScreen extends Screen {
     private final Runnable onCat = new Runnable() {
         @Override public void run() { if (host != null && filter(genre).size() != lastCount) fill(); }
     };
-    @Override void onShow() { Catalog.listen(onCat); }
+    @Override void onShow() { Catalog.listen(onCat); Catalog.enrich(); }
     @Override void onHide() { Catalog.unlisten(onCat); }
 
     private void fill() {

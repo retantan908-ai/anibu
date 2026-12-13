@@ -5,6 +5,7 @@ import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.view.Gravity;
+import android.widget.EditText;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
@@ -93,6 +94,7 @@ final class DonorsScreen extends Screen {
     }
 
     private long qrisAmount = 10000;
+    private EditText customField;
 
     private void addQris() {
         LinearLayout c = new LinearLayout(act);
@@ -122,6 +124,16 @@ final class DonorsScreen extends Screen {
             flow.addView(t, lp);
         }
         c.addView(flow);
+        final EditText custom = new EditText(act);
+        custom.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        custom.setHint("Atau ketik nominal sendiri (min 1000)");
+        custom.setHintTextColor(Ui.MUTED);
+        custom.setTextColor(Color.WHITE);
+        custom.setTextSize(14);
+        custom.setBackground(Ui.round(0xCC1E1836, 14, 1, 0x665F4B91));
+        custom.setPadding(Ui.dp(14), Ui.dp(10), Ui.dp(14), Ui.dp(10));
+        customField = custom;
+        c.addView(custom, new LinearLayout.LayoutParams(-1, -2));
         final android.widget.ImageView qr = new android.widget.ImageView(act);
         qr.setBackgroundColor(Color.WHITE);
         qr.setAdjustViewBounds(true);
@@ -139,8 +151,12 @@ final class DonorsScreen extends Screen {
         c.addView(Rows.button(act, "Saya sudah bayar", new Runnable() {
             @Override public void run() {
                 if (!Session.loggedIn()) { act.openLogin(); return; }
+                long amt = qrisAmount;
+                String typed = customField == null ? "" : customField.getText().toString().replaceAll("[^0-9]", "");
+                if (!typed.isEmpty()) { try { amt = Long.parseLong(typed); } catch (Exception e) { amt = 0; } }
+                if (amt < 1000 || amt > 10000000L) { Ui.toast(act, "Nominal 1.000 - 10.000.000."); return; }
                 try {
-                    Net.post("/donate/qris", new JSONObject().put("amount", qrisAmount), (res, err) -> {
+                    Net.post("/donate/qris", new JSONObject().put("amount", amt), (res, err) -> {
                         Ui.toast(act, err != null ? err : "Terkirim. Tunggu admin meng-ACC ya.");
                         if (err == null) onShow();
                     });

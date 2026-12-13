@@ -154,9 +154,12 @@ final class ChatScreen extends Screen {
         @Override public void delete(org.json.JSONObject m) { confirmDelete(m); }
     };
 
+    private String viewUid = "";
+
     private void renderList() {
         if (list == null) return;
         renderClanBar();
+        if (!viewUid.equals(Session.uid())) { viewUid = Session.uid(); shown.clear(); list.removeAllViews(); replyBar.clear(); }
         boolean nearBottom = scroll.getChildAt(0).getBottom() - (scroll.getScrollY() + scroll.getHeight()) < Ui.dp(120);
         if (!Session.loggedIn()) {
             shown.clear(); list.removeAllViews();

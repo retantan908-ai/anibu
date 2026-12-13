@@ -45,7 +45,12 @@ final class NameTag {
         long lv = m.optLong("level", 1);
         meta.addView(chip(c, "Lv." + lv, 0xFF6A32DD));
         int ri = m.optInt("rank", -1);
-        if (ri >= 0) {
+        String role = m.optString("role");
+        if (!role.isEmpty()) {
+            LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-2, -2);
+            rp.leftMargin = Ui.dp(4);
+            meta.addView(roleChip(c, role, 9.5f), rp);
+        } else if (ri >= 0) {
             LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-2, -2);
             rp.leftMargin = Ui.dp(4);
             meta.addView(new RankBadge(c, ri, 8), rp);
@@ -55,6 +60,18 @@ final class NameTag {
         if (!clan.isEmpty()) meta.addView(chip(c, "[" + clan + "]", 0xFF9A6A12));
         col.addView(meta);
         return col;
+    }
+
+    /** Staff show their role instead of a member rank. */
+    static View roleChip(Context c, String role, float sp) {
+        String label; int a, b;
+        if (role.equals("superadmin")) { label = "SUPER ADMIN"; a = 0xFFE5A100; b = 0xFFB3261E; }
+        else if (role.equals("admin")) { label = "ADMIN"; a = 0xFFE5365A; b = 0xFF8E1B3A; }
+        else { label = "MODERATOR"; a = 0xFF2FBF71; b = 0xFF1B7F5A; }
+        TextView v = Ui.text(c, label, sp, Color.WHITE, true);
+        v.setPadding(Ui.dp(8), Ui.dp(2), Ui.dp(8), Ui.dp(2));
+        v.setBackground(Ui.grad(new int[]{a, b}, android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, 8, 1, 0x88FFFFFF));
+        return v;
     }
 
     private static View chip(Context c, String t, int bg) {

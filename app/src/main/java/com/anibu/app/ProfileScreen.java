@@ -105,7 +105,8 @@ final class ProfileScreen extends Screen {
         LinearLayout chips = new LinearLayout(act);
         chips.setGravity(Gravity.CENTER);
         chips.setPadding(0, Ui.dp(8), 0, 0);
-        if (p.rank >= 0) chips.addView(new RankBadge(act, p.rank, 11));
+        if (!Session.role.isEmpty()) chips.addView(NameTag.roleChip(act, Session.role, 11));
+        else if (p.rank >= 0) chips.addView(new RankBadge(act, p.rank, 11));
         chips.addView(chip(roleLabel(), 0xFF6A32DD));
         if (p.premium) chips.addView(chip("Premium", 0xFF1F6FD0));
         chips.addView(chip("ID " + (p.numId > 0 ? String.valueOf(p.numId) : "—"), 0x663B2A7A));

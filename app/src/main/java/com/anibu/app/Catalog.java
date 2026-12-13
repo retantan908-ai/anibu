@@ -39,6 +39,48 @@ final class Catalog {
         for (int i = ongoing.size() - 1; i >= 0; i--) if (hidden.contains(ongoing.get(i).slug)) ongoing.remove(i);
     }
 
+    private static boolean enriching;
+
+    /** List endpoints often omit genres, so fetch the detail of titles without any (3 at a time) and rebuild the genre list as they arrive. */
+    static void enrich() {
+        if (enriching || !loaded) return;
+        final ArrayList<Anime> todo = new ArrayList<>();
+        for (Anime a : all) if (a.genres.isEmpty() && !a.genresTried && todo.size() < 150) todo.add(a);
+        if (todo.isEmpty()) return;
+        enriching = true;
+        final int[] next = {0}, done = {0};
+        final Runnable[] worker = new Runnable[1];
+        worker[0] = new Runnable() {
+            @Override public void run() {
+                final int i = next[0]++;
+                if (i >= todo.size()) return;
+                final Anime a = todo.get(i);
+                a.genresTried = true;
+                String safe = a.slug.replaceAll("[^A-Za-z0-9._~-]", "");
+                ApiClient.shared().get("/api/series/" + safe, 60 * 60 * 1000L, new ApiClient.JsonCallback() {
+                    @Override public void onResult(JSONObject json, Exception e) {
+                        if (json != null) {
+                            JSONObject d = json.optJSONObject("data") != null ? json.optJSONObject("data") : json;
+                            org.json.JSONArray ga = d.optJSONArray("genres");
+                            if (ga == null) ga = d.optJSONArray("genre");
+                            for (int k = 0; ga != null && k < ga.length(); k++) {
+                                Object g = ga.opt(k);
+                                String name = g instanceof JSONObject ? Anime.str((JSONObject) g, "title", "name") : (g instanceof String ? (String) g : "");
+                                if (!name.isEmpty()) a.genres.add(name);
+                            }
+                            if (a.type.isEmpty()) { /* type/status stay as listed */ }
+                        }
+                        done[0]++;
+                        if (done[0] % 8 == 0 || done[0] == todo.size()) { buildGenres(); fire(); }
+                        if (done[0] == todo.size()) enriching = false;
+                        worker[0].run();
+                    }
+                });
+            }
+        };
+        for (int k = 0; k < 3; k++) worker[0].run();
+    }
+
     /** More titles (so more genres show up): extra pages of trending/ongoing and a few broad searches; duplicates are ignored. */
     static void expand() {
         if (expanded || !loaded) return;
@@ -59,6 +101,7 @@ final class Catalog {
                     if (--pending[0] > 0) return;
                     buildGenres();
                     fire();
+                    enrich();
                 }
             });
         }
