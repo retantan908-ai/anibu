@@ -188,8 +188,9 @@ final class ChatUi {
             return;
         }
         final View found = target;
-        scroll.post(() -> {
-            scroll.smoothScrollTo(0, Math.max(0, found.getTop() - Ui.dp(24)));
+        final ScrollView targetScroll = scroll;
+        targetScroll.post(() -> {
+            targetScroll.smoothScrollTo(0, Math.max(0, found.getTop() - Ui.dp(24)));
             Drawable original = found.getBackground();
             found.setBackground(Ui.round(0x665F45A8, 14, 2, 0xFFFFD36B));
             new Handler(Looper.getMainLooper()).postDelayed(() -> found.setBackground(original), 1300);
