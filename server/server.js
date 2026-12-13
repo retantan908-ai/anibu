@@ -15,9 +15,14 @@ fs.mkdirSync(DATA_DIR, { recursive: true });
 // ------------------------------------------------------------------ storage
 let db = { seq: 0, nextUser: 1, users: [], sessions: {}, chat: [], comments: {}, clans: [], announcements: [],
   stats: {}, reports: [], suggestions: [], devices: [], clanChat: {}, audit: [],
-  settings: { registerOpen: true, chatOpen: true, commentsOpen: true, watchCoins: 5, watchExp: 10, dailyCoins: 25 } };
+  settings: {} };
 try { db = Object.assign(db, JSON.parse(fs.readFileSync(DB_FILE, 'utf8'))); } catch (e) { /* first run */ }
-db.settings = Object.assign({ registerOpen: true, chatOpen: true, commentsOpen: true, watchCoins: 5, watchExp: 10, dailyCoins: 25 }, db.settings || {});
+const DEFAULTS = { registerOpen: true, chatOpen: true, commentsOpen: true, dailyCoins: 20, minCoins: 1, minExp: 2, dayCoinCap: 60, dayExpCap: 240,
+  clanPrice: 500, premiumPrice: 10000, trakteerToken: '', update: null };
+db.settings = Object.assign({}, DEFAULTS, db.settings || {});
+delete db.settings.watchCoins; delete db.settings.watchExp;
+db.market = db.market || []; db.donations = db.donations || [];
+const UPLOADS = path.join(DATA_DIR, 'uploads'); fs.mkdirSync(UPLOADS, { recursive: true });
 db.clanChat = db.clanChat || {}; db.audit = db.audit || [];
 let saveTimer = null;
 function save() {
@@ -57,8 +62,20 @@ function throttle(key, max, windowMs) {
 setInterval(() => { const t = now(); for (const [k, a] of hits) if (!a.some((x) => t - x < 3600000)) hits.delete(k); }, 600000).unref();
 
 const userById = (id) => db.users.find((u) => u.id === id);
-const pub = (u) => ({ id: u.id, numId: u.numId, username: u.username, photo: u.photo || '', border: u.border || '', clanTag: u.clanTag || '', verified: !!u.verified });
-const priv = (u) => ({ dailyDone: u.lastDaily === dayKey(), muted: (u.mutedUntil || 0) > now(), lastSeen: u.lastSeen || 0, id: u.id, numId: u.numId, username: u.username, email: u.email, bio: u.bio || '', photo: u.photo || '',
+const TIERS = [[5, 'Pendatang'], [10, 'Pemula'], [20, 'Anggota'], [30, 'Penggemar'], [40, 'Aktif'], [50, 'VIP'], [60, 'Elite'], [70, 'Legend'], [80, 'Dewa'],
+  [90, 'Master'], [100, 'Shinobi'], [125, 'Immortal'], [150, 'Nebula'], [200, 'Sovereign'], [300, 'Apex'], [500, 'Celestial']];
+const levelOf = (u) => 1 + Math.floor((u.exp || 0) / 300);
+function rankIdx(lv) { let r = -1; TIERS.forEach((t, i) => { if (lv >= t[0]) r = i; }); return r; }
+const isPrem = (u) => (u.premiumUntil || 0) > now() || !!u.role;
+const itemById = (id) => db.market.find((i) => i.id === Number(id));
+function eqItem(u, type) { const it = u.eq && itemById(u.eq[type]); return it && it.type === type ? it : null; }
+function deco(u) {
+  const lv = levelOf(u), ri = rankIdx(lv), b = eqItem(u, 'border'), bd = eqItem(u, 'badge'), fx = eqItem(u, 'nameFx');
+  return { level: lv, rank: ri, rankName: ri < 0 ? '' : TIERS[ri][1], premium: isPrem(u), bf: b ? b.file : '', badge: bd ? bd.file : '', fx: fx ? fx.fx : '',
+    role: u.role || '' };
+}
+const pub = (u) => Object.assign({ id: u.id, numId: u.numId, username: u.username, photo: u.photo || '', border: u.border || '', clanTag: u.clanTag || '', verified: !!u.verified }, deco(u));
+const priv = (u) => Object.assign(deco(u), { premiumUntil: u.premiumUntil || 0, inv: u.inv || {}, eq: u.eq || {}, dailyDone: u.lastDaily === dayKey(), muted: (u.mutedUntil || 0) > now(), lastSeen: u.lastSeen || 0, id: u.id, numId: u.numId, username: u.username, email: u.email, bio: u.bio || '', photo: u.photo || '',
   border: u.border || '', ownedBorders: u.ownedBorders || [], clanTag: u.clanTag || '', exp: u.exp || 0, anicoin: u.anicoin || 0,
   points: u.points || 0, verified: !!u.verified, banned: !!u.banned, role: u.role || '', createdAt: u.createdAt });
 function newToken(uid) { const t = crypto.randomBytes(32).toString('hex'); db.sessions[t] = { uid, at: now() }; save(); return t; }
@@ -66,6 +83,7 @@ function newToken(uid) { const t = crypto.randomBytes(32).toString('hex'); db.se
 function auth(req, required = true) {
   const m = /^Bearer (\w+)$/.exec(req.headers.authorization || '');
   const s = m && db.sessions[m[1]];
+  if (s && now() - s.at > 90 * 86400000) { delete db.sessions[m[1]]; return auth(req, required); }
   const u = s && userById(s.uid);
   if (!u) { if (required) throw new HttpError(401, 'Silakan masuk dulu.'); return null; }
   u.lastSeen = now();
@@ -99,6 +117,7 @@ route('GET', '/health', () => ({ ok: true, name: 'anibu', users: db.users.length
 route('POST', '/auth/register', (req, p, b) => {
   throttle('reg:' + req.ip, 8, 3600000);
   if (!db.settings.registerOpen && db.nextUser > 1) throw deny('Pendaftaran akun baru sedang ditutup.');
+  if (db.nextUser > 1 && process.env.ALLOW_EMAIL_SIGNUP !== '1') throw deny('Daftar lewat akun Google ya.');
   const email = str(b.email, 120).toLowerCase(), username = str(b.username, 20), password = typeof b.password === 'string' ? b.password : '';
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw bad('Format email tidak valid.');
   if (!/^[A-Za-z0-9_.-]{3,20}$/.test(username)) throw bad('Nama 3–20 karakter: huruf, angka, titik, strip, garis bawah.');
@@ -163,15 +182,25 @@ route('GET', '/profiles', (req, p, b, q) => {
 });
 
 // chat
-const chatOut = () => db.chat.slice(-60);
+const decoMsg = (m) => { const u = userById(m.uid); return u ? Object.assign({}, m, { numId: u.numId, verified: !!u.verified, clan: u.clanTag || m.clan || '', name: u.username }, deco(u)) : m; };
+const chatOut = () => db.chat.slice(-60).map(decoMsg);
 route('GET', '/chat', (req) => { auth(req); return { ok: true, messages: chatOut() }; });
 route('POST', '/chat', (req, p, b) => {
   const u = auth(req); notBanned(u);
   if (!db.settings.chatOpen && !u.role) throw deny('Chat sedang ditutup.');
   const text = str(b.text, 300);
-  if (!text) throw bad('Pesan kosong.');
+  let sticker = '';
+  if (b.sticker) {
+    const it = itemById(b.sticker);
+    if (!it || it.type !== 'sticker') throw nf('Stiker tidak ada.');
+    if (!isPrem(u)) throw deny('Stiker khusus Premium.');
+    if (!(u.inv && (u.inv.sticker || []).includes(it.id)) && !u.role) throw deny('Beli stiker ini dulu di Market.');
+    sticker = it.file;
+  }
+  if (!text && !sticker) throw bad('Pesan kosong.');
   throttle('chat:' + u.id, 3, 4000);
-  const m = { id: nid(), uid: u.id, name: u.username, clan: u.clanTag || '', text, time: now() };
+  addMission(u, 'chat', 1);
+  const m = { id: nid(), uid: u.id, name: u.username, clan: u.clanTag || '', text, sticker, time: now() };
   db.chat.push(m); if (db.chat.length > 500) db.chat.splice(0, db.chat.length - 500);
   save();
   return { ok: true, message: m };
@@ -184,7 +213,7 @@ route('DELETE', '/chat/:id', (req, p) => {
 
 // comments (one thread per episode)
 const epKey = (s) => String(s).replace(/[^A-Za-z0-9._~-]/g, '_').slice(0, 120);
-route('GET', '/comments/:ep', (req, p) => { auth(req); return { ok: true, comments: (db.comments[epKey(p.ep)] || []).slice(-50).reverse() }; });
+route('GET', '/comments/:ep', (req, p) => { auth(req); return { ok: true, comments: (db.comments[epKey(p.ep)] || []).slice(-50).reverse().map(decoMsg) }; });
 route('POST', '/comments/:ep', (req, p, b) => {
   const u = auth(req); notBanned(u);
   if (!db.settings.commentsOpen && !u.role) throw deny('Komentar sedang ditutup.');
@@ -192,6 +221,7 @@ route('POST', '/comments/:ep', (req, p, b) => {
   if (!text) throw bad('Komentar kosong.');
   throttle('cmt:' + u.id, 3, 10000);
   const k = epKey(p.ep), list = (db.comments[k] = db.comments[k] || []);
+  addMission(u, 'comment', 1);
   list.push({ id: nid(), uid: u.id, name: u.username, text, time: now() });
   if (list.length > 300) list.splice(0, list.length - 300);
   save();
@@ -237,6 +267,9 @@ route('POST', '/clans', (req, p, b) => {
   if (name.length < 3) throw bad('Nama clan minimal 3 karakter.');
   if (db.clans.some((c) => c.tag === tag)) throw bad('Tag sudah dipakai clan lain.');
   const photo = typeof b.photo === 'string' && b.photo.length <= 60000 ? b.photo : '';
+  const price = db.settings.clanPrice;
+  if ((u.anicoin || 0) < price) throw bad('Buat clan butuh ' + price + ' Anicoin. Koinmu ' + (u.anicoin || 0) + '.');
+  u.anicoin -= price;
   db.clans.push({ tag, name, desc: str(b.desc, 120), photo, level: 1, points: 0, donors: {}, ownerUid: u.id, ownerName: u.username, createdAt: now() });
   u.clanTag = tag; save();
   return { ok: true, user: priv(u) };
@@ -257,7 +290,7 @@ route('POST', '/clans/donate', (req, p, b) => {
   const n = Math.floor(Number(b.amount));
   if (!(n >= 1) || n > 1000000) throw bad('Jumlah donasi tidak valid.');
   if ((u.anicoin || 0) < n) throw bad('Anicoin kamu tidak cukup.');
-  u.anicoin -= n; u.exp = (u.exp || 0) + Math.floor(n / 10);
+  u.anicoin -= n; u.exp = (u.exp || 0) + Math.floor(n / 10); addMission(u, 'donate', 1);
   c.points = (c.points || 0) + n; c.donors = c.donors || {}; c.donors[u.id] = (c.donors[u.id] || 0) + n;
   c.level = clanLevel(c.points);
   save();
@@ -295,7 +328,7 @@ route('DELETE', '/clans/:tag', (req, p) => {
 route('GET', '/clanchat', (req) => {
   const u = auth(req);
   if (!u.clanTag) throw bad('Kamu belum punya clan.');
-  return { ok: true, tag: u.clanTag, messages: (db.clanChat[u.clanTag] || []).slice(-60) };
+  return { ok: true, tag: u.clanTag, messages: (db.clanChat[u.clanTag] || []).slice(-60).map(decoMsg) };
 });
 route('POST', '/clanchat', (req, p, b) => {
   const u = auth(req); notBanned(u);
@@ -304,6 +337,7 @@ route('POST', '/clanchat', (req, p, b) => {
   if (!text) throw bad('Pesan kosong.');
   throttle('cchat:' + u.id, 3, 4000);
   const list = (db.clanChat[u.clanTag] = db.clanChat[u.clanTag] || []);
+  addMission(u, 'chat', 0);
   list.push({ id: nid(), uid: u.id, name: u.username, clan: u.clanTag, text, time: now() });
   if (list.length > 300) list.splice(0, list.length - 300);
   save();
@@ -328,15 +362,7 @@ route('POST', '/stats/view', (req, p, b) => {
   if (!slug) throw bad('slug kosong');
   const s = (db.stats[slug] = db.stats[slug] || { slug, title: '', poster: '', views: 0 });
   s.title = str(b.title, 200) || s.title; s.poster = str(b.poster, 400) || s.poster; s.views++;
-  // reward: once per episode per day
-  const u = auth(req), ek = dayKey() + '|' + str(b.ep || slug, 150);
-  u.seen = u.seen || [];
   let reward = null;
-  if (!u.seen.includes(ek)) {
-    u.seen.push(ek); if (u.seen.length > 300) u.seen.splice(0, u.seen.length - 300);
-    u.anicoin = (u.anicoin || 0) + db.settings.watchCoins; u.exp = (u.exp || 0) + db.settings.watchExp;
-    reward = { anicoin: db.settings.watchCoins, exp: db.settings.watchExp };
-  }
   save();
   return { ok: true, reward };
 });
@@ -344,7 +370,7 @@ route('POST', '/daily', (req) => {
   const u = auth(req);
   if (u.lastDaily === dayKey()) throw bad('Absen hari ini sudah diambil. Kembali lagi besok!');
   u.lastDaily = dayKey();
-  u.anicoin = (u.anicoin || 0) + db.settings.dailyCoins; u.exp = (u.exp || 0) + 20;
+  u.anicoin = (u.anicoin || 0) + db.settings.dailyCoins; u.exp = (u.exp || 0) + 20; addMission(u, 'checkin', 1);
   save();
   return { ok: true, reward: { anicoin: db.settings.dailyCoins, exp: 20 }, user: priv(u) };
 });
@@ -387,12 +413,13 @@ route('GET', '/admin/counts', (req) => { staff(req, 'moderator');
     'Saran terbuka': db.suggestions.filter((r) => r.status === 'open').length, 'Diblokir': db.users.filter((u) => u.banned).length } }; });
 route('GET', '/admin/recent', (req) => { staff(req, 'moderator'); return { ok: true, users: db.users.slice(-15).reverse().map(priv) }; });
 route('GET', '/admin/audit', (req) => { staff(req, 'admin'); return { ok: true, items: db.audit.slice(-100).reverse() }; });
-route('GET', '/admin/settings', (req) => { staff(req, 'moderator'); return { ok: true, settings: db.settings }; });
+route('GET', '/admin/settings', (req) => { const me = staff(req, 'moderator'); const st = Object.assign({}, db.settings); st.trakteerToken = me.role === 'superadmin' ? st.trakteerToken : (st.trakteerToken ? '***' : ''); return { ok: true, settings: st }; });
 route('PUT', '/admin/settings', (req, p, b) => {
   const me = staff(req, 'superadmin');
   for (const k of ['registerOpen', 'chatOpen', 'commentsOpen']) if (b[k] !== undefined) db.settings[k] = !!b[k];
-  for (const k of ['watchCoins', 'watchExp', 'dailyCoins']) if (b[k] !== undefined) { const n = Math.floor(Number(b[k])); if (n >= 0 && n <= 100000) db.settings[k] = n; }
-  logA(me, 'ubah pengaturan ' + Object.keys(b).join(','));
+  for (const k of ['minCoins', 'minExp', 'dayCoinCap', 'dayExpCap', 'dailyCoins', 'clanPrice', 'premiumPrice']) if (b[k] !== undefined) { const n = Math.floor(Number(b[k])); if (n >= 0 && n <= 100000) db.settings[k] = n; }
+  if (b.trakteerToken !== undefined) db.settings.trakteerToken = str(b.trakteerToken, 100);
+  logA(me, 'ubah pengaturan ' + Object.keys(b).filter((k) => k !== 'trakteerToken').join(','));
   save();
   return { ok: true, settings: db.settings };
 });
@@ -435,6 +462,19 @@ route('PUT', '/admin/users/:id', (req, p, b) => {
     if (Array.isArray(b.ownedBorders)) u.ownedBorders = b.ownedBorders.map((x) => str(x, 80)).filter(Boolean).slice(0, 100);
     if (b.border !== undefined) u.border = str(b.border, 80);
   }
+  if (b.numId !== undefined) {
+    if (me.role !== 'superadmin') throw deny('Hanya Super Admin.');
+    const n = Math.floor(Number(b.numId));
+    if (!(n >= 1 && n < 1e9)) throw bad('ID harus angka positif.');
+    if (db.users.some((x) => x !== u && x.numId === n)) throw bad('ID itu sudah dipakai.');
+    if (u.numId === 1 || n === 1) throw deny('ID 1 dikunci untuk Super Admin utama.');
+    u.numId = n;
+  }
+  if (b.premiumDays !== undefined) {
+    if (rank(me.role) < 2) throw deny('Hanya admin.');
+    const d = Math.floor(Number(b.premiumDays)) || 0;
+    u.premiumUntil = d > 0 ? Math.max(now(), u.premiumUntil || 0) + Math.min(d, 3650) * 86400000 : 0;
+  }
   if (b.role !== undefined) {
     if (me.role !== 'superadmin') throw deny('Hanya Super Admin.');
     if (b.role && !ROLES.includes(b.role)) throw bad('Peran tidak dikenal.');
@@ -472,21 +512,278 @@ route('PUT', '/admin/clans', (req, p, b) => {
   return { ok: true };
 });
 
+
+// ============================================================ v0.9 additions
+// ---- missions
+const MISSIONS = [
+  { id: 'd_watch', p: 'd', title: 'Nonton 10 menit', key: 'watch', goal: 10, coins: 15, exp: 30 },
+  { id: 'd_chat', p: 'd', title: 'Kirim 3 pesan di Global Chat', key: 'chat', goal: 3, coins: 5, exp: 10 },
+  { id: 'd_comment', p: 'd', title: 'Tulis 1 komentar episode', key: 'comment', goal: 1, coins: 5, exp: 10 },
+  { id: 'd_checkin', p: 'd', title: 'Absen harian', key: 'checkin', goal: 1, coins: 5, exp: 10 },
+  { id: 'w_watch', p: 'w', title: 'Nonton 120 menit minggu ini', key: 'watch', goal: 120, coins: 80, exp: 150 },
+  { id: 'w_checkin', p: 'w', title: 'Absen 5 hari', key: 'checkin', goal: 5, coins: 40, exp: 80 },
+  { id: 'w_chat', p: 'w', title: 'Kirim 30 pesan chat', key: 'chat', goal: 30, coins: 30, exp: 60 },
+  { id: 'w_donate', p: 'w', title: 'Donasi ke clan', key: 'donate', goal: 1, coins: 20, exp: 40 }];
+const weekKey = () => { const d = new Date(now() + 7 * 3600000); const dow = (d.getUTCDay() + 6) % 7; return new Date(d.getTime() - dow * 86400000).toISOString().slice(0, 10); };
+function misState(u) {
+  u.mis = u.mis || {};
+  const dk = dayKey(), wk = weekKey();
+  if (!u.mis.d || u.mis.d.k !== dk) u.mis.d = { k: dk, p: {}, c: [] };
+  if (!u.mis.w || u.mis.w.k !== wk) u.mis.w = { k: wk, p: {}, c: [] };
+  return u.mis;
+}
+function addMission(u, key, n) { const m = misState(u); for (const x of [m.d, m.w]) x.p[key] = (x.p[key] || 0) + n; }
+route('GET', '/missions', (req) => {
+  const u = auth(req), m = misState(u);
+  return { ok: true, missions: MISSIONS.map((x) => { const st = m[x.p]; return { id: x.id, period: x.p, title: x.title, goal: x.goal, coins: x.coins, exp: x.exp,
+    progress: Math.min(x.goal, st.p[x.key] || 0), claimed: st.c.includes(x.id) }; }) };
+});
+route('POST', '/missions/claim', (req, p, b) => {
+  const u = auth(req); notBanned(u);
+  const x = MISSIONS.find((y) => y.id === b.id);
+  if (!x) throw nf('Misi tidak ada.');
+  const st = misState(u)[x.p];
+  if (st.c.includes(x.id)) throw bad('Hadiah sudah diambil.');
+  if ((st.p[x.key] || 0) < x.goal) throw bad('Misi belum selesai.');
+  st.c.push(x.id); u.anicoin = (u.anicoin || 0) + x.coins; u.exp = (u.exp || 0) + x.exp; save();
+  return { ok: true, reward: { anicoin: x.coins, exp: x.exp }, user: priv(u) };
+});
+
+// ---- watching: one reward per real minute, capped per day
+route('POST', '/watch/tick', (req, p, b) => {
+  const u = auth(req); notBanned(u);
+  if (!str(b.ep, 150)) throw bad('ep kosong');
+  const t = now(), s = db.settings, W = (u.watch = u.watch || { day: '', coins: 0, exp: 0, mins: 0, last: 0 });
+  if (W.day !== dayKey()) { W.day = dayKey(); W.coins = 0; W.exp = 0; W.mins = 0; }
+  if (t - W.last < 55000) return { ok: true, reward: null };
+  W.last = t;
+  const c = Math.max(0, Math.min(s.minCoins, s.dayCoinCap - W.coins)), e = Math.max(0, Math.min(s.minExp, s.dayExpCap - W.exp));
+  W.coins += c; W.exp += e; W.mins++;
+  u.anicoin = (u.anicoin || 0) + c; u.exp = (u.exp || 0) + e; addMission(u, 'watch', 1);
+  save();
+  return { ok: true, reward: c || e ? { anicoin: c, exp: e } : null, capped: !c && !e, minutesToday: W.mins, user: priv(u) };
+});
+
+// ---- ranks, profiles
+route('GET', '/ranks', () => ({ ok: true, tiers: TIERS.map((t) => ({ level: t[0], name: t[1] })) }));
+route('GET', '/users/:num', (req, p) => {
+  auth(req);
+  const u = db.users.find((x) => String(x.numId) === p.num);
+  if (!u) throw nf('Pengguna tidak ada.');
+  return { ok: true, user: Object.assign(pub(u), { bio: u.bio || '', exp: u.exp || 0, createdAt: u.createdAt, lastSeen: u.lastSeen || 0, donated: u.donated || 0 }) };
+});
+
+// ---- saved anime (per account)
+route('GET', '/saved', (req) => ({ ok: true, items: auth(req).saved || [] }));
+route('POST', '/saved', (req, p, b) => {
+  const u = auth(req), slug = str(b.slug, 150);
+  if (!slug) throw bad('slug kosong');
+  u.saved = u.saved || [];
+  const i = u.saved.findIndex((x) => x.slug === slug);
+  if (i >= 0) u.saved.splice(i, 1);
+  else { u.saved.unshift({ slug, title: str(b.title, 200), poster: str(b.poster, 400) }); u.saved = u.saved.slice(0, 200); }
+  save();
+  return { ok: true, saved: i < 0, items: u.saved };
+});
+
+// ---- market
+const TYPES = ['border', 'badge', 'nameFx', 'sticker'], FX = ['gold', 'rainbow', 'neon', 'fire', 'ice', 'sakura', 'glitch'];
+const MIN_ROLE = { sticker: 'moderator', badge: 'moderator', border: 'admin', nameFx: 'admin' };
+const itemOut = (i, u) => ({ id: i.id, type: i.type, name: i.name, price: i.price, file: i.file || '', fx: i.fx || '', by: i.by, sold: i.sold || 0,
+  owned: !!(u.inv && (u.inv[i.type] || []).includes(i.id)), equipped: !!(u.eq && u.eq[i.type] === i.id) });
+route('GET', '/market', (req) => { const u = auth(req); return { ok: true, fxList: FX, items: db.market.map((i) => itemOut(i, u)), user: priv(u) }; });
+route('POST', '/market/items', (req, p, b) => {
+  const me = staff(req, 'moderator');
+  const type = b.type;
+  if (!TYPES.includes(type)) throw bad('Jenis tidak dikenal.');
+  if (rank(me.role) < rank(MIN_ROLE[type])) throw deny('Perannya belum cukup untuk jenis ini.');
+  const name = str(b.name, 30), price = Math.floor(Number(b.price));
+  if (name.length < 2) throw bad('Nama minimal 2 huruf.');
+  if (!(price >= 0 && price <= 1e6)) throw bad('Harga tidak valid.');
+  const it = { id: nid(), type, name, price, by: me.username, sold: 0, createdAt: now() };
+  if (type === 'nameFx') { if (!FX.includes(b.fx)) throw bad('Efek tidak dikenal.'); it.fx = b.fx; }
+  else {
+    const buf = Buffer.from(String(b.data || ''), 'base64');
+    if (buf.length < 100 || buf.length > 450000) throw bad('Ukuran file harus di bawah 450 KB.');
+    let ext = '';
+    if (buf.slice(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) ext = 'png';
+    else if (buf.slice(0, 3).toString('latin1') === 'GIF') ext = 'gif';
+    else if (buf.slice(0, 4).toString('latin1') === 'RIFF' && buf.slice(8, 12).toString('latin1') === 'WEBP') ext = 'webp';
+    else if (buf[0] === 0xff && buf[1] === 0xd8) ext = 'jpg';
+    else throw bad('Format harus PNG, GIF, WebP atau JPG.');
+    it.file = 'm' + it.id + '.' + ext;
+    fs.writeFileSync(path.join(UPLOADS, it.file), buf);
+  }
+  db.market.push(it); logA(me, 'tambah item market ' + type + ' "' + name + '"'); save();
+  return { ok: true, item: it };
+});
+route('PUT', '/market/items/:id', (req, p, b) => {
+  const me = staff(req, 'admin'), it = itemById(p.id);
+  if (!it) throw nf();
+  if (b.price !== undefined) { const n = Math.floor(Number(b.price)); if (n >= 0 && n <= 1e6) it.price = n; }
+  if (b.name !== undefined && str(b.name, 30).length >= 2) it.name = str(b.name, 30);
+  logA(me, 'ubah item market #' + it.id); save();
+  return { ok: true };
+});
+route('DELETE', '/market/items/:id', (req, p) => {
+  const me = staff(req, 'moderator'), it = itemById(p.id);
+  if (!it) throw nf();
+  if (rank(me.role) < rank(MIN_ROLE[it.type])) throw deny('Perannya belum cukup untuk menghapus jenis ini.');
+  db.market = db.market.filter((x) => x !== it);
+  if (it.file) fs.unlink(path.join(UPLOADS, it.file), () => {});
+  logA(me, 'hapus item market ' + it.type + ' "' + it.name + '"'); save();
+  return { ok: true };
+});
+route('POST', '/market/buy', (req, p, b) => {
+  const u = auth(req); notBanned(u);
+  const it = itemById(b.id);
+  if (!it) throw nf('Barang tidak ada.');
+  u.inv = u.inv || {}; u.inv[it.type] = u.inv[it.type] || [];
+  if (u.inv[it.type].includes(it.id)) throw bad('Kamu sudah punya barang ini.');
+  if ((u.anicoin || 0) < it.price) throw bad('Anicoin tidak cukup.');
+  throttle('buy:' + u.id, 20, 60000);
+  u.anicoin -= it.price; u.inv[it.type].push(it.id); it.sold = (it.sold || 0) + 1; save();
+  return { ok: true, user: priv(u) };
+});
+route('POST', '/market/equip', (req, p, b) => {
+  const u = auth(req); notBanned(u);
+  const type = b.type;
+  if (!['border', 'badge', 'nameFx'].includes(type)) throw bad('Jenis tidak bisa dipakai.');
+  u.eq = u.eq || {};
+  if (!b.id) { delete u.eq[type]; }
+  else {
+    const it = itemById(b.id);
+    if (!it || it.type !== type) throw nf();
+    if (!(u.inv && (u.inv[type] || []).includes(it.id))) throw deny('Beli dulu barang ini.');
+    u.eq[type] = it.id;
+  }
+  save();
+  return { ok: true, user: priv(u) };
+});
+
+// ---- update notice
+route('GET', '/update', () => ({ ok: true, update: db.settings.update }));
+route('PUT', '/admin/update', (req, p, b) => {
+  const me = staff(req, 'superadmin');
+  if (b.clear) { db.settings.update = null; save(); return { ok: true }; }
+  const link = str(b.link, 300);
+  if (link && !/^https?:\/\//i.test(link)) throw bad('Link harus diawali http:// atau https://');
+  db.settings.update = { version: str(b.version, 20), title: str(b.title, 60) || 'Ada update baru!', text: str(b.text, 400), link, at: now() };
+  logA(me, 'umumkan update ' + db.settings.update.version); save();
+  return { ok: true, update: db.settings.update };
+});
+
+// ---- donors (Trakteer)
+const TRAKTEER_URL = 'https://trakteer.id/retan_tan/gift';
+function addDonation(name, amount, numId, msg, ref) {
+  if (ref && db.donations.some((d) => d.ref === ref)) return null;
+  const d = { id: nid(), name: str(name, 40) || 'Anonim', amount: Math.max(0, Math.floor(amount)), numId: numId || 0, msg: str(msg, 120), ref: ref || '', time: now() };
+  db.donations.push(d); if (db.donations.length > 2000) db.donations.splice(0, db.donations.length - 2000);
+  const u = numId && db.users.find((x) => x.numId === numId);
+  if (u) {
+    u.donated = (u.donated || 0) + d.amount;
+    if (d.amount >= db.settings.premiumPrice) u.premiumUntil = Math.max(now(), u.premiumUntil || 0) + 30 * 86400000;
+    u.anicoin = (u.anicoin || 0) + Math.min(5000, Math.floor(d.amount / 100));
+  }
+  save();
+  return d;
+}
+route('POST', '/webhook/trakteer', (req, p, b) => {
+  const tok = process.env.TRAKTEER_TOKEN || db.settings.trakteerToken;
+  const got = String(req.headers['x-webhook-token'] || b.token || '');
+  if (!tok || got.length !== tok.length || !crypto.timingSafeEqual(Buffer.from(got), Buffer.from(tok))) throw deny('Token salah.');
+  const msg = String(b.supporter_message || b.message || '');
+  const m = /(?:#|\bID\s*:?\s*)(\d{1,9})/i.exec(msg);
+  const amount = Number(b.price || b.amount || 0) * (Number(b.quantity) > 1 && b.unit_price ? 1 : 1);
+  const d = addDonation(b.supporter_name || b.name, amount, m ? Number(m[1]) : 0, msg, String(b.transaction_id || b.id || ''));
+  return { ok: true, recorded: !!d };
+});
+route('GET', '/donors', (req) => {
+  auth(req, false);
+  const by = new Map();
+  for (const d of db.donations) { const k = d.numId ? 'n' + d.numId : 'x' + d.name.toLowerCase(); const e = by.get(k) || { name: d.name, numId: d.numId, total: 0 }; e.total += d.amount; by.set(k, e); }
+  const top = [...by.values()].map((e) => { const u = e.numId && db.users.find((x) => x.numId === e.numId); return u ? Object.assign({}, e, { name: u.username, user: pub(u) }) : e; })
+    .sort((a, b) => b.total - a.total).slice(0, 10);
+  return { ok: true, link: TRAKTEER_URL, top, recent: db.donations.slice(-8).reverse().map((d) => ({ name: d.name, amount: d.amount, msg: d.msg, time: d.time })) };
+});
+route('POST', '/admin/donations', (req, p, b) => {
+  const me = staff(req, 'superadmin');
+  const d = addDonation(b.name, Number(b.amount), Math.floor(Number(b.numId)) || 0, b.msg, '');
+  logA(me, 'catat donasi ' + (d ? d.amount : 0)); return { ok: true };
+});
+
+
+// ---- Google sign-in (verifies the ID token with Google; set GOOGLE_CLIENT_ID to your *Web* OAuth client id)
+const GOOGLE_ID = () => process.env.GOOGLE_CLIENT_ID || db.settings.googleClientId || '';
+route('GET', '/config', () => ({ ok: true, googleClientId: GOOGLE_ID(), emailSignup: process.env.ALLOW_EMAIL_SIGNUP === '1' }));
+function googleVerify(idToken) {
+  return new Promise((resolve, reject) => {
+    require('https').get('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(idToken), { timeout: 8000 }, (r) => {
+      let d = ''; r.on('data', (c) => { d += c; if (d.length > 20000) r.destroy(); });
+      r.on('end', () => { try { const j = JSON.parse(d); r.statusCode === 200 ? resolve(j) : reject(new Error('token ditolak')); } catch (e) { reject(e); } });
+    }).on('error', reject).on('timeout', function () { this.destroy(new Error('timeout')); });
+  });
+}
+route('POST', '/auth/google', async (req, p, b) => {
+  throttle('google:' + req.ip, 20, 600000);
+  const cid = GOOGLE_ID();
+  if (!cid) throw bad('Login Google belum diatur di server (GOOGLE_CLIENT_ID).');
+  let g;
+  try { g = await googleVerify(String(b.idToken || '')); } catch (e) { throw bad('Token Google tidak valid.'); }
+  if (g.aud !== cid || !(g.email_verified === 'true' || g.email_verified === true) || !g.sub || !g.email) throw deny('Akun Google ditolak.');
+  if (Number(g.exp) * 1000 < now()) throw deny('Token kedaluwarsa.');
+  const email = String(g.email).toLowerCase();
+  let u = db.users.find((x) => x.googleSub === g.sub) || db.users.find((x) => x.email === email);
+  if (u) { u.googleSub = g.sub; if (u.banned) throw deny('Akun diblokir.'); }
+  else {
+    if (!db.settings.registerOpen && db.nextUser > 1) throw deny('Pendaftaran akun baru sedang ditutup.');
+    let base = String(g.name || email.split('@')[0]).replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 14) || 'user';
+    if (base.length < 3) base += 'ani';
+    let username = base;
+    while (db.users.some((x) => x.username.toLowerCase() === username.toLowerCase())) username = base + Math.floor(100 + Math.random() * 900);
+    const numId = db.nextUser++;
+    u = { id: 'u' + numId, numId, email, googleSub: g.sub, username, pass: '', bio: '', photo: '', border: '', ownedBorders: [], clanTag: '',
+      exp: 0, anicoin: 0, points: 0, verified: false, banned: false, role: numId === 1 ? 'superadmin' : '', createdAt: now() };
+    db.users.push(u);
+  }
+  return { ok: true, token: newToken(u.id), user: priv(u) };
+});
+
 // ------------------------------------------------------------------- server
 const adminPage = () => fs.readFileSync(path.join(__dirname, 'public', 'admin.html'));
 const server = http.createServer((req, res) => {
-  req.ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').toString().split(',')[0].trim();
+  req.ip = ((process.env.TRUST_PROXY && req.headers['x-forwarded-for']) || req.socket.remoteAddress || '').toString().split(',')[0].trim();
   const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Device',
     'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS' };
   const send = (code, obj) => { const b = JSON.stringify(obj); res.writeHead(code, Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }, cors)); res.end(b); };
   if (req.method === 'OPTIONS') { res.writeHead(204, cors); return res.end(); }
   const url = new URL(req.url, 'http://x');
+  res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Referrer-Policy', 'no-referrer');
+  if (req.method === 'GET' && url.pathname.startsWith('/files/')) {
+    const f = path.basename(url.pathname.slice(7));
+    if (!/^m\d+\.(png|gif|webp|jpg)$/.test(f)) return send(404, { error: 'Tidak ada.' });
+    return fs.readFile(path.join(UPLOADS, f), (e, d) => {
+      if (e) return send(404, { error: 'Tidak ada.' });
+      res.writeHead(200, { 'Content-Type': { png: 'image/png', gif: 'image/gif', webp: 'image/webp', jpg: 'image/jpeg' }[f.split('.')[1]], 'Cache-Control': 'public, max-age=86400', 'Access-Control-Allow-Origin': '*' });
+      res.end(d);
+    });
+  }
+  if (req.method === 'GET' && (url.pathname === '/app' || url.pathname.startsWith('/web/'))) {
+    const rel = url.pathname === '/app' ? 'index.html' : path.basename(url.pathname.slice(5));
+    const types = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', svg: 'image/svg+xml', png: 'image/png' };
+    const ext = rel.split('.').pop();
+    if (!types[ext]) return send(404, { error: 'Tidak ada.' });
+    return fs.readFile(path.join(__dirname, 'public', 'web', rel), (e, d) => {
+      if (e) return send(404, { error: 'Tidak ada.' });
+      res.writeHead(200, { 'Content-Type': types[ext], 'Cache-Control': 'no-cache' }); res.end(d);
+    });
+  }
   if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/admin')) {
     try { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); return res.end(adminPage()); } catch (e) { return send(404, { error: 'admin.html tidak ada' }); }
   }
   const chunks = []; let size = 0;
-  req.on('data', (c) => { size += c.length; if (size > 300000) { req.destroy(); } else chunks.push(c); });
-  req.on('end', () => {
+  req.on('data', (c) => { size += c.length; if (size > 700000) { req.destroy(); } else chunks.push(c); });
+  req.on('end', async () => {
     try {
       let body = {};
       if (chunks.length) { try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch (e) { throw bad('JSON tidak valid.'); } }
@@ -495,7 +792,7 @@ const server = http.createServer((req, res) => {
         const m = r.re.exec(url.pathname);
         if (!m) continue;
         const params = {}; r.names.forEach((n, i) => (params[n] = decodeURIComponent(m[i + 1])));
-        return send(200, r.fn(req, params, body && typeof body === 'object' ? body : {}, url.searchParams));
+        return send(200, await r.fn(req, params, body && typeof body === 'object' ? body : {}, url.searchParams));
       }
       throw nf('Rute tidak ada.');
     } catch (e) {

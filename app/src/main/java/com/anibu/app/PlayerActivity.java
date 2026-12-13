@@ -257,6 +257,8 @@ public class PlayerActivity extends Activity {
         index = idx;
         final int token = ++loadToken;
         viewed = false;
+        embedOpen = false;
+        stopTicker();
         active = -1;
         links.clear();
         if (watchdog != null) handler.removeCallbacks(watchdog);
@@ -421,7 +423,9 @@ public class PlayerActivity extends Activity {
                     .setReadTimeoutMs(20000);
             player = new ExoPlayer.Builder(this)
                     .setMediaSourceFactory(new DefaultMediaSourceFactory(http)).build();
-            playerView.setPlayer(player);
+            playerView.setShowNextButton(true);
+            playerView.setShowPreviousButton(true);
+            playerView.setPlayer(new EpisodeNav(player));
             player.addListener(new Player.Listener() {
                 @Override public void onPlaybackStateChanged(int st) {
                     if (st == Player.STATE_BUFFERING) setStatus("Buffering " + name + "…");
@@ -534,7 +538,7 @@ public class PlayerActivity extends Activity {
                                 if (bad) { fail("tidak punya video (halaman error)"); return; }
                                 if (active == ix && !dead[0]) {
                                     setStatus("Memutar via " + name + ". Tekan Play pada video jika belum berjalan.");
-                                    recordView();
+                                    embedOpen = true; recordView();
                                 }
                             }
                         });
@@ -589,6 +593,70 @@ public class PlayerActivity extends Activity {
         }
     }
 
+    /** Makes the controller's skip buttons switch episode (the player only holds one media item). */
+    private final class EpisodeNav extends androidx.media3.common.ForwardingPlayer {
+        EpisodeNav(Player p) { super(p); }
+
+        private boolean hasNext() { return index + 1 < slugs.length; }
+        private boolean hasPrev() { return index > 0; }
+
+        @Override public Player.Commands getAvailableCommands() {
+            Player.Commands.Builder b = super.getAvailableCommands().buildUpon();
+            if (hasNext()) { b.add(Player.COMMAND_SEEK_TO_NEXT); b.add(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM); }
+            if (hasPrev()) { b.add(Player.COMMAND_SEEK_TO_PREVIOUS); b.add(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM); }
+            return b.build();
+        }
+
+        @Override public boolean isCommandAvailable(int command) { return getAvailableCommands().contains(command); }
+        @Override public boolean hasNextMediaItem() { return hasNext(); }
+        @Override public boolean hasPreviousMediaItem() { return hasPrev(); }
+        @Override public void seekToNext() { go(1); }
+        @Override public void seekToNextMediaItem() { go(1); }
+        @Override public void seekToPrevious() { go(-1); }
+        @Override public void seekToPreviousMediaItem() { go(-1); }
+
+        private void go(final int d) {
+            handler.post(new Runnable() {
+                @Override public void run() {
+                    int t = index + d;
+                    if (t >= 0 && t < slugs.length) loadEpisode(t);
+                }
+            });
+        }
+    }
+
+    // Watching pays out once per real minute of playback (the server caps it per day).
+    private final Runnable ticker = new Runnable() {
+        @Override public void run() {
+            boolean playing = player != null ? player.isPlaying() : embedOpen;
+            if (playing && Session.loggedIn() && !animeSlug.isEmpty()) {
+                String ep = index >= 0 && index < slugs.length ? slugs[index] : animeSlug;
+                try {
+                    Net.post("/watch/tick", new JSONObject().put("ep", ep), (r, e) -> {
+                        if (r == null) return;
+                        JSONObject rw = r.optJSONObject("reward");
+                        if (rw != null) Ui.toast(PlayerActivity.this, "+" + rw.optLong("exp") + " EXP  +" + rw.optLong("anicoin") + " Anicoin");
+                        else if (r.optBoolean("capped")) Ui.toast(PlayerActivity.this, "Batas hadiah nonton hari ini sudah tercapai.");
+                        if (r.optJSONObject("user") != null) Session.apply(r.optJSONObject("user"), true);
+                    });
+                } catch (Exception ignored) { }
+            }
+            handler.postDelayed(this, 60000);
+        }
+    };
+    private boolean tickerOn, embedOpen;
+
+    private void startTicker() {
+        if (tickerOn) return;
+        tickerOn = true;
+        handler.postDelayed(ticker, 60000);
+    }
+
+    private void stopTicker() {
+        tickerOn = false;
+        handler.removeCallbacks(ticker);
+    }
+
     private void releasePlayer() {
         if (player != null) {
             playerView.setPlayer(null);
@@ -602,6 +670,7 @@ public class PlayerActivity extends Activity {
         if (!viewed && !animeSlug.isEmpty()) History.save(this, animeSlug, animeTitle, animePoster, index < titles.length ? titles[index] : "");
         if (viewed || animeSlug.isEmpty() || !Session.loggedIn()) return;
         viewed = true;
+        startTicker();
         try {
             String ep = index >= 0 && index < slugs.length ? slugs[index] : animeSlug;
             Net.post("/stats/view", new JSONObject().put("slug", animeSlug).put("ep", ep)
@@ -630,11 +699,13 @@ public class PlayerActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        if (viewed) startTicker();
         if (webView != null) webView.onResume();
     }
 
     @Override protected void onStop() {
         super.onStop();
+        stopTicker();
         if (player != null) player.pause();
         if (webView != null) webView.onPause();
     }

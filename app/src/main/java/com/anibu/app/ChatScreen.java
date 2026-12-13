@@ -23,6 +23,7 @@ final class ChatScreen extends Screen {
     private ScrollView scroll;
     private LinearLayout list, inputHost;
     private EditText input;
+    private LinearLayout clanBar;
     private long lastSend;
     private boolean firstFill = true;
 
@@ -37,6 +38,9 @@ final class ChatScreen extends Screen {
         LinearLayout col = new LinearLayout(act);
         col.setOrientation(LinearLayout.VERTICAL);
         col.addView(Rows.topBar(act, "Global Chat", false));
+        clanBar = new LinearLayout(act);
+        clanBar.setPadding(Ui.dp(14), 0, Ui.dp(14), Ui.dp(4));
+        col.addView(clanBar, new LinearLayout.LayoutParams(-1, -2));
         scroll = new ScrollView(act);
         scroll.setVerticalScrollBarEnabled(false);
         list = new LinearLayout(act);
@@ -82,6 +86,19 @@ final class ChatScreen extends Screen {
         input.setBackground(Ui.round(0xCC1E1836, 22, 1, 0x665F4B91));
         input.setPadding(Ui.dp(16), Ui.dp(10), Ui.dp(16), Ui.dp(10));
         row.addView(input, new LinearLayout.LayoutParams(0, -2, 1));
+        FrameLayout stk = new FrameLayout(act);
+        stk.setBackground(Ui.circle(0xCC2A2144, 1, 0x665B4B78));
+        stk.addView(new IconView(act, IconView.STAR, 0xFFFFD36B), new FrameLayout.LayoutParams(Ui.dp(22), Ui.dp(22), Gravity.CENTER));
+        LinearLayout.LayoutParams stp = new LinearLayout.LayoutParams(Ui.dp(44), Ui.dp(44));
+        stp.leftMargin = Ui.dp(8);
+        row.addView(stk, stp);
+        stk.setOnClickListener(v -> StickerPicker.show(act, (Session.me != null && Session.me.premium) || Session.isStaff(), id -> {
+            try {
+                Net.post("/chat", new org.json.JSONObject().put("sticker", id), (res, err) -> {
+                    if (err != null) Ui.toast(act, err); else ChatRepo.fetch();
+                });
+            } catch (Exception ignored) { }
+        }));
         FrameLayout send = new FrameLayout(act);
         send.setBackground(Ui.circle(0xFF6A32DD, 1, 0xFFB99BFF));
         send.addView(new IconView(act, IconView.SEND, Color.WHITE), new FrameLayout.LayoutParams(Ui.dp(22), Ui.dp(22), Gravity.CENTER));
@@ -110,8 +127,26 @@ final class ChatScreen extends Screen {
         } catch (Exception e) { Ui.toast(act, "Pesan gagal dikirim."); }
     }
 
+    private void renderClanBar() {
+        clanBar.removeAllViews();
+        if (!Session.loggedIn() || Session.me == null) return;
+        final String tag = Session.me.clanTag;
+        LinearLayout pill = new LinearLayout(act);
+        pill.setGravity(Gravity.CENTER_VERTICAL);
+        pill.setPadding(Ui.dp(12), Ui.dp(8), Ui.dp(12), Ui.dp(8));
+        pill.setBackground(Ui.round(0x663B2A7A, 16, 1, 0x887D5AB5));
+        pill.addView(new IconView(act, IconView.TROPHY, 0xFFFFD36B), new LinearLayout.LayoutParams(Ui.dp(20), Ui.dp(20)));
+        TextView t = Ui.text(act, tag.isEmpty() ? "Kamu belum punya clan — gabung yuk" : "Chat Clan [" + tag + "]", 13, Color.WHITE, true);
+        t.setPadding(Ui.dp(8), 0, 0, 0);
+        pill.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
+        pill.addView(new IconView(act, IconView.CHEVRON, 0xFFD2C2F0), new LinearLayout.LayoutParams(Ui.dp(18), Ui.dp(18)));
+        pill.setOnClickListener(v -> act.push(tag.isEmpty() ? new ClansScreen(act) : new ClanChatScreen(act)));
+        clanBar.addView(pill, new LinearLayout.LayoutParams(-1, -2));
+    }
+
     private void renderList() {
         if (list == null) return;
+        renderClanBar();
         boolean nearBottom = scroll.getChildAt(0).getBottom() - (scroll.getScrollY() + scroll.getHeight()) < Ui.dp(120);
         list.removeAllViews();
         if (!Session.loggedIn()) {
@@ -132,17 +167,27 @@ final class ChatScreen extends Screen {
                 LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(Ui.dp(40), Ui.dp(40));
                 ap.rightMargin = Ui.dp(8);
                 ap.gravity = Gravity.TOP;
-                row.addView(new AvatarView(act, 40).bindUid(m.uid, m.name), ap);
+                AvatarView av = new AvatarView(act, 40).bindUid(m.uid, m.name);
+                final long num = m.raw.optLong("numId");
+                av.setOnClickListener(v -> { if (num > 0) act.push(new UserProfileScreen(act, num)); });
+                row.addView(av, ap);
             }
             LinearLayout bubble = new LinearLayout(act);
             bubble.setOrientation(LinearLayout.VERTICAL);
             bubble.setPadding(Ui.dp(12), Ui.dp(8), Ui.dp(12), Ui.dp(8));
             bubble.setBackground(mine ? Ui.round(0xE04A2A9A, 16, 1, 0xFF8F5BFF) : Ui.glass(16, false));
-            String who = m.clan.isEmpty() ? m.name : m.clan + "|" + m.name;
-            if (!mine) bubble.addView(Ui.text(act, who, 12, 0xFFB48CFF, true));
-            TextView body = Ui.text(act, m.text, 14, Color.WHITE, false);
-            body.setMaxWidth(Ui.dp(250));
-            bubble.addView(body);
+            bubble.addView(NameTag.make(act, m.raw));
+            if (!m.text.isEmpty()) {
+                TextView body = Ui.text(act, m.text, 14, Color.WHITE, false);
+                body.setMaxWidth(Ui.dp(250));
+                bubble.addView(body);
+            }
+            if (!m.sticker.isEmpty()) {
+                android.widget.ImageView st = new android.widget.ImageView(act);
+                st.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+                Remote.into(st, m.sticker, 320);
+                bubble.addView(st, new LinearLayout.LayoutParams(Ui.dp(120), Ui.dp(120)));
+            }
             TextView time = Ui.text(act, Ui.clock(m.time), 9.5f, 0xFFB8ADC9, false);
             time.setGravity(Gravity.END);
             time.setPadding(0, Ui.dp(3), 0, 0);

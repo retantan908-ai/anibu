@@ -22,6 +22,12 @@ final class DetailScreen extends Screen {
     private final ArrayList<String> epSlugs = new ArrayList<>();
     private final ArrayList<String> epTitles = new ArrayList<>();
 
+    private TextView saveBtn;
+
+    private void setSaved(boolean on) {
+        if (saveBtn != null) saveBtn.setText(on ? "Tersimpan (tekan untuk menghapus)" : "Simpan anime");
+    }
+
     DetailScreen(MainActivity a, Anime anime) { super(a); this.anime = anime; }
 
     @Override View create() {
@@ -32,6 +38,16 @@ final class DetailScreen extends Screen {
         col.setPadding(0, Ui.dp(2), 0, Ui.dp(20));
         sv.addView(col, new ViewGroup.LayoutParams(-1, -2));
         col.addView(Rows.topBar(act, anime.title, true));
+        saveBtn = Rows.softButton(act, "Simpan anime", new Runnable() {
+            @Override public void run() {
+                if (!Session.loggedIn()) { act.openLogin(); return; }
+                Saved.toggle(anime, on -> setSaved(on));
+            }
+        });
+        LinearLayout.LayoutParams sbp = new LinearLayout.LayoutParams(-1, -2);
+        sbp.setMargins(Ui.dp(16), Ui.dp(2), Ui.dp(16), Ui.dp(4));
+        col.addView(saveBtn, sbp);
+        Saved.check(anime.slug, on -> setSaved(on));
         load();
         return sv;
     }

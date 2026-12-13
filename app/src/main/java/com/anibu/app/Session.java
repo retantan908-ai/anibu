@@ -15,7 +15,10 @@ final class Session {
         String uid = "", username = "", email = "", bio = "", clanTag = "", border = "";
         java.util.ArrayList<String> ownedBorders = new java.util.ArrayList<>();
         long exp, anicoin, points, numId;
-        boolean verified, banned;
+        boolean verified, banned, premium;
+        String badge = "", bf = "", fx = "", rankName = "";
+        int rank = -1;
+        long premiumUntil;
 
         int level() { return (int) (1 + exp / 300); }
     }
@@ -91,6 +94,13 @@ final class Session {
         p.points = u.optLong("points");
         p.verified = u.optBoolean("verified");
         p.banned = u.optBoolean("banned");
+        p.premium = u.optBoolean("premium");
+        p.badge = u.optString("badge");
+        p.bf = u.optString("bf");
+        p.fx = u.optString("fx");
+        p.rank = u.optInt("rank", -1);
+        p.rankName = u.optString("rankName");
+        p.premiumUntil = u.optLong("premiumUntil");
         JSONArray ob = u.optJSONArray("ownedBorders");
         if (ob != null) for (int i = 0; i < ob.length(); i++) p.ownedBorders.add(ob.optString(i));
         boolean changedUser = me == null || !me.uid.equals(p.uid);
@@ -103,6 +113,9 @@ final class Session {
         pr.border = p.border;
         pr.clanTag = p.clanTag;
         pr.verified = p.verified;
+        pr.bf = p.bf;
+        pr.badge = p.badge;
+        pr.fx = p.fx;
         Profiles.put(p.uid, pr);
         if (save) Net.saveMe(u.toString());
         if (changedUser) ChatRepo.onAuth(p.uid);
@@ -120,6 +133,12 @@ final class Session {
     static void login(String email, String pass, final Net.Cb cb) {
         try {
             Net.post("/auth/login", new JSONObject().put("email", email).put("password", pass), (res, err) -> authDone(res, err, cb));
+        } catch (Exception e) { cb.on(null, "Gagal"); }
+    }
+
+    static void loginGoogle(String idToken, final Net.Cb cb) {
+        try {
+            Net.post("/auth/google", new JSONObject().put("idToken", idToken), (res, err) -> authDone(res, err, cb));
         } catch (Exception e) { cb.on(null, "Gagal"); }
     }
 

@@ -24,9 +24,9 @@ import java.util.HashMap;
  * bottom navigation with the raised centre button, the centre-button sheet and the opening screen.
  */
 public class MainActivity extends Activity {
-    private static final String[] KEYS = {"home", "explore", "more", "chat", "profile"};
-    private static final String[] LABELS = {"Beranda", "Explore", "", "Chat", "Profil"};
-    private static final int[] ICONS = {IconView.HOME, IconView.COMPASS, IconView.SPARKLE, IconView.CHAT, IconView.USER};
+    private static final String[] KEYS = {"home", "explore", "more", "chat", "market"};
+    private static final String[] LABELS = {"Beranda", "Explore", "", "Chat", "Market"};
+    private static final int[] ICONS = {IconView.HOME, IconView.COMPASS, IconView.SPARKLE, IconView.CHAT, IconView.BAG};
     private static final int NAV_IDLE = 0xFFB8ADC9;
     private static final int NAV_ACTIVE = 0xFFB48CFF;
 
@@ -87,6 +87,7 @@ public class MainActivity extends Activity {
         if (!Net.hasBase()) handler.postDelayed(new Runnable() {
             @Override public void run() { ServerDialog.show(MainActivity.this, null); }
         }, 1500);
+        handler.postDelayed(new Runnable() { @Override public void run() { UpdateDialog.check(MainActivity.this); } }, 4200);
         handler.postDelayed(new Runnable() { @Override public void run() { maybeDismissSplash(); } }, 1300);
         handler.postDelayed(new Runnable() { @Override public void run() { dismissSplash(); } }, 3500);
     }
@@ -115,6 +116,7 @@ public class MainActivity extends Activity {
             if ("home".equals(key)) s = new HomeScreen(this);
             else if ("explore".equals(key)) s = new ExploreScreen(this);
             else if ("chat".equals(key)) s = new ChatScreen(this);
+            else if ("market".equals(key)) s = new MarketScreen(this);
             else s = new ProfileScreen(this);
             tabs.put(key, s);
         }
@@ -198,6 +200,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (Upload.onResult(this, req, res, data)) return;
         if (req == REQ_PICK && res == RESULT_OK && data != null && data.getData() != null && pickCb != null) {
             ImagePick cb = pickCb;
             pickCb = null;
@@ -348,10 +351,11 @@ public class MainActivity extends Activity {
         items.add(new Object[]{IconView.TROPHY, "Clan", "Peringkat clan", "clans"});
         items.add(new Object[]{IconView.BELL, "Notifikasi", "Pengumuman", "notif"});
         items.add(new Object[]{IconView.USER, "Profil", "Akun & statistik", "profile"});
-        items.add(new Object[]{IconView.DIAMOND, "Collection Point", "Segera hadir", "soon"});
-        items.add(new Object[]{IconView.STAR, "Achievement", "Segera hadir", "soon"});
+        items.add(new Object[]{IconView.TARGET, "Misi", "Harian & mingguan", "missions"});
+        items.add(new Object[]{IconView.STAR, "Pangkat", "16 tingkatan rank", "rank"});
+        items.add(new Object[]{IconView.BOOKMARK, "Tersimpan", "Anime favoritmu", "saved"});
+        items.add(new Object[]{IconView.HEART, "Top Donatur", "Dukung Anibu", "donors"});
         if (Session.isStaff()) items.add(new Object[]{IconView.SHIELD, "Admin Panel", "Khusus staf", "admin"});
-        else items.add(new Object[]{IconView.SPARKLE, "Creator Studio", "Segera hadir", "soon"});
 
         LinearLayout row = null;
         for (int i = 0; i < items.size(); i++) {
@@ -402,6 +406,10 @@ public class MainActivity extends Activity {
                 closeSheetNow();
                 if ("chat".equals(action)) showTab("chat");
                 else if ("profile".equals(action)) showTab("profile");
+                else if ("missions".equals(action)) push(new MissionsScreen(MainActivity.this));
+                else if ("rank".equals(action)) push(new RankScreen(MainActivity.this));
+                else if ("saved".equals(action)) push(new SavedScreen(MainActivity.this));
+                else if ("donors".equals(action)) push(new DonorsScreen(MainActivity.this));
                 else if ("clans".equals(action)) push(new ClansScreen(MainActivity.this));
                 else if ("notif".equals(action)) push(new AnnouncementsScreen(MainActivity.this));
                 else if ("admin".equals(action)) startActivity(new Intent(MainActivity.this, AdminActivity.class));

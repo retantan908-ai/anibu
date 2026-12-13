@@ -167,7 +167,7 @@ final class HomeScreen extends Screen {
         FrameLayout box = new FrameLayout(act);
         box.setClipChildren(false);
         if (Session.loggedIn() && Session.me != null) {
-            box.addView(new AvatarView(act, 46).bind(Session.me.username, Session.photo, Session.me.border),
+            box.addView(new AvatarView(act, 46).bind(Session.me.username, Session.photo, Session.me.border, Session.me.bf),
                     new FrameLayout.LayoutParams(dp(46), dp(46), Gravity.CENTER));
         } else {
             box.setBackground(Ui.circle(0xFF3B1C78, 2, 0xFFD9BCFF));
@@ -205,7 +205,7 @@ final class HomeScreen extends Screen {
         FrameLayout av = new FrameLayout(act);
         av.setClipChildren(false);
         if (in) {
-            av.addView(new AvatarView(act, 76).bind(p.username, Session.photo, p.border),
+            av.addView(new AvatarView(act, 76).bind(p.username, Session.photo, p.border, p.bf),
                     new FrameLayout.LayoutParams(dp(76), dp(76), Gravity.CENTER));
         } else {
             av.setBackground(Ui.circle(0xFF1B0F38, 3, 0xFFB98CFF));

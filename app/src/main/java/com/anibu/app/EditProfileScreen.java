@@ -121,7 +121,7 @@ final class EditProfileScreen extends Screen {
         }
         borderBox.addView(flow);
         if (files.isEmpty()) borderBox.addView(Rows.note(act, "Belum ada border. Admin bisa menambahkan file ke folder assets/borders."));
-        else borderBox.addView(Rows.note(act, "Border bertanda 🔒 adalah hadiah eksklusif dari admin."));
+        else borderBox.addView(Rows.note(act, "Border yang buram adalah eksklusif (hadiah admin). Border lain dijual di Market."));
     }
 
     private View borderChip(String label, final String file, final boolean unlocked) {
@@ -141,7 +141,7 @@ final class EditProfileScreen extends Screen {
             fl.addView(iv, new android.widget.FrameLayout.LayoutParams(-1, -1));
         }
         c.addView(fl, new LinearLayout.LayoutParams(Ui.dp(64), Ui.dp(64)));
-        c.addView(Ui.text(act, (unlocked ? "" : "🔒 ") + label, 10.5f, Color.WHITE, false));
+        c.addView(Ui.text(act, (unlocked ? "" : "Terkunci: ") + label, 10.5f, Color.WHITE, false));
         c.setOnClickListener(v -> {
             if (!unlocked) { Ui.toast(act, "Border ini eksklusif, minta admin untuk membukanya."); return; }
             border = file;

@@ -18,6 +18,12 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v7
 
+      - name: Bake server address into the APK (repo variable SERVER_URL)
+        env:
+          SERVER_URL: ${{ vars.SERVER_URL }}
+        run: |
+          if [ -n "$SERVER_URL" ]; then echo "$SERVER_URL" > app/src/main/assets/server.txt; fi
+
       - name: Set up Java 17
         uses: actions/setup-java@v6
         with:

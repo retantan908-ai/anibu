@@ -121,7 +121,7 @@ final class ClanChatScreen extends Screen {
                 b.setOrientation(LinearLayout.VERTICAL);
                 b.setPadding(Ui.dp(12), Ui.dp(8), Ui.dp(12), Ui.dp(8));
                 b.setBackground(mine ? Ui.round(0xE04A2A9A, 16, 1, 0xFF8F5BFF) : Ui.glass(16, false));
-                if (!mine) b.addView(Ui.text(act, m.optString("name"), 12, 0xFFB48CFF, true));
+                b.addView(NameTag.make(act, m));
                 TextView body = Ui.text(act, m.optString("text"), 14, Color.WHITE, false);
                 body.setMaxWidth(Ui.dp(250));
                 b.addView(body);

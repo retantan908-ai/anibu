@@ -26,9 +26,12 @@ final class AvatarView extends FrameLayout {
         setClipChildren(false);
     }
 
-    AvatarView bind(String name, String photoB64, String borderFile) {
+    AvatarView bind(String name, String photoB64, String borderFile) { return bind(name, photoB64, borderFile, ""); }
+
+    AvatarView bind(String name, String photoB64, String borderFile, String remoteBorder) {
         Context c = getContext();
-        boolean hasBorder = Borders.exists(c, borderFile);
+        boolean remote = remoteBorder != null && !remoteBorder.isEmpty();
+        boolean hasBorder = remote || Borders.exists(c, borderFile);
         int innerDp = hasBorder ? Math.round(sizeDp * 0.74f) : sizeDp;
         inner.setLayoutParams(new LayoutParams(Ui.dp(innerDp), Ui.dp(innerDp), Gravity.CENTER));
         inner.removeAllViews();
@@ -42,7 +45,11 @@ final class AvatarView extends FrameLayout {
         } else {
             inner.addView(Ui.avatar(c, name, innerDp), new LayoutParams(-1, -1));
         }
-        if (hasBorder) {
+        if (remote) {
+            border.setImageDrawable(null);
+            border.setVisibility(View.VISIBLE);
+            Remote.into(border, remoteBorder, 300);
+        } else if (hasBorder) {
             Drawable d = Borders.load(c, borderFile);
             border.setImageDrawable(d);
             border.setVisibility(d == null ? View.GONE : View.VISIBLE);
@@ -57,11 +64,11 @@ final class AvatarView extends FrameLayout {
     AvatarView bindUid(final String uid, final String name) {
         boundUid = uid;
         Profiles.Prof p = Profiles.peek(uid);
-        if (p != null) return bind(name, p.photo, p.border);
+        if (p != null) return bind(name, p.photo, p.border, p.bf);
         bind(name, "", "");
         Profiles.get(uid, new Profiles.Cb() {
             @Override public void on(Profiles.Prof prof) {
-                if (uid.equals(boundUid)) bind(name, prof.photo, prof.border);
+                if (uid.equals(boundUid)) bind(name, prof.photo, prof.border, prof.bf);
             }
         });
         return this;

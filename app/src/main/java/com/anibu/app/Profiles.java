@@ -24,7 +24,7 @@ import java.util.Map;
  */
 final class Profiles {
     static final class Prof {
-        String username = "", photo = "", border = "", clanTag = "";
+        String username = "", photo = "", border = "", clanTag = "", bf = "", badge = "", fx = "";
         boolean verified;
     }
 
@@ -50,6 +50,9 @@ final class Profiles {
         p.border = o.optString("border");
         p.clanTag = o.optString("clanTag");
         p.verified = o.optBoolean("verified");
+        p.bf = o.optString("bf");
+        p.badge = o.optString("badge");
+        p.fx = o.optString("fx");
         return p;
     }
 

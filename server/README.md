@@ -34,3 +34,13 @@ Salin `data/db.json` (File Manager → download). Untuk memulihkan, taruh kembal
   domain HTTPS (Cloudflare Tunnel / reverse proxy) dan isi alamat `https://domain-kamu` di aplikasi.
 - Kata sandi disimpan dengan hash scrypt. Login dibatasi percobaannya.
 - Tidak ada verifikasi email (server tidak punya SMTP). Staf dilindungi peran + persetujuan perangkat oleh Super Admin.
+
+## Login Google (v0.9)
+1. Google Cloud Console → APIs & Services → Credentials → buat **OAuth client ID** tipe **Web application** (salin Client ID-nya)
+   dan satu lagi tipe **Android** (package `com.anibu.app`, SHA-1 dari APK; SHA dicetak di log GitHub Actions langkah "signingReport").
+2. Di Pterodactyl isi variabel environment `GOOGLE_CLIENT_ID` dengan **Web** Client ID tadi, lalu restart server.
+3. Daftar dengan email dimatikan; akun lama masih bisa masuk lewat tombol "Masuk dengan email". Untuk menyalakan lagi: `ALLOW_EMAIL_SIGNUP=1`.
+
+## Trakteer
+Di Trakteer → Integrasi → Webhook: URL `http://IP:PORT/webhook/trakteer`, lalu isi tokennya di Admin → Pengaturan.
+Donatur menulis `ID <angka>` di pesan agar tercatat di akunnya.

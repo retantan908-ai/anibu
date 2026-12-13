@@ -158,10 +158,17 @@ public class AdminActivity extends Activity {
         addTab("Chat");
         addTab("Laporan");
         addTab("Terbaru");
+        addTab("Market");
         if (isAdmin()) { addTab("Saran"); addTab("Pengguna"); addTab("Clan"); addTab("Pengumuman"); addTab("Hadiah"); addTab("Log"); }
         addTab("Pengaturan");
+        if (isSuper()) addTab("Update");
         if (isSuper()) addTab("Staf & Perangkat");
         open("Dashboard");
+    }
+
+    @Override protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        Upload.onResult(this, req, res, data);
     }
 
     private String roleLabel() {
@@ -193,6 +200,8 @@ public class AdminActivity extends Activity {
         else if (name.equals("Clan")) tabClans();
         else if (name.equals("Pengumuman")) tabNews();
         else if (name.equals("Terbaru")) tabRecent();
+        else if (name.equals("Market")) tabMarket();
+        else if (name.equals("Update")) tabUpdate();
         else if (name.equals("Hadiah")) tabGift();
         else if (name.equals("Log")) tabAudit();
         else if (name.equals("Pengaturan")) tabSettings();
@@ -306,6 +315,73 @@ public class AdminActivity extends Activity {
         }));
     }
 
+    private void tabMarket() {
+        content.addView(Rows.note(this, "Upload file gambar (PNG/GIF/WebP, maks 450 KB) lalu isi nama dan harga. Border dan efek nama hanya Admin ke atas; badge dan stiker boleh moderator."));
+        for (int i = 0; i < Upload.TYPES.length; i++) {
+            final String t = Upload.TYPES[i];
+            if (!Upload.allowed(t)) continue;
+            content.addView(Rows.button(this, "Upload " + Upload.TYPE_LABEL[i], new Runnable() {
+                @Override public void run() { Upload.form(AdminActivity.this, t, new Runnable() {
+                    @Override public void run() { content.removeAllViews(); tabMarket(); } }); }
+            }));
+        }
+        final LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        content.addView(list);
+        Net.get("/market", (res, err) -> {
+            if (err != null) { list.addView(Rows.note(this, "Gagal: " + err)); return; }
+            JSONArray a = res.optJSONArray("items");
+            for (int i = 0; i < a.length(); i++) {
+                final JSONObject it = a.optJSONObject(i);
+                LinearLayout c = card();
+                c.addView(Ui.text(this, "[" + Upload.label(it.optString("type")) + "] " + it.optString("name"), 14, Color.WHITE, true));
+                c.addView(Ui.text(this, it.optLong("price") + " Anicoin  •  terjual " + it.optLong("sold") + "  •  oleh " + it.optString("by"), 11.5f, Ui.MUTED, false));
+                LinearLayout row = new LinearLayout(this);
+                if (Upload.allowed(it.optString("type"))) {
+                    row.addView(mini("Hapus", new Runnable() {
+                        @Override public void run() { Net.delete("/market/items/" + it.optLong("id"), ok("Dihapus.", new Runnable() {
+                            @Override public void run() { content.removeAllViews(); tabMarket(); } })); }
+                    }));
+                }
+                if (isAdmin()) {
+                    final EditText pr = field("Harga baru", InputType.TYPE_CLASS_NUMBER);
+                    row.addView(mini("Ubah harga", new Runnable() {
+                        @Override public void run() {
+                            long v = num(pr);
+                            if (v < 0) { toast("Isi harga di kolom di bawah."); return; }
+                            Net.put("/market/items/" + it.optLong("id"), j("price", v), ok("Harga diubah.", new Runnable() {
+                                @Override public void run() { content.removeAllViews(); tabMarket(); } }));
+                        }
+                    }));
+                    c.addView(row);
+                    c.addView(pr);
+                } else c.addView(row);
+                list.addView(c);
+            }
+        });
+    }
+
+    private void tabUpdate() {
+        content.addView(Rows.note(this, "Pengguna akan melihat pemberitahuan ini saat membuka aplikasi, lengkap dengan tombol menuju link."));
+        final EditText ver = field("Versi (mis. 0.9.0)", InputType.TYPE_CLASS_TEXT);
+        final EditText title = field("Judul", InputType.TYPE_CLASS_TEXT);
+        final EditText text = field("Isi pemberitahuan", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        final EditText link = field("Link update (https://...)", InputType.TYPE_CLASS_TEXT);
+        content.addView(ver);
+        content.addView(title);
+        content.addView(text);
+        content.addView(link);
+        content.addView(Rows.button(this, "Umumkan update", new Runnable() {
+            @Override public void run() {
+                Net.put("/admin/update", j("version", ver.getText().toString().trim(), "title", title.getText().toString().trim(),
+                        "text", text.getText().toString().trim(), "link", link.getText().toString().trim()), ok("Update diumumkan.", null));
+            }
+        }));
+        content.addView(Rows.softButton(this, "Hapus pemberitahuan", new Runnable() {
+            @Override public void run() { Net.put("/admin/update", j("clear", true), ok("Dihapus.", null)); }
+        }));
+    }
+
     private void tabAudit() {
         Net.get("/admin/audit", (res, err) -> {
             if (err != null) { content.addView(Rows.note(this, "Gagal: " + err)); return; }
@@ -341,7 +417,9 @@ public class AdminActivity extends Activity {
                 }));
                 content.addView(c);
             }
-            String[][] nums = {{"watchCoins", "Anicoin per episode ditonton"}, {"watchExp", "EXP per episode ditonton"}, {"dailyCoins", "Anicoin absen harian"}};
+            String[][] nums = {{"minCoins", "Anicoin per menit nonton"}, {"minExp", "EXP per menit nonton"}, {"dayCoinCap", "Batas Anicoin nonton per hari"},
+                    {"dayExpCap", "Batas EXP nonton per hari"}, {"dailyCoins", "Anicoin absen harian"}, {"clanPrice", "Harga membuat clan (Anicoin)"},
+                    {"premiumPrice", "Donasi minimal untuk Premium 30 hari (Rp)"}};
             for (final String[] t : nums) {
                 LinearLayout c = card();
                 c.addView(Ui.text(this, t[1], 13, Color.WHITE, true));
@@ -356,6 +434,21 @@ public class AdminActivity extends Activity {
                     }
                 }));
                 content.addView(c);
+            }
+            if (sup) {
+                LinearLayout c = card();
+                c.addView(Ui.text(this, "Token webhook Trakteer", 13, Color.WHITE, true));
+                c.addView(Ui.text(this, "Samakan dengan token di Trakteer > Integrasi > Webhook. URL webhook: alamat-server/webhook/trakteer", 11, Ui.MUTED, false));
+                final EditText tk = field("Token", InputType.TYPE_CLASS_TEXT);
+                tk.setText(st.optString("trakteerToken"));
+                c.addView(tk);
+                c.addView(mini("Simpan token", new Runnable() {
+                    @Override public void run() { Net.put("/admin/settings", j("trakteerToken", tk.getText().toString().trim()), ok("Tersimpan.", null)); }
+                }));
+                content.addView(c);
+                content.addView(Rows.softButton(this, "Ubah alamat server (perangkat ini)", new Runnable() {
+                    @Override public void run() { ServerDialog.show(AdminActivity.this, null); }
+                }));
             }
         });
     }
@@ -416,7 +509,7 @@ public class AdminActivity extends Activity {
                 boolean rep = coll.equals("reports");
                 LinearLayout c = card();
                 c.addView(Ui.text(this, (rep ? "[" + d.optString("type") + "] " : "") + d.optString("name")
-                        + (done ? "  ✓ selesai" : ""), 13.5f, Color.WHITE, true));
+                        + (done ? "  (selesai)" : ""), 13.5f, Color.WHITE, true));
                 if (rep) {
                     c.addView(Ui.text(this, "Yang dilaporkan: " + d.optString("target"), 12.5f, 0xFFD2C8E4, false));
                     c.addView(Ui.text(this, "Alasan: " + d.optString("reason"), 12.5f, 0xFFD2C8E4, false));
@@ -517,7 +610,27 @@ public class AdminActivity extends Activity {
                 }
             }));
         }
+        if (isAdmin()) {
+            LinearLayout pr = new LinearLayout(this);
+            pr.addView(mini("Premium +30 hari", new Runnable() {
+                @Override public void run() { Net.put("/admin/users/" + id, j("premiumDays", 30), ok("Premium ditambah.", null)); }
+            }));
+            pr.addView(mini("Cabut Premium", new Runnable() {
+                @Override public void run() { Net.put("/admin/users/" + id, j("premiumDays", 0), ok("Premium dicabut.", null)); }
+            }));
+            c.addView(pr);
+        }
         if (isSuper()) {
+            final EditText nid = field("ID angka baru", InputType.TYPE_CLASS_NUMBER);
+            nid.setText(String.valueOf(u.optLong("numId")));
+            c.addView(nid);
+            c.addView(mini("Ubah ID", new Runnable() {
+                @Override public void run() {
+                    long v = num(nid);
+                    if (v < 1) { toast("Isi ID angka."); return; }
+                    Net.put("/admin/users/" + id, j("numId", v), ok("ID diubah. Cari lagi untuk memuat ulang.", null));
+                }
+            }));
             final EditText pw = field("Kata sandi baru (reset)", InputType.TYPE_CLASS_TEXT);
             c.addView(pw);
             c.addView(mini("Reset kata sandi", new Runnable() {
@@ -712,7 +825,7 @@ public class AdminActivity extends Activity {
                 final JSONObject d = a.optJSONObject(i);
                 final boolean approved = d.optBoolean("approved");
                 LinearLayout c = card();
-                c.addView(Ui.text(this, d.optString("name") + " • " + d.optString("platform") + (approved ? "  ✓ disetujui" : "  (menunggu)"), 13.5f, Color.WHITE, true));
+                c.addView(Ui.text(this, d.optString("name") + " • " + d.optString("platform") + (approved ? "  (disetujui)" : "  (menunggu)"), 13.5f, Color.WHITE, true));
                 c.addView(Ui.text(this, d.optString("model"), 11, Ui.MUTED, false));
                 LinearLayout r = new LinearLayout(this);
                 r.addView(mini(approved ? "Cabut" : "Setujui", new Runnable() {

@@ -157,13 +157,13 @@ final class ClanDetailScreen extends Screen {
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setPadding(Ui.dp(10), Ui.dp(9), Ui.dp(12), Ui.dp(9));
         r.setBackground(Ui.glass(16, false));
-        r.addView(new AvatarView(act, 40).bind(m.optString("username"), m.optString("photo"), m.optString("border")),
+        r.addView(new AvatarView(act, 40).bind(m.optString("username"), m.optString("photo"), m.optString("border"), m.optString("bf")),
                 new LinearLayout.LayoutParams(Ui.dp(40), Ui.dp(40)));
         LinearLayout tx = new LinearLayout(act);
         tx.setOrientation(LinearLayout.VERTICAL);
         tx.setPadding(Ui.dp(10), 0, 0, 0);
         boolean ow = m.optBoolean("owner");
-        tx.addView(Ui.text(act, m.optString("username") + (ow ? "  👑 Ketua" : ""), 14, Color.WHITE, true));
+        tx.addView(Ui.text(act, m.optString("username") + (ow ? "  (Ketua)" : ""), 14, Color.WHITE, true));
         tx.addView(Ui.text(act, "Lv. " + m.optLong("level", 1) + "  •  donasi " + Ui.compact(m.optLong("donated")), 11.5f, Ui.MUTED, false));
         r.addView(tx, new LinearLayout.LayoutParams(0, -2, 1));
         final String uid = m.optString("id");

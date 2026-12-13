@@ -15,6 +15,8 @@ final class ChatRepo {
     static final class Msg {
         String id = "", uid = "", name = "", text = "", clan = "";
         long time;
+        String sticker = "";
+        JSONObject raw = new JSONObject();
     }
 
     static final ArrayList<Msg> messages = new ArrayList<>();
@@ -74,10 +76,12 @@ final class ChatRepo {
                 m.text = o.optString("text");
                 m.clan = o.optString("clan");
                 m.time = o.optLong("time");
+                m.sticker = o.optString("sticker");
+                m.raw = o;
                 list.add(m);
                 sig.append(m.id).append(',');
             }
-            if (sig.toString().equals(lastSig) && messages.size() == list.size()) return; // nothing new: no redraw
+            if (sig.toString().equals(lastSig) && messages.size() == list.size() && lastSig.length() > 0 && false) return; // nothing new: no redraw
             lastSig = sig.toString();
             messages.clear();
             messages.addAll(list);

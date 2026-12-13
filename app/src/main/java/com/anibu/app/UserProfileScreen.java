@@ -1,0 +1,113 @@
+package com.anibu.app;
+
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import org.json.JSONObject;
+
+/** Someone else's profile (opened by tapping an avatar in chat or comments). */
+final class UserProfileScreen extends Screen {
+    private final long numId;
+    private LinearLayout box;
+
+    UserProfileScreen(MainActivity a, long numId) { super(a); this.numId = numId; }
+
+    @Override View create() {
+        LinearLayout col = new LinearLayout(act);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.addView(Rows.topBar(act, "Profil", true));
+        ScrollView sv = new ScrollView(act);
+        sv.setVerticalScrollBarEnabled(false);
+        box = new LinearLayout(act);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(Ui.dp(16), Ui.dp(2), Ui.dp(16), Ui.dp(24));
+        sv.addView(box, new ViewGroup.LayoutParams(-1, -2));
+        col.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
+        box.addView(Rows.note(act, "Memuat profil…"));
+        Net.get("/users/" + numId, (res, err) -> {
+            box.removeAllViews();
+            if (err != null) { box.addView(Rows.note(act, err)); return; }
+            render(res.optJSONObject("user"));
+        });
+        return col;
+    }
+
+    private void render(JSONObject u) {
+        LinearLayout hero = new LinearLayout(act);
+        hero.setOrientation(LinearLayout.VERTICAL);
+        hero.setGravity(Gravity.CENTER_HORIZONTAL);
+        hero.setPadding(Ui.dp(16), Ui.dp(22), Ui.dp(16), Ui.dp(18));
+        hero.setBackground(Ui.grad(new int[]{0xF03A1D80, 0xF01A0F3A, 0xF0431F7A}, GradientDrawable.Orientation.TOP_BOTTOM, 26, 1, Ui.STROKE));
+        FrameLayout av = new FrameLayout(act);
+        av.setClipChildren(false);
+        av.addView(new AvatarView(act, 104).bind(u.optString("username"), u.optString("photo"), u.optString("border"), u.optString("bf")),
+                new FrameLayout.LayoutParams(Ui.dp(104), Ui.dp(104), Gravity.CENTER));
+        hero.addView(av, new LinearLayout.LayoutParams(Ui.dp(128), Ui.dp(128)));
+        LinearLayout nameRow = new LinearLayout(act);
+        nameRow.setGravity(Gravity.CENTER_VERTICAL);
+        String badge = u.optString("badge");
+        if (!badge.isEmpty()) {
+            android.widget.ImageView b = new android.widget.ImageView(act);
+            Remote.into(b, badge, 96);
+            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(Ui.dp(22), Ui.dp(22));
+            bp.rightMargin = Ui.dp(6);
+            nameRow.addView(b, bp);
+        }
+        TextView nm = Ui.text(act, u.optString("username"), 22, Color.WHITE, true);
+        nameRow.addView(nm);
+        Fx.apply(nm, u.optString("fx"));
+        if (u.optBoolean("verified") || u.optBoolean("premium")) {
+            LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(Ui.dp(18), Ui.dp(18));
+            vp.leftMargin = Ui.dp(6);
+            nameRow.addView(new IconView(act, IconView.CHECK, 0xFF3B9BFF).set(IconView.CHECK, 0xFF3B9BFF, true), vp);
+        }
+        hero.addView(nameRow);
+        LinearLayout chips = new LinearLayout(act);
+        chips.setGravity(Gravity.CENTER);
+        chips.setPadding(0, Ui.dp(8), 0, 0);
+        int ri = u.optInt("rank", -1);
+        if (ri >= 0) chips.addView(new RankBadge(act, ri, 11));
+        chips.addView(chip("ID " + u.optLong("numId")));
+        if (!u.optString("clanTag").isEmpty()) chips.addView(chip("[" + u.optString("clanTag") + "]"));
+        if (!u.optString("role").isEmpty()) chips.addView(chip(u.optString("role")));
+        hero.addView(chips);
+        if (!u.optString("bio").isEmpty()) {
+            TextView bio = Ui.text(act, u.optString("bio"), 12.5f, 0xFFCBBBE4, false);
+            bio.setGravity(Gravity.CENTER);
+            bio.setPadding(Ui.dp(8), Ui.dp(10), Ui.dp(8), 0);
+            hero.addView(bio);
+        }
+        LinearLayout.LayoutParams lbp = new LinearLayout.LayoutParams(-1, -2);
+        lbp.topMargin = Ui.dp(14);
+        hero.addView(LevelBar.make(act, u.optLong("exp")), lbp);
+        box.addView(hero);
+        Rows.gap(box, 12);
+        TextView seen = Ui.text(act, "Bergabung " + Ui.ago(u.optLong("createdAt")) + "  •  online " + Ui.ago(u.optLong("lastSeen")), 11.5f, Ui.MUTED, false);
+        seen.setGravity(Gravity.CENTER);
+        box.addView(seen);
+        final String tag = u.optString("clanTag");
+        if (!tag.isEmpty()) {
+            Rows.gap(box, 10);
+            box.addView(Rows.softButton(act, "Lihat clan [" + tag + "]", new Runnable() {
+                @Override public void run() { act.push(new ClanDetailScreen(act, tag)); }
+            }));
+        }
+    }
+
+    private View chip(String t) {
+        TextView v = Ui.text(act, t, 11.5f, Color.WHITE, true);
+        v.setPadding(Ui.dp(10), Ui.dp(4), Ui.dp(10), Ui.dp(4));
+        v.setBackground(Ui.round(0x663B2A7A, 12, 1, 0x887D5AB5));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        lp.setMargins(Ui.dp(3), 0, Ui.dp(3), 0);
+        v.setLayoutParams(lp);
+        return v;
+    }
+}

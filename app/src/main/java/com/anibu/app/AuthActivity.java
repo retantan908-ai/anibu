@@ -13,12 +13,19 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.content.Intent;
+import com.google.android.gms.auth.api.signin.GoogleSignIn;
+import com.google.android.gms.auth.api.signin.GoogleSignInAccount;
+import com.google.android.gms.auth.api.signin.GoogleSignInClient;
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions;
+import com.google.android.gms.common.api.ApiException;
 
-/** Email + password sign in / sign up against the Anibu server. */
+/** Sign in with a Google account (the server verifies the token). Email login stays only for old accounts. */
 public class AuthActivity extends Activity {
     private LinearLayout fields;
     private EditText username, email, password;
     private TextView modeTitle, modeHint, switchMode, submit;
+    private TextView googleBtn, emailToggle, forgotView;
     private boolean registerMode = false;
     private boolean busy = false;
     private String keepEmail = "";
@@ -70,11 +77,32 @@ public class AuthActivity extends Activity {
         panel.setBackground(Ui.round(0xE91C172B, 24, 1, 0x886D55A4));
         page.addView(panel, new LinearLayout.LayoutParams(-1, -2));
 
-        modeTitle = Ui.text(this, "Selamat datang kembali", 24, Color.WHITE, true);
+        modeTitle = Ui.text(this, "Selamat datang", 24, Color.WHITE, true);
         panel.addView(modeTitle);
-        modeHint = Ui.text(this, "Masuk menggunakan email dan kata sandi.", 13, 0xFFBDB1D0, false);
+        modeHint = Ui.text(this, "Masuk atau daftar dengan akun Google kamu.", 13, 0xFFBDB1D0, false);
         modeHint.setPadding(0, Ui.dp(7), 0, 0);
         panel.addView(modeHint);
+
+        googleBtn = Ui.text(this, "Lanjutkan dengan Google", 15, 0xFF202124, true);
+        googleBtn.setGravity(Gravity.CENTER);
+        googleBtn.setBackground(Ui.round(0xFFFFFFFF, 16, 1, 0xFFDADCE0));
+        LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(-1, Ui.dp(52));
+        gp.topMargin = Ui.dp(22);
+        panel.addView(googleBtn, gp);
+        googleBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { startGoogle(); }
+        });
+        emailToggle = Ui.text(this, "Masuk dengan email (khusus akun lama)", 12.5f, 0xFFB9A4E8, false);
+        emailToggle.setGravity(Gravity.CENTER);
+        panel.addView(emailToggle, new LinearLayout.LayoutParams(-1, Ui.dp(44)));
+        emailToggle.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                boolean show = fields.getVisibility() != View.VISIBLE;
+                fields.setVisibility(show ? View.VISIBLE : View.GONE);
+                submit.setVisibility(show ? View.VISIBLE : View.GONE);
+                forgotView.setVisibility(show ? View.VISIBLE : View.GONE);
+            }
+        });
 
         fields = new LinearLayout(this);
         fields.setOrientation(LinearLayout.VERTICAL);
@@ -94,23 +122,17 @@ public class AuthActivity extends Activity {
         });
 
         TextView forgot = Ui.text(this, "Lupa kata sandi?", 12.5f, 0xFFB9A4E8, false);
+        forgotView = forgot;
+        fields.setVisibility(View.GONE);
+        submit.setVisibility(View.GONE);
+        forgot.setVisibility(View.GONE);
         forgot.setGravity(Gravity.CENTER);
         panel.addView(forgot, new LinearLayout.LayoutParams(-1, Ui.dp(40)));
         forgot.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { resetPassword(); }
         });
 
-        switchMode = Ui.text(this, "Belum punya akun?  Daftar", 13, 0xFFD2B8FF, true);
-        switchMode.setGravity(Gravity.CENTER);
-        panel.addView(switchMode, new LinearLayout.LayoutParams(-1, Ui.dp(44)));
-        switchMode.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                keepEmail = email.getText().toString();
-                registerMode = !registerMode;
-                updateMode();
-                rebuildFields();
-            }
-        });
+        switchMode = Ui.text(this, "", 1, 0, false);
 
         TextView note = Ui.text(this, "Akunmu disimpan di server Anibu. Jangan bagikan kata sandimu.",
                 11, 0xFF9E93B1, false);
@@ -191,8 +213,47 @@ public class AuthActivity extends Activity {
         else Session.login(mail, pass, done);
     }
 
+    private static final int REQ_GOOGLE = 9001;
+
+    private void startGoogle() {
+        if (busy) return;
+        if (!Net.hasBase()) { ServerDialog.show(this, null); return; }
+        setBusy(true);
+        Net.get("/config", (res, err) -> {
+            setBusy(false);
+            String cid = res == null ? "" : res.optString("googleClientId");
+            if (err != null) { toast("Server tidak terjangkau: " + err); return; }
+            if (cid.isEmpty()) { toast("Login Google belum diaktifkan di server (isi GOOGLE_CLIENT_ID)."); return; }
+            GoogleSignInOptions gso = new GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+                    .requestIdToken(cid).requestEmail().build();
+            final GoogleSignInClient client = GoogleSignIn.getClient(this, gso);
+            client.signOut().addOnCompleteListener(t -> startActivityForResult(client.getSignInIntent(), REQ_GOOGLE));
+        });
+    }
+
+    @Override protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != REQ_GOOGLE) return;
+        try {
+            GoogleSignInAccount acct = GoogleSignIn.getSignedInAccountFromIntent(data).getResult(ApiException.class);
+            String token = acct.getIdToken();
+            if (token == null) { toast("Google tidak memberi token. Cek Web Client ID."); return; }
+            setBusy(true);
+            Session.loginGoogle(token, (r, e) -> {
+                setBusy(false);
+                if (e != null) { toast(e); return; }
+                toast("Berhasil masuk.");
+                finish();
+            });
+        } catch (ApiException e) {
+            toast(e.getStatusCode() == 12501 ? "Login dibatalkan." : e.getStatusCode() == 10
+                    ? "Google menolak aplikasi (kode 10): SHA-1 atau Client ID belum cocok." : "Login Google gagal (kode " + e.getStatusCode() + ").");
+        }
+    }
+
     private void setBusy(boolean value) {
         busy = value;
+        if (googleBtn != null) googleBtn.setAlpha(value ? .55f : 1f);
         submit.setEnabled(!value);
         submit.setAlpha(value ? .55f : 1f);
         submit.setText(value ? "MEMPROSES…" : (registerMode ? "BUAT AKUN" : "MASUK"));

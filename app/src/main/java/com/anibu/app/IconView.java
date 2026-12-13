@@ -13,7 +13,8 @@ import android.view.View;
 public final class IconView extends View {
     public static final int HOME = 0, COMPASS = 1, SPARKLE = 2, CHAT = 3, USER = 4, SEARCH = 5,
             BELL = 6, STAR = 7, COIN = 8, DIAMOND = 9, PLAY = 10, CHECK = 11, CHEVRON = 12,
-            SEND = 13, BACK = 14, CLOSE = 15, SHIELD = 16, TROPHY = 17, LOGOUT = 18, PLUS = 19;
+            SEND = 13, BACK = 14, CLOSE = 15, SHIELD = 16, TROPHY = 17, LOGOUT = 18, PLUS = 19,
+            BAG = 20, TARGET = 21, BOOKMARK = 22, HEART = 23, UPLOAD = 24, TRASH = 25, GIFT = 26;
 
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private int type;
@@ -244,6 +245,58 @@ public final class IconView extends View {
                 stroke(2.2f);
                 c.drawLine(12, 5, 12, 19, p);
                 c.drawLine(5, 12, 19, 12, p);
+                break;
+            case BAG:
+                stroke(1.9f);
+                path.moveTo(5, 8); path.lineTo(19, 8); path.lineTo(18, 20); path.lineTo(6, 20); path.close();
+                path.moveTo(9, 8); path.quadTo(9, 3.5f, 12, 3.5f); path.quadTo(15, 3.5f, 15, 8);
+                c.drawPath(path, p);
+                break;
+            case TARGET:
+                stroke(1.9f);
+                c.drawCircle(12, 12, 8.5f, p);
+                c.drawCircle(12, 12, 4.5f, p);
+                fill(color);
+                c.drawCircle(12, 12, 1.4f, p);
+                break;
+            case BOOKMARK:
+                stroke(1.9f);
+                path.moveTo(6.5f, 3.5f); path.lineTo(17.5f, 3.5f); path.lineTo(17.5f, 20.5f);
+                path.lineTo(12, 16); path.lineTo(6.5f, 20.5f); path.close();
+                if (filled) p.setStyle(Paint.Style.FILL_AND_STROKE);
+                c.drawPath(path, p);
+                break;
+            case HEART:
+                fillStroke(1.4f);
+                path.moveTo(12, 20.5f);
+                path.cubicTo(3, 14, 3.5f, 6, 8.5f, 5.5f);
+                path.cubicTo(10.3f, 5.4f, 11.5f, 6.4f, 12, 7.6f);
+                path.cubicTo(12.5f, 6.4f, 13.7f, 5.4f, 15.5f, 5.5f);
+                path.cubicTo(20.5f, 6, 21, 14, 12, 20.5f);
+                c.drawPath(path, p);
+                break;
+            case UPLOAD:
+                stroke(2f);
+                path.moveTo(12, 16); path.lineTo(12, 5);
+                path.moveTo(7.5f, 9); path.lineTo(12, 4.5f); path.lineTo(16.5f, 9);
+                path.moveTo(5, 15); path.lineTo(5, 19.5f); path.lineTo(19, 19.5f); path.lineTo(19, 15);
+                c.drawPath(path, p);
+                break;
+            case TRASH:
+                stroke(1.9f);
+                path.moveTo(5, 7); path.lineTo(19, 7);
+                path.moveTo(9.5f, 7); path.lineTo(9.5f, 4.5f); path.lineTo(14.5f, 4.5f); path.lineTo(14.5f, 7);
+                path.moveTo(7, 7); path.lineTo(8, 20); path.lineTo(16, 20); path.lineTo(17, 7);
+                c.drawPath(path, p);
+                break;
+            case GIFT:
+                stroke(1.9f);
+                path.moveTo(4.5f, 10); path.lineTo(19.5f, 10); path.lineTo(19.5f, 20); path.lineTo(4.5f, 20); path.close();
+                path.moveTo(3.5f, 7); path.lineTo(20.5f, 7); path.lineTo(20.5f, 10); path.lineTo(3.5f, 10); path.close();
+                path.moveTo(12, 7); path.lineTo(12, 20);
+                path.moveTo(12, 7); path.cubicTo(8, 7, 7, 3, 9.5f, 3.5f); path.cubicTo(11.5f, 4, 12, 7, 12, 7);
+                path.moveTo(12, 7); path.cubicTo(16, 7, 17, 3, 14.5f, 3.5f); path.cubicTo(12.5f, 4, 12, 7, 12, 7);
+                c.drawPath(path, p);
                 break;
             default:
                 break;

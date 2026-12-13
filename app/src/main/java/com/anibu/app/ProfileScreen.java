@@ -63,7 +63,7 @@ final class ProfileScreen extends Screen {
                 @Override public void run() { act.openLogin(); }
             }));
             box.addView(card);
-            box.addView(Rows.softButton(act, "Alamat server", new Runnable() {
+            if (!Net.hasBase()) box.addView(Rows.softButton(act, "Alamat server", new Runnable() {
                 @Override public void run() { ServerDialog.show(act, null); }
             }));
             return;
@@ -79,32 +79,40 @@ final class ProfileScreen extends Screen {
 
         FrameLayout avWrap = new FrameLayout(act);
         avWrap.setClipChildren(false);
-        View halo = new View(act);
-        halo.setBackground(Ui.circle(0x33B38CFF, 0, 0));
-        avWrap.addView(halo, new FrameLayout.LayoutParams(Ui.dp(128), Ui.dp(128), Gravity.CENTER));
-        avWrap.addView(new AvatarView(act, 104).bind(p.username, Session.photo, p.border),
-                new FrameLayout.LayoutParams(Ui.dp(104), Ui.dp(104), Gravity.CENTER));
-        hero.addView(avWrap, new LinearLayout.LayoutParams(Ui.dp(128), Ui.dp(128)));
+        avWrap.addView(new AvatarView(act, 112).bind(p.username, Session.photo, p.border, p.bf),
+                new FrameLayout.LayoutParams(Ui.dp(112), Ui.dp(112), Gravity.CENTER));
+        hero.addView(avWrap, new LinearLayout.LayoutParams(Ui.dp(130), Ui.dp(130)));
 
         LinearLayout nameRow = new LinearLayout(act);
         nameRow.setGravity(Gravity.CENTER_VERTICAL);
-        nameRow.addView(Ui.text(act, p.username, 22, Color.WHITE, true));
-        if (p.verified) {
+        if (!p.badge.isEmpty()) {
+            android.widget.ImageView bi = new android.widget.ImageView(act);
+            Remote.into(bi, p.badge, 96);
+            LinearLayout.LayoutParams bip = new LinearLayout.LayoutParams(Ui.dp(22), Ui.dp(22));
+            bip.rightMargin = Ui.dp(6);
+            nameRow.addView(bi, bip);
+        }
+        TextView nmT = Ui.text(act, p.username, 22, Color.WHITE, true);
+        nameRow.addView(nmT);
+        Fx.apply(nmT, p.fx);
+        if (p.verified || p.premium) {
             LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(Ui.dp(18), Ui.dp(18));
             vp.leftMargin = Ui.dp(6);
-            nameRow.addView(new IconView(act, IconView.CHECK, Color.WHITE), vp);
+            nameRow.addView(new IconView(act, IconView.CHECK, 0xFF3B9BFF).set(IconView.CHECK, 0xFF3B9BFF, true), vp);
         }
         hero.addView(nameRow);
 
         LinearLayout chips = new LinearLayout(act);
         chips.setGravity(Gravity.CENTER);
         chips.setPadding(0, Ui.dp(8), 0, 0);
+        if (p.rank >= 0) chips.addView(new RankBadge(act, p.rank, 11));
         chips.addView(chip(roleLabel(), 0xFF6A32DD));
+        if (p.premium) chips.addView(chip("Premium", 0xFF1F6FD0));
         chips.addView(chip("ID " + (p.numId > 0 ? String.valueOf(p.numId) : "—"), 0x663B2A7A));
         if (!p.clanTag.isEmpty()) chips.addView(chip("[" + p.clanTag + "]", 0x66B8860B));
         hero.addView(chips);
         if (!p.bio.isEmpty()) {
-            TextView bio = Ui.text(act, "「" + p.bio + "」", 12.5f, 0xFFCBBBE4, false);
+            TextView bio = Ui.text(act, p.bio, 12.5f, 0xFFCBBBE4, false);
             bio.setGravity(Gravity.CENTER);
             bio.setPadding(Ui.dp(8), Ui.dp(10), Ui.dp(8), 0);
             hero.addView(bio);
@@ -123,22 +131,23 @@ final class ProfileScreen extends Screen {
         Rows.gap(box, 14);
 
         LinearLayout g1 = new LinearLayout(act);
-        g1.addView(tile(IconView.USER, "Edit profil", 0xFF7A3FE0, () -> act.push(new EditProfileScreen(act))), tileLp(true));
-        g1.addView(tile(IconView.COIN, "Absen harian", 0xFFE0A030, () -> daily()), tileLp(false));
-        box.addView(g1);
-        LinearLayout g2 = new LinearLayout(act);
-        g2.addView(tile(IconView.TROPHY, "Clan saya", 0xFFD0507A, () -> {
+        g1.addView(tile(IconView.USER, "Edit profil", 0xFF7A3FE0, () -> act.push(new EditProfileScreen(act))), tileLp());
+        g1.addView(tile(IconView.TARGET, "Misi", 0xFFE0A030, () -> act.push(new MissionsScreen(act))), tileLp());
+        g1.addView(tile(IconView.TROPHY, "Clan saya", 0xFFD0507A, () -> {
             if (p.clanTag.isEmpty()) act.push(new ClansScreen(act));
             else act.push(new ClanDetailScreen(act, p.clanTag));
-        }), tileLp(true));
-        g2.addView(tile(IconView.CHAT, "Global chat", 0xFF2E9CCB, () -> act.showTab("chat")), tileLp(false));
+        }), tileLp());
+        box.addView(g1);
+        LinearLayout g2 = new LinearLayout(act);
+        g2.addView(tile(IconView.STAR, "Pangkat", 0xFF2E9CCB, () -> act.push(new RankScreen(act))), tileLp());
+        g2.addView(tile(IconView.BOOKMARK, "Tersimpan", 0xFF3FA66B, () -> act.push(new SavedScreen(act))), tileLp());
+        g2.addView(tile(IconView.HEART, "Donatur", 0xFFE0508F, () -> act.push(new DonorsScreen(act))), tileLp());
         box.addView(g2);
-        LinearLayout g3 = new LinearLayout(act);
-        g3.addView(tile(IconView.SPARKLE, "Kirim saran", 0xFF3FA66B, () -> suggest()), tileLp(true));
-        g3.addView(tile(IconView.COMPASS, "Alamat server", 0xFF7B7FA0, () -> ServerDialog.show(act, null)), tileLp(false));
-        box.addView(g3);
         Rows.gap(box, 8);
 
+        box.addView(Rows.softButton(act, "Kirim saran ke admin", new Runnable() {
+            @Override public void run() { suggest(); }
+        }));
         box.addView(Rows.softButton(act, "Keluar", new Runnable() {
             @Override public void run() { Session.logout(); Ui.toast(act, "Kamu sudah keluar."); }
         }));
@@ -166,25 +175,26 @@ final class ProfileScreen extends Screen {
         return v;
     }
 
-    private LinearLayout.LayoutParams tileLp(boolean left) {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
-        lp.setMargins(left ? 0 : Ui.dp(4), 0, left ? Ui.dp(4) : 0, Ui.dp(8));
+    private LinearLayout.LayoutParams tileLp() {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dp(88), 1);
+        lp.setMargins(Ui.dp(4), 0, Ui.dp(4), Ui.dp(8));
         return lp;
     }
 
     private View tile(int icon, String label, int color, final Runnable click) {
         LinearLayout t = new LinearLayout(act);
-        t.setGravity(Gravity.CENTER_VERTICAL);
-        t.setPadding(Ui.dp(12), Ui.dp(12), Ui.dp(10), Ui.dp(12));
+        t.setOrientation(LinearLayout.VERTICAL);
+        t.setGravity(Gravity.CENTER);
         t.setBackground(Ui.glass(18, false));
         FrameLayout badge = new FrameLayout(act);
-        badge.setBackground(Ui.round(color, 12, 0, 0));
-        badge.addView(new IconView(act, icon, Color.WHITE), new FrameLayout.LayoutParams(Ui.dp(20), Ui.dp(20), Gravity.CENTER));
-        t.addView(badge, new LinearLayout.LayoutParams(Ui.dp(36), Ui.dp(36)));
-        TextView l = Ui.text(act, label, 13, Color.WHITE, true);
-        l.setPadding(Ui.dp(10), 0, 0, 0);
+        badge.setBackground(Ui.round(color, 13, 0, 0));
+        badge.addView(new IconView(act, icon, Color.WHITE), new FrameLayout.LayoutParams(Ui.dp(21), Ui.dp(21), Gravity.CENTER));
+        t.addView(badge, new LinearLayout.LayoutParams(Ui.dp(40), Ui.dp(40)));
+        TextView l = Ui.text(act, label, 12, Color.WHITE, true);
+        l.setPadding(0, Ui.dp(7), 0, 0);
         l.setSingleLine(true);
-        t.addView(l, new LinearLayout.LayoutParams(0, -2, 1));
+        l.setGravity(Gravity.CENTER);
+        t.addView(l);
         t.setOnClickListener(v -> click.run());
         return t;
     }
