@@ -122,7 +122,7 @@ final class ProfileScreen extends Screen {
         stats.addView(stat("EXP", p.exp), new LinearLayout.LayoutParams(0, -2, 1));
         stats.addView(stat("Anicoin", p.anicoin), new LinearLayout.LayoutParams(0, -2, 1));
         stats.addView(stat("Collection", p.points), new LinearLayout.LayoutParams(0, -2, 1));
-        stats.addView(stat("Waktu Nonton", p.watchMinutes), new LinearLayout.LayoutParams(0, -2, 1));
+        stats.addView(stat("Waktu Nonton", (p.watchMinutes / 60) + "j " + (p.watchMinutes % 60) + "m"), new LinearLayout.LayoutParams(0, -2, 1));
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, -2);
         sp.topMargin = Ui.dp(16);
         hero.addView(stats, sp);
@@ -227,14 +227,20 @@ final class ProfileScreen extends Screen {
                 }).show();
     }
 
-    private View stat(String label, long v) {
+    private View stat(String label, long v) { return stat(label, Ui.compact(v)); }
+
+    private View stat(String label, String value) {
         LinearLayout b = new LinearLayout(act);
         b.setOrientation(LinearLayout.VERTICAL);
         b.setGravity(Gravity.CENTER);
-        b.setPadding(Ui.dp(6), Ui.dp(10), Ui.dp(6), Ui.dp(10));
+        b.setPadding(Ui.dp(4), Ui.dp(10), Ui.dp(4), Ui.dp(10));
         b.setBackground(Ui.glass(14, false));
-        b.addView(Ui.text(act, Ui.compact(v), 18, Color.WHITE, true));
-        b.addView(Ui.text(act, label, 11, 0xFFE3D5FF, false));
+        TextView valueView = Ui.text(act, value, 15, Color.WHITE, true);
+        valueView.setMaxLines(1);
+        b.addView(valueView);
+        TextView labelView = Ui.text(act, label, 10, 0xFFE3D5FF, false);
+        labelView.setMaxLines(1);
+        b.addView(labelView);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
         lp.setMargins(Ui.dp(3), 0, Ui.dp(3), 0);
         b.setLayoutParams(lp);
