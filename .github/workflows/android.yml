@@ -24,6 +24,20 @@ jobs:
         run: |
           if [ -n "$SERVER_URL" ]; then echo "$SERVER_URL" > app/src/main/assets/server.txt; fi
 
+      - name: Use fixed signing key (secrets ANIBU_KEYSTORE_B64 / ANIBU_KEYSTORE_PW)
+        env:
+          KS_B64: ${{ secrets.ANIBU_KEYSTORE_B64 }}
+          KS_PW: ${{ secrets.ANIBU_KEYSTORE_PW }}
+        run: |
+          if [ -n "$KS_B64" ] && [ -n "$KS_PW" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/anibu.jks"
+            echo "ANIBU_KS_FILE=$RUNNER_TEMP/anibu.jks" >> "$GITHUB_ENV"
+            echo "ANIBU_KS_PW=$KS_PW" >> "$GITHUB_ENV"
+            echo "Fixed key in use"
+          else
+            echo "No signing secrets: falling back to random debug key"
+          fi
+
       - name: Set up Java 17
         uses: actions/setup-java@v6
         with:
