@@ -16,19 +16,16 @@ android {
 
     signingConfigs {
         anibu {
-            def ks = System.getenv('ANIBU_KS_FILE')
-            if (ks && new File(ks).exists()) {
-                storeFile new File(ks)
-                storePassword System.getenv('ANIBU_KS_PW')
-                keyAlias 'anibu'
-                keyPassword System.getenv('ANIBU_KS_PW')
-            }
+            storeFile file('anibu.jks')
+            storePassword '1ub5CHdIniAf5TlyUcDZ'
+            keyAlias 'anibu'
+            keyPassword '1ub5CHdIniAf5TlyUcDZ'
         }
     }
 
     buildTypes {
         debug {
-            if (System.getenv('ANIBU_KS_FILE')) signingConfig signingConfigs.anibu
+            signingConfig signingConfigs.anibu
         }
     }
 
