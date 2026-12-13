@@ -90,7 +90,10 @@ final class HomeScreen extends Screen {
         buildTrendingSection();
         extras = new HomeExtras(act, col);
         buildBottomCards();
-        return sv;
+        FrameLayout root = new FrameLayout(act);
+        root.addView(new AuroraView(act, false), new FrameLayout.LayoutParams(-1, -1));
+        root.addView(sv, new FrameLayout.LayoutParams(-1, -1));
+        return root;
     }
 
     private void gap(int h) { col.addView(new View(act), new LinearLayout.LayoutParams(1, dp(h))); }
@@ -162,15 +165,14 @@ final class HomeScreen extends Screen {
     private void renderAvatar() {
         avatarSlot.removeAllViews();
         FrameLayout box = new FrameLayout(act);
-        box.setBackground(Ui.circle(0xFF3B1C78, 2, 0xFFD9BCFF));
-        View inner;
-        if (Session.loggedIn() && Session.me != null) inner = Ui.avatar(act, Session.me.username, 42);
-        else inner = new ProfileAvatarView(act);
-        box.addView(inner, new FrameLayout.LayoutParams(dp(42), dp(42), Gravity.CENTER));
-        FrameLayout crownBg = new FrameLayout(act);
-        crownBg.setBackground(Ui.circle(0xFF5A2EC0, 1, 0xFFE1C7FF));
-        crownBg.addView(new CrownMarkView(act), new FrameLayout.LayoutParams(dp(11), dp(9), Gravity.CENTER));
-        box.addView(crownBg, new FrameLayout.LayoutParams(dp(17), dp(17), Gravity.BOTTOM | Gravity.END));
+        box.setClipChildren(false);
+        if (Session.loggedIn() && Session.me != null) {
+            box.addView(new AvatarView(act, 46).bind(Session.me.username, Session.photo, Session.me.border),
+                    new FrameLayout.LayoutParams(dp(46), dp(46), Gravity.CENTER));
+        } else {
+            box.setBackground(Ui.circle(0xFF3B1C78, 2, 0xFFD9BCFF));
+            box.addView(new ProfileAvatarView(act), new FrameLayout.LayoutParams(dp(42), dp(42), Gravity.CENTER));
+        }
         box.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { act.showTab("profile"); }
         });
@@ -201,14 +203,15 @@ final class HomeScreen extends Screen {
         top.setGravity(Gravity.CENTER_VERTICAL);
 
         FrameLayout av = new FrameLayout(act);
-        av.setBackground(Ui.circle(0xFF1B0F38, 3, 0xFFB98CFF));
-        View inner = in ? Ui.avatar(act, p.username, 66) : new ProfileAvatarView(act);
-        av.addView(inner, new FrameLayout.LayoutParams(dp(68), dp(68), Gravity.CENTER));
-        FrameLayout crownBg = new FrameLayout(act);
-        crownBg.setBackground(Ui.circle(0xFF5A2EC0, 1.5f, 0xFFE1C7FF));
-        crownBg.addView(new CrownMarkView(act), new FrameLayout.LayoutParams(dp(17), dp(14), Gravity.CENTER));
-        av.addView(crownBg, new FrameLayout.LayoutParams(dp(26), dp(26), Gravity.BOTTOM | Gravity.END));
-        top.addView(av, new LinearLayout.LayoutParams(dp(80), dp(80)));
+        av.setClipChildren(false);
+        if (in) {
+            av.addView(new AvatarView(act, 76).bind(p.username, Session.photo, p.border),
+                    new FrameLayout.LayoutParams(dp(76), dp(76), Gravity.CENTER));
+        } else {
+            av.setBackground(Ui.circle(0xFF1B0F38, 3, 0xFFB98CFF));
+            av.addView(new ProfileAvatarView(act), new FrameLayout.LayoutParams(dp(68), dp(68), Gravity.CENTER));
+        }
+        top.addView(av, new LinearLayout.LayoutParams(dp(84), dp(84)));
 
         LinearLayout info = new LinearLayout(act);
         info.setOrientation(LinearLayout.VERTICAL);
@@ -271,6 +274,11 @@ final class HomeScreen extends Screen {
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, -2);
         sp.topMargin = dp(12);
         profileCard.addView(stats, sp);
+        if (in) {
+            LinearLayout.LayoutParams lbp = new LinearLayout.LayoutParams(-1, -2);
+            lbp.topMargin = dp(12);
+            profileCard.addView(LevelBar.make(act, p.exp), lbp);
+        }
     }
 
     private View statBox(int icon, String label, long value, float weight, boolean leftGap) {
@@ -683,7 +691,7 @@ final class HomeScreen extends Screen {
             ChatRepo.Msg m = ChatRepo.messages.get(i);
             LinearLayout r = new LinearLayout(act);
             r.setGravity(Gravity.CENTER_VERTICAL);
-            r.addView(Ui.avatar(act, m.name, 30), new LinearLayout.LayoutParams(dp(30), dp(30)));
+            r.addView(new AvatarView(act, 30).bindUid(m.uid, m.name), new LinearLayout.LayoutParams(dp(30), dp(30)));
             LinearLayout tx = new LinearLayout(act);
             tx.setOrientation(LinearLayout.VERTICAL);
             tx.setPadding(dp(7), 0, 0, 0);

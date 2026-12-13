@@ -13,7 +13,14 @@ Tanpa paket npm. Semua data ada di `data/db.json`, jadi **hapus/update APK tidak
 6. Admin panel web: `http://IP:PORT/` (login dengan akun Super Admin).
 
 ## Di aplikasi
-Buka aplikasi, isi alamat `IP:PORT` saat diminta (atau Profil → Alamat server).
+Supaya pengguna lain TIDAK diminta mengisi alamat: edit file `app/src/main/assets/server.txt` di repo APK, tulis satu baris
+`http://IP:PORT`, lalu build ulang APK. Kalau file itu kosong, aplikasi akan meminta alamat saat dibuka
+(atau lewat Profil → Alamat server).
+
+## Fitur server (v0.8)
+- EXP + Anicoin tiap menonton episode (sekali per episode per hari) dan absen harian — nilainya bisa diubah di Admin → Pengaturan.
+- Clan: detail, donasi Anicoin, chat clan, ketua bisa edit/kick, level naik tiap 1000 poin.
+- Admin: dashboard, pengguna terbaru, mute, hadiah (satu orang / semua), bersihkan chat, log aktivitas, buka-tutup pendaftaran/chat/komentar.
 
 ## Akun pertama
 Orang pertama yang mendaftar di server baru otomatis **ID 1 dan Super Admin**. Daftar sendiri dulu sebelum membagikan APK.

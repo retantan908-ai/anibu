@@ -31,8 +31,26 @@ final class Net {
     static void init(Context c) {
         if (sp != null) return;
         sp = c.getApplicationContext().getSharedPreferences("anibu_net", Context.MODE_PRIVATE);
-        base = sp.getString("base", DEFAULT_BASE);
+        String def = DEFAULT_BASE;
+        if (def.isEmpty()) def = assetBase(c);
+        base = sp.getString("base", def);
+        if (base.isEmpty()) base = def;
         token = sp.getString("token", "");
+    }
+
+    /** First non-comment line of assets/server.txt: the server the super admin built into the app. */
+    private static String assetBase(Context c) {
+        try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(c.getAssets().open("server.txt")))) {
+            String line;
+            while ((line = r.readLine()) != null) {
+                line = line.trim();
+                if (line.isEmpty() || line.startsWith("#")) continue;
+                while (line.endsWith("/")) line = line.substring(0, line.length() - 1);
+                if (!line.startsWith("http")) line = "http://" + line;
+                return line;
+            }
+        } catch (Exception ignored) { /* no asset */ }
+        return "";
     }
 
     static boolean hasBase() { return !base.isEmpty(); }

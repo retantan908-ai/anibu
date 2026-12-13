@@ -1,0 +1,2 @@
+# Isi alamat server Anibu (satu baris), contoh: http://123.45.67.89:25565
+# Kalau diisi, pengguna TIDAK akan diminta mengisi alamat server lagi.

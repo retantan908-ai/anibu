@@ -121,13 +121,36 @@ public class MainActivity extends Activity {
         return s;
     }
 
-    private void swapTo(Screen next) {
+    private void swapTo(Screen next, int dir) {
         if (shown == next) return;
         if (shown != null) shown.onHide();
-        stage.removeAllViews();
+        final View old = shown == null ? null : shown.view();
+        for (int i = stage.getChildCount() - 1; i >= 0; i--) {
+            View c = stage.getChildAt(i);
+            c.animate().cancel();
+            if (c != old) stage.removeView(c);
+        }
+        if (old != null) { old.animate().cancel(); old.setAlpha(1f); old.setTranslationX(0f); old.setTranslationY(0f); }
         shown = next;
-        stage.addView(next.view(), new FrameLayout.LayoutParams(-1, -1));
+        final View in = next.view();
+        if (in.getParent() != null) ((android.view.ViewGroup) in.getParent()).removeView(in);
+        stage.addView(in, new FrameLayout.LayoutParams(-1, -1));
         next.onShow();
+        if (old == null) return;
+        in.setAlpha(0f);
+        in.setTranslationX(dir * Ui.dp(56));
+        in.setTranslationY(dir == 0 ? Ui.dp(14) : 0);
+        in.animate().alpha(1f).translationX(0f).translationY(0f).setDuration(280)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f)).start();
+        old.animate().alpha(0f).translationX(-dir * Ui.dp(28)).setDuration(170)
+                .setInterpolator(new android.view.animation.AccelerateInterpolator())
+                .withEndAction(new Runnable() {
+                    @Override public void run() {
+                        if (old != in) stage.removeView(old);
+                        old.setAlpha(1f);
+                        old.setTranslationX(0f);
+                    }
+                }).start();
     }
 
     void showTab(String t) {
@@ -135,7 +158,7 @@ public class MainActivity extends Activity {
         tab = t;
         ArrayList<Screen> old = new ArrayList<>(stack);
         stack.clear();
-        swapTo(tabScreen(t));
+        swapTo(tabScreen(t), 0);
         for (Screen s : old) s.onDestroy();
         updateNav();
         updateBadge();
@@ -144,13 +167,13 @@ public class MainActivity extends Activity {
     void push(Screen s) {
         closeSheetNow();
         stack.add(s);
-        swapTo(s);
+        swapTo(s, 1);
     }
 
     void pop() {
         if (stack.isEmpty()) return;
         Screen s = stack.remove(stack.size() - 1);
-        swapTo(stack.isEmpty() ? tabScreen(tab) : stack.get(stack.size() - 1));
+        swapTo(stack.isEmpty() ? tabScreen(tab) : stack.get(stack.size() - 1), -1);
         s.onDestroy();
     }
 
@@ -413,26 +436,76 @@ public class MainActivity extends Activity {
         FrameLayout s = new FrameLayout(this);
         s.setClickable(true);
         s.addView(new Backdrop(this), new FrameLayout.LayoutParams(-1, -1));
+        s.addView(new AuroraView(this, false), new FrameLayout.LayoutParams(-1, -1));
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER_HORIZONTAL);
-        CrownMarkView crown = new CrownMarkView(this);
-        box.addView(crown, new LinearLayout.LayoutParams(Ui.dp(72), Ui.dp(59)));
-        TextView brand = Ui.text(this, "ANIBU", 46, Color.WHITE, true);
+
+        FrameLayout logo = new FrameLayout(this);
+        final View glow = new View(this);
+        glow.setBackground(Ui.circle(0x44B38CFF, 0, 0));
+        logo.addView(glow, new FrameLayout.LayoutParams(Ui.dp(150), Ui.dp(150), Gravity.CENTER));
+        View ring = new View(this);
+        ring.setBackground(Ui.circle(0x00000000, 2, 0x88D9BCFF));
+        logo.addView(ring, new FrameLayout.LayoutParams(Ui.dp(118), Ui.dp(118), Gravity.CENTER));
+        FrameLayout disc = new FrameLayout(this);
+        disc.setBackground(Ui.grad(new int[]{0xFF4B2A9E, 0xFF2A1560}, GradientDrawable.Orientation.TL_BR, 40, 2, 0xAAE1C7FF));
+        disc.addView(new CrownMarkView(this), new FrameLayout.LayoutParams(Ui.dp(52), Ui.dp(43), Gravity.CENTER));
+        logo.addView(disc, new FrameLayout.LayoutParams(Ui.dp(92), Ui.dp(92), Gravity.CENTER));
+        box.addView(logo, new LinearLayout.LayoutParams(Ui.dp(150), Ui.dp(150)));
+        pulse(glow, 1f, 1.25f, 0.9f, 0.4f, 1500);
+        pulse(ring, 0.92f, 1.18f, 1f, 0f, 1800);
+        pulse(disc, 1f, 1.06f, 1f, 1f, 1100);
+
+        TextView brand = Ui.text(this, "ANIBU", 48, Color.WHITE, true);
         brand.setTypeface(Typeface.create("sans-serif-black", Typeface.ITALIC));
-        brand.setLetterSpacing(0.04f);
-        Ui.gradientText(brand, 170, 0xFFFFFFFF, 0xFFB38CFF);
+        brand.setLetterSpacing(0.06f);
+        Ui.gradientText(brand, 180, 0xFFFFFFFF, 0xFFB38CFF);
         box.addView(brand);
         TextView tag = Ui.text(this, "Anime • Friends • More", 13, 0xFFD2C2F0, false);
-        tag.setPadding(0, Ui.dp(4), 0, Ui.dp(26));
+        tag.setPadding(0, Ui.dp(4), 0, Ui.dp(30));
         box.addView(tag);
-        ProgressBar bar = new ProgressBar(this);
-        bar.setIndeterminate(true);
-        bar.setIndeterminateTintList(ColorStateList.valueOf(Ui.PURPLE));
-        box.addView(bar, new LinearLayout.LayoutParams(Ui.dp(30), Ui.dp(30)));
+
+        FrameLayout track = new FrameLayout(this);
+        track.setBackground(Ui.round(0x33FFFFFF, 4, 0, 0));
+        final View fill = new View(this);
+        fill.setBackground(Ui.grad(new int[]{0xFF7A3FE0, 0xFFFF6FB5, 0xFFFFD36B},
+                GradientDrawable.Orientation.LEFT_RIGHT, 4, 0, 0));
+        final int trackW = Ui.dp(170);
+        track.addView(fill, new FrameLayout.LayoutParams(Ui.dp(70), -1));
+        box.addView(track, new LinearLayout.LayoutParams(trackW, Ui.dp(5)));
+        android.animation.ValueAnimator va = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        va.setDuration(1200);
+        va.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+        va.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
+        final int fw = Ui.dp(70);
+        va.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
+            @Override public void onAnimationUpdate(android.animation.ValueAnimator a) {
+                fill.setTranslationX((trackW + fw) * (float) a.getAnimatedValue() - fw);
+            }
+        });
+        va.start();
+        splashAnims.add(va);
+        TextView st = Ui.text(this, "Menyiapkan dunia anime…", 12, 0xFFB9A9D6, false);
+        st.setPadding(0, Ui.dp(14), 0, 0);
+        box.addView(st);
         s.addView(box, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
         splash = s;
         rootFrame.addView(splash, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    private final ArrayList<android.animation.Animator> splashAnims = new ArrayList<>();
+
+    private void pulse(View v, float s0, float s1, float a0, float a1, long ms) {
+        android.animation.PropertyValuesHolder x = android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, s0, s1);
+        android.animation.PropertyValuesHolder y = android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, s0, s1);
+        android.animation.PropertyValuesHolder a = android.animation.PropertyValuesHolder.ofFloat(View.ALPHA, a0, a1);
+        android.animation.ObjectAnimator o = android.animation.ObjectAnimator.ofPropertyValuesHolder(v, x, y, a);
+        o.setDuration(ms);
+        o.setRepeatCount(android.animation.ObjectAnimator.INFINITE);
+        o.setRepeatMode(android.animation.ObjectAnimator.REVERSE);
+        o.start();
+        splashAnims.add(o);
     }
 
     private void maybeDismissSplash() {
@@ -446,7 +519,11 @@ public class MainActivity extends Activity {
         if (s == null) return;
         splash = null;
         s.animate().alpha(0f).setDuration(350).withEndAction(new Runnable() {
-            @Override public void run() { rootFrame.removeView(s); }
+            @Override public void run() {
+                rootFrame.removeView(s);
+                for (android.animation.Animator a : splashAnims) a.cancel();
+                splashAnims.clear();
+            }
         }).start();
     }
 }

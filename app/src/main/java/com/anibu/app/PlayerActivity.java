@@ -603,7 +603,16 @@ public class PlayerActivity extends Activity {
         if (viewed || animeSlug.isEmpty() || !Session.loggedIn()) return;
         viewed = true;
         try {
-            Net.post("/stats/view", new JSONObject().put("slug", animeSlug).put("title", animeTitle).put("poster", animePoster), (r, e) -> { });
+            String ep = index >= 0 && index < slugs.length ? slugs[index] : animeSlug;
+            Net.post("/stats/view", new JSONObject().put("slug", animeSlug).put("ep", ep)
+                    .put("title", animeTitle).put("poster", animePoster), (r, e) -> {
+                if (r == null) return;
+                JSONObject rw = r.optJSONObject("reward");
+                if (rw != null && (rw.optLong("anicoin") > 0 || rw.optLong("exp") > 0)) {
+                    Ui.toast(PlayerActivity.this, "+" + rw.optLong("exp") + " EXP  +" + rw.optLong("anicoin") + " Anicoin");
+                    Session.refresh(null);
+                }
+            });
         } catch (Exception ignored) { /* stats are optional */ }
     }
 

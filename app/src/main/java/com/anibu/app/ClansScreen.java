@@ -37,7 +37,9 @@ final class ClansScreen extends Screen {
                     @Override public void run() { act.push(new CreateClanScreen(act)); }
                 }));
             } else {
-                list.addView(Rows.note(act, "Kamu ada di clan [" + Session.me.clanTag + "]."));
+                list.addView(Rows.button(act, "Clan saya [" + Session.me.clanTag + "]", new Runnable() {
+                    @Override public void run() { act.push(new ClanDetailScreen(act, Session.me.clanTag)); }
+                }));
                 list.addView(Rows.softButton(act, "Keluar dari clan", new Runnable() {
                     @Override public void run() { setClan(""); }
                 }));
@@ -120,6 +122,7 @@ final class ClansScreen extends Screen {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.bottomMargin = Ui.dp(8);
         r.setLayoutParams(lp);
+        if (!clanTag.isEmpty()) r.setOnClickListener(v -> act.push(new ClanDetailScreen(act, clanTag)));
         return r;
     }
 }

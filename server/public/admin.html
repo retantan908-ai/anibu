@@ -28,18 +28,27 @@ if(!me.role)return $app.replaceChildren(card(h('p',{},'Akun ini bukan staf Anibu
 const d=await api('POST','/admin/device',{deviceId:dev,model:navigator.userAgent.slice(0,100),platform:'web'}).catch(err);
 if(!d)return;if(!d.approved)return $app.replaceChildren(card(h('p',{},'Perangkat ini menunggu persetujuan Super Admin.'),h('p',{class:'muted'},'Kode: '+dev),btn('Periksa lagi',start,1)));panel()}
 function logout(){api('POST','/auth/logout').catch(()=>{});token='';localStorage.removeItem('anibuToken');login()}
-function panel(){const tabs=['Dashboard','Laporan'];if(rank(me.role)>=2)tabs.push('Saran','Pengguna','Clan','Pengumuman');if(me.role==='superadmin')tabs.push('Staf','Perangkat');
-const bar=h('div',{class:'tabs'}),box=h('div');const T={Dashboard:tDash,Laporan:b=>tInbox(b,'reports'),Saran:b=>tInbox(b,'suggestions'),Pengguna:tUsers,Clan:tClans,Pengumuman:tNews,Staf:tStaff,Perangkat:tDevs};
+function panel(){const tabs=['Dashboard','Terbaru','Laporan'];if(rank(me.role)>=2)tabs.push('Saran','Pengguna','Clan','Pengumuman','Hadiah','Log');tabs.push('Pengaturan');if(me.role==='superadmin')tabs.push('Staf','Perangkat');
+const bar=h('div',{class:'tabs'}),box=h('div');const T={Dashboard:tDash,Laporan:b=>tInbox(b,'reports'),Saran:b=>tInbox(b,'suggestions'),Pengguna:tUsers,Clan:tClans,Pengumuman:tNews,Terbaru:tRecent,Hadiah:tGift,Log:tLog,Pengaturan:tSet,Staf:tStaff,Perangkat:tDevs};
 const open=n=>{[...bar.children].forEach(b=>b.classList.toggle('on',b.textContent===n));box.replaceChildren();T[n](box).catch?.(err)};
 tabs.forEach(t=>bar.append(h('button',{class:'tab',onclick:()=>open(t)},t)));
 $app.replaceChildren(h('h1',{},'Anibu Admin'),h('p',{class:'muted'},me.username+' • ID '+me.numId+' • '+me.role+' '),btn('Keluar',logout,1),bar,box);open('Dashboard')}
-async function tDash(b){const c=(await api('GET','/admin/counts')).counts;for(const[k,v]of Object.entries(c))b.append(card(h('b',{},k+': '+v)))}
+async function tDash(b){const c=(await api('GET','/admin/counts')).counts;const g=h('div',{style:'display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px'});for(const[k,v]of Object.entries(c))g.append(card(h('div',{style:'font-size:26px;font-weight:800'},String(v)),h('div',{class:'muted'},k)));b.append(g);
+if(rank(me.role)>=2)b.append(btn('Bersihkan seluruh Global Chat',()=>confirm('Hapus semua pesan?')&&api('POST','/admin/chat/clear').then(()=>alert('Chat dibersihkan.'),err),1))}
+async function tRecent(b){(await api('GET','/admin/recent')).users.forEach(u=>b.append(card(h('b',{},'#'+u.numId+' '+u.username),h('div',{class:'muted'},u.email+' • online terakhir '+(u.lastSeen?new Date(u.lastSeen).toLocaleString():'-')))))}
+async function tGift(b){const t=h('input',{placeholder:'ID pengguna atau all (all khusus Super Admin)'}),c=h('input',{placeholder:'Anicoin'}),e=h('input',{placeholder:'EXP'});
+b.append(note('Kirim Anicoin / EXP.'),t,c,e,btn('Kirim hadiah',()=>api('POST','/admin/gift',{target:t.value,anicoin:+c.value||0,exp:+e.value||0}).then(j=>alert('Terkirim ke '+j.count+' pengguna.'),err)))}
+async function tLog(b){const j=await api('GET','/admin/audit');if(!j.items.length)b.append(note('Belum ada aktivitas.'));j.items.forEach(x=>b.append(card(h('b',{},x.action),h('div',{class:'muted'},x.by+' • '+new Date(x.time).toLocaleString()))))}
+async function tSet(b){const s=(await api('GET','/admin/settings')).settings,sup=me.role==='superadmin';if(!sup)b.append(note('Hanya Super Admin yang bisa mengubah pengaturan.'));
+const T=[['registerOpen','Pendaftaran akun baru'],['chatOpen','Global Chat'],['commentsOpen','Komentar episode']];
+T.forEach(([k,l])=>b.append(card(h('b',{},l+': '+(s[k]?'BUKA':'TUTUP')),sup?btn(s[k]?'Tutup':'Buka',()=>api('PUT','/admin/settings',{[k]:!s[k]}).then(()=>{b.replaceChildren();tSet(b)},err),1):'')));
+[['watchCoins','Anicoin per episode ditonton'],['watchExp','EXP per episode ditonton'],['dailyCoins','Anicoin absen harian']].forEach(([k,l])=>{const i=h('input',{value:s[k]});b.append(card(h('b',{},l),i,sup?btn('Simpan',()=>api('PUT','/admin/settings',{[k]:+i.value}).then(()=>alert('Tersimpan.'),err),1):''))})}
 async function tInbox(b,coll){const list=h('div');b.append(list);const load=async()=>{list.replaceChildren();const j=await api('GET','/admin/'+coll);if(!j.items.length)return list.append(note('Belum ada.'));
 j.items.forEach(x=>{const done=x.status==='done';list.append(card(h('b',{},(x.type?'['+x.type+'] ':'')+x.name+(done?'  ✓ selesai':'')),x.reason?h('div',{},'Yang dilaporkan: '+x.target):'',h('div',{},x.reason?'Alasan: '+x.reason:x.text),
 h('div',{class:'row'},btn(done?'Buka lagi':'Tandai selesai',()=>api('PUT','/admin/'+coll+'/'+x.id,{status:done?'open':'done'}).then(load,err),1),btn('Hapus',()=>api('DELETE','/admin/'+coll+'/'+x.id).then(load,err),1))))})};load()}
 function userCard(u,reload){const adm=rank(me.role)>=2,f={};const mk=(k,l,v)=>{f[k]=h('input',{placeholder:l,value:v??''});return h('div',{},h('span',{class:'muted'},l),f[k])};
 const c=card(h('b',{},u.username+' • '+u.email),h('div',{class:'muted'},'ID '+u.numId+' • peran: '+(u.role||'-')+' • centang: '+(u.verified?'ya':'tidak')+' • diblokir: '+(u.banned?'ya':'tidak')),
-h('div',{class:'row'},btn(u.banned?'Buka blokir':'Blokir',()=>api('PUT','/admin/users/'+u.id,{banned:!u.banned}).then(reload,err),1)));
+h('div',{class:'row'},btn(u.banned?'Buka blokir':'Blokir',()=>api('PUT','/admin/users/'+u.id,{banned:!u.banned}).then(reload,err),1),btn(u.muted?'Buka mute':'Mute 1 jam',()=>api('PUT','/admin/users/'+u.id,{muteMinutes:u.muted?0:60}).then(reload,err),1)));
 if(adm){c.append(h('div',{class:'row'},btn(u.verified?'Cabut centang':'Beri centang',()=>api('PUT','/admin/users/'+u.id,{verified:!u.verified}).then(reload,err),1)),
 mk('clanTag','Tag clan',u.clanTag),mk('exp','EXP',u.exp),mk('anicoin','Anicoin',u.anicoin),mk('points','Collection Point',u.points),mk('ob','Border eksklusif (nama file, pisah koma)',(u.ownedBorders||[]).join(', ')),
 btn('Simpan',()=>api('PUT','/admin/users/'+u.id,{clanTag:f.clanTag.value,exp:+f.exp.value,anicoin:+f.anicoin.value,points:+f.points.value,ownedBorders:f.ob.value.split(',').map(s=>s.trim()).filter(Boolean)}).then(()=>alert('Tersimpan.'),err)))}

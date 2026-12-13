@@ -157,7 +157,9 @@ public class AdminActivity extends Activity {
         addTab("Dashboard");
         addTab("Chat");
         addTab("Laporan");
-        if (isAdmin()) { addTab("Saran"); addTab("Pengguna"); addTab("Clan"); addTab("Pengumuman"); }
+        addTab("Terbaru");
+        if (isAdmin()) { addTab("Saran"); addTab("Pengguna"); addTab("Clan"); addTab("Pengumuman"); addTab("Hadiah"); addTab("Log"); }
+        addTab("Pengaturan");
         if (isSuper()) addTab("Staf & Perangkat");
         open("Dashboard");
     }
@@ -190,6 +192,10 @@ public class AdminActivity extends Activity {
         else if (name.equals("Pengguna")) tabUsers();
         else if (name.equals("Clan")) tabClans();
         else if (name.equals("Pengumuman")) tabNews();
+        else if (name.equals("Terbaru")) tabRecent();
+        else if (name.equals("Hadiah")) tabGift();
+        else if (name.equals("Log")) tabAudit();
+        else if (name.equals("Pengaturan")) tabSettings();
         else tabStaff();
     }
 
@@ -249,11 +255,107 @@ public class AdminActivity extends Activity {
             if (err != null) { content.addView(Rows.note(this, "Gagal: " + err)); return; }
             JSONObject c = res.optJSONObject("counts");
             java.util.Iterator<String> it = c.keys();
+            LinearLayout row = null;
+            int n = 0;
             while (it.hasNext()) {
                 String k = it.next();
+                if (n % 2 == 0) { row = new LinearLayout(this); content.addView(row); }
                 LinearLayout card = card();
-                card.addView(Ui.text(this, k + ": " + c.optLong(k), 15, Color.WHITE, true));
-                content.addView(card);
+                card.setGravity(Gravity.CENTER);
+                card.addView(Ui.text(this, Ui.compact(c.optLong(k)), 24, Color.WHITE, true));
+                card.addView(Ui.text(this, k, 11.5f, 0xFFD2C2F0, false));
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
+                lp.setMargins(n % 2 == 0 ? 0 : Ui.dp(4), 0, n % 2 == 0 ? Ui.dp(4) : 0, Ui.dp(8));
+                row.addView(card, lp);
+                n++;
+            }
+        });
+    }
+
+    private void tabRecent() {
+        Net.get("/admin/recent", (res, err) -> {
+            if (err != null) { content.addView(Rows.note(this, "Gagal: " + err)); return; }
+            JSONArray a = res.optJSONArray("users");
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject u = a.optJSONObject(i);
+                LinearLayout c = card();
+                c.addView(Ui.text(this, "#" + u.optLong("numId") + "  " + u.optString("username"), 14, Color.WHITE, true));
+                long seen = u.optLong("lastSeen");
+                c.addView(Ui.text(this, u.optString("email") + "  •  terakhir online " + (seen == 0 ? "-" : Ui.ago(seen)),
+                        11.5f, Ui.MUTED, false));
+                content.addView(c);
+            }
+        });
+    }
+
+    private void tabGift() {
+        content.addView(Rows.note(this, "Kirim Anicoin / EXP ke satu pengguna (isi ID angka) atau ketik \"all\" untuk semua pengguna (khusus Super Admin)."));
+        final EditText target = field("ID pengguna atau all", InputType.TYPE_CLASS_TEXT);
+        final EditText coin = field("Anicoin", InputType.TYPE_CLASS_NUMBER);
+        final EditText exp = field("EXP", InputType.TYPE_CLASS_NUMBER);
+        content.addView(target);
+        content.addView(coin);
+        content.addView(exp);
+        content.addView(Rows.button(this, "Kirim hadiah", new Runnable() {
+            @Override public void run() {
+                long a = Math.max(0, num(coin)), e = Math.max(0, num(exp));
+                String t = target.getText().toString().trim();
+                if (t.isEmpty() || (a == 0 && e == 0)) { toast("Isi target dan jumlah."); return; }
+                Net.post("/admin/gift", j("target", t, "anicoin", a, "exp", e), ok("Hadiah terkirim.", null));
+            }
+        }));
+    }
+
+    private void tabAudit() {
+        Net.get("/admin/audit", (res, err) -> {
+            if (err != null) { content.addView(Rows.note(this, "Gagal: " + err)); return; }
+            JSONArray a = res.optJSONArray("items");
+            if (a.length() == 0) content.addView(Rows.note(this, "Belum ada aktivitas."));
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject x = a.optJSONObject(i);
+                LinearLayout c = card();
+                c.addView(Ui.text(this, x.optString("action"), 12.5f, Color.WHITE, true));
+                c.addView(Ui.text(this, x.optString("by") + "  •  " + Ui.ago(x.optLong("time")), 11, Ui.MUTED, false));
+                content.addView(c);
+            }
+        });
+    }
+
+    private void tabSettings() {
+        Net.get("/admin/settings", (res, err) -> {
+            if (err != null) { content.addView(Rows.note(this, "Gagal: " + err)); return; }
+            final JSONObject st = res.optJSONObject("settings");
+            final boolean sup = isSuper();
+            if (!sup) content.addView(Rows.note(this, "Hanya Super Admin yang bisa mengubah pengaturan."));
+            String[][] toggles = {{"registerOpen", "Pendaftaran akun baru"}, {"chatOpen", "Global Chat"}, {"commentsOpen", "Komentar episode"}};
+            for (final String[] t : toggles) {
+                final boolean on = st.optBoolean(t[0], true);
+                LinearLayout c = card();
+                c.addView(Ui.text(this, t[1] + ": " + (on ? "BUKA" : "TUTUP"), 14, Color.WHITE, true));
+                if (sup) c.addView(mini(on ? "Tutup" : "Buka", new Runnable() {
+                    @Override public void run() {
+                        Net.put("/admin/settings", j(t[0], !on), ok("Tersimpan.", new Runnable() {
+                            @Override public void run() { content.removeAllViews(); tabSettings(); }
+                        }));
+                    }
+                }));
+                content.addView(c);
+            }
+            String[][] nums = {{"watchCoins", "Anicoin per episode ditonton"}, {"watchExp", "EXP per episode ditonton"}, {"dailyCoins", "Anicoin absen harian"}};
+            for (final String[] t : nums) {
+                LinearLayout c = card();
+                c.addView(Ui.text(this, t[1], 13, Color.WHITE, true));
+                final EditText e = field(t[1], InputType.TYPE_CLASS_NUMBER);
+                e.setText(String.valueOf(st.optLong(t[0])));
+                c.addView(e);
+                if (sup) c.addView(mini("Simpan", new Runnable() {
+                    @Override public void run() {
+                        long v = num(e);
+                        if (v < 0) { toast("Isi angka."); return; }
+                        Net.put("/admin/settings", j(t[0], v), ok("Tersimpan.", null));
+                    }
+                }));
+                content.addView(c);
             }
         });
     }
@@ -262,6 +364,14 @@ public class AdminActivity extends Activity {
 
     private void tabChat() {
         content.addView(Rows.note(this, "40 pesan terbaru. Hapus pesan yang melanggar, atau blokir pengirimnya dari tab Pengguna."));
+        if (isAdmin()) content.addView(Rows.softButton(this, "Bersihkan seluruh Global Chat", new Runnable() {
+            @Override public void run() {
+                new android.app.AlertDialog.Builder(AdminActivity.this).setTitle("Hapus semua pesan?")
+                        .setNegativeButton("Batal", null)
+                        .setPositiveButton("Hapus semua", (d, w) -> Net.post("/admin/chat/clear", null, ok("Chat dibersihkan.", new Runnable() {
+                            @Override public void run() { content.removeAllViews(); tabChat(); } }))).show();
+            }
+        }));
         Net.get("/chat", (res, err) -> {
             if (err != null) { content.addView(Rows.note(this, "Gagal: " + err)); return; }
             JSONArray a = res.optJSONArray("messages");
@@ -373,6 +483,9 @@ public class AdminActivity extends Activity {
                 @Override public void run() { Net.put("/admin/users/" + id, j("verified", !verified), ok("Tersimpan.", null)); }
             }));
         }
+        row.addView(mini(u.optBoolean("muted") ? "Buka mute" : "Mute 1 jam", new Runnable() {
+            @Override public void run() { Net.put("/admin/users/" + id, j("muteMinutes", u.optBoolean("muted") ? 0 : 60), ok("Tersimpan.", null)); }
+        }));
         c.addView(row);
         if (isAdmin()) {
             JSONArray ob = u.optJSONArray("ownedBorders");
