@@ -87,7 +87,20 @@ final class UserProfileScreen extends Screen {
         LinearLayout.LayoutParams lbp = new LinearLayout.LayoutParams(-1, -2);
         lbp.topMargin = Ui.dp(14);
         hero.addView(LevelBar.make(act, u.optLong("exp")), lbp);
+        LinearLayout watchStat = new LinearLayout(act);
+        watchStat.setGravity(Gravity.CENTER);
+        watchStat.setPadding(Ui.dp(14), Ui.dp(12), Ui.dp(14), Ui.dp(12));
+        watchStat.setBackground(Ui.glass(16, false));
+        watchStat.addView(new IconView(act, IconView.CLOCK, 0xFFFFB36B),
+                new LinearLayout.LayoutParams(Ui.dp(22), Ui.dp(22)));
+        long watched = u.optLong("watchMinutes");
+        TextView watchText = Ui.text(act, "Waktu nonton  " + (watched / 60) + " jam " + (watched % 60) + " menit", 13, Color.WHITE, true);
+        watchText.setPadding(Ui.dp(9), 0, 0, 0);
+        watchStat.addView(watchText);
+        LinearLayout.LayoutParams wsp = new LinearLayout.LayoutParams(-1, -2);
+        wsp.topMargin = Ui.dp(10);
         box.addView(hero);
+        box.addView(watchStat, wsp);
         Rows.gap(box, 12);
         TextView seen = Ui.text(act, "Bergabung " + Ui.ago(u.optLong("createdAt")) + "  •  online " + Ui.ago(u.optLong("lastSeen")), 11.5f, Ui.MUTED, false);
         seen.setGravity(Gravity.CENTER);
