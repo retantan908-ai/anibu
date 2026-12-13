@@ -18,7 +18,7 @@ let db = { seq: 0, nextUser: 1, users: [], sessions: {}, chat: [], comments: {},
   settings: {} };
 try { db = Object.assign(db, JSON.parse(fs.readFileSync(DB_FILE, 'utf8'))); } catch (e) { /* first run */ }
 const DEFAULTS = { registerOpen: true, chatOpen: true, commentsOpen: true, dailyCoins: 20, minCoins: 1, minExp: 2, dayCoinCap: 60, dayExpCap: 240,
-  clanPrice: 500, clanRenamePrice: 300, premiumPrice: 10000, trakteerToken: '', update: null };
+  tgToken: '', tgChatId: '', tgUser: '', backupHours: 6, clanPrice: 500, clanRenamePrice: 300, premiumPrice: 10000, trakteerToken: '', update: null };
 db.settings = Object.assign({}, DEFAULTS, db.settings || {});
 delete db.settings.watchCoins; delete db.settings.watchExp;
 db.market = db.market || []; db.donations = db.donations || [];
@@ -461,13 +461,17 @@ route('GET', '/admin/counts', (req) => { staff(req, 'moderator');
     'Saran terbuka': db.suggestions.filter((r) => r.status === 'open').length, 'Diblokir': db.users.filter((u) => u.banned).length } }; });
 route('GET', '/admin/recent', (req) => { staff(req, 'moderator'); return { ok: true, users: db.users.slice(-15).reverse().map(priv) }; });
 route('GET', '/admin/audit', (req) => { staff(req, 'admin'); return { ok: true, items: db.audit.slice(-100).reverse() }; });
-route('GET', '/admin/settings', (req) => { const me = staff(req, 'moderator'); const st = Object.assign({}, db.settings); st.trakteerToken = me.role === 'superadmin' ? st.trakteerToken : (st.trakteerToken ? '***' : ''); return { ok: true, settings: st }; });
+route('GET', '/admin/settings', (req) => { const me = staff(req, 'moderator'); const st = Object.assign({}, db.settings); st.trakteerToken = me.role === 'superadmin' ? st.trakteerToken : (st.trakteerToken ? '***' : ''); st.tgToken = st.tgToken ? '***' : ''; return { ok: true, settings: st }; });
 route('PUT', '/admin/settings', (req, p, b) => {
   const me = staff(req, 'superadmin');
   for (const k of ['registerOpen', 'chatOpen', 'commentsOpen']) if (b[k] !== undefined) db.settings[k] = !!b[k];
   for (const k of ['minCoins', 'minExp', 'dayCoinCap', 'dayExpCap', 'dailyCoins', 'clanPrice', 'clanRenamePrice', 'premiumPrice']) if (b[k] !== undefined) { const n = Math.floor(Number(b[k])); if (n >= 0 && n <= 100000) db.settings[k] = n; }
   if (b.trakteerToken !== undefined) db.settings.trakteerToken = str(b.trakteerToken, 100);
-  logA(me, 'ubah pengaturan ' + Object.keys(b).filter((k) => k !== 'trakteerToken').join(','));
+  if (b.tgToken !== undefined && b.tgToken !== '***') db.settings.tgToken = str(b.tgToken, 100);
+  if (b.tgChatId !== undefined) db.settings.tgChatId = str(b.tgChatId, 30);
+  if (b.tgUser !== undefined) db.settings.tgUser = str(b.tgUser, 40);
+  if (b.backupHours !== undefined) { const h = Math.floor(Number(b.backupHours)); if (h >= 1 && h <= 168) { db.settings.backupHours = h; scheduleBackup(); } }
+  logA(me, 'ubah pengaturan ' + Object.keys(b).filter((k) => k !== 'trakteerToken' && k !== 'tgToken').join(','));
   save();
   return { ok: true, settings: db.settings };
 });
@@ -901,6 +905,44 @@ route('GET', '/dm/:num', (req, p, b, q) => {
   if (list.length) { u.dmSeen = u.dmSeen || {}; u.dmSeen[t.id] = list[list.length - 1].id; }
   return { ok: true, user: pub(t), messages: msgs };
 });
+
+
+// ---- automatic backup to the owner's Telegram (bot token + chat id; env TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID or Admin -> Pengaturan)
+const TG = () => ({ token: process.env.TELEGRAM_BOT_TOKEN || db.settings.tgToken, chat: process.env.TELEGRAM_CHAT_ID || db.settings.tgChatId });
+let lastBackup = { time: 0, ok: null, msg: '' };
+function backupNow() {
+  return new Promise((resolve) => {
+    const { token, chat } = TG();
+    if (!token || !chat) return resolve({ ok: false, msg: 'Token bot / ID Telegram belum diisi.' });
+    const copy = Object.assign({}, db, { sessions: {} }); copy.settings = Object.assign({}, db.settings, { tgToken: '' });
+    const data = Buffer.from(JSON.stringify(copy));
+    const stamp = new Date(now() + 7 * 3600000).toISOString().slice(0, 16).replace('T', '_').replace(':', '-');
+    const bd = '----anibu' + crypto.randomBytes(8).toString('hex');
+    const part = (n, v) => '--' + bd + '\r\nContent-Disposition: form-data; name="' + n + '"\r\n\r\n' + v + '\r\n';
+    const cap = 'Backup Anibu ' + stamp + ' WIB | pengguna ' + db.users.length + (db.settings.tgUser ? ' | ' + db.settings.tgUser : '');
+    const body = Buffer.concat([Buffer.from(part('chat_id', chat) + part('caption', cap) + '--' + bd + '\r\nContent-Disposition: form-data; name="document"; filename="anibu-db-' + stamp + '.json"\r\nContent-Type: application/json\r\n\r\n'),
+      data, Buffer.from('\r\n--' + bd + '--\r\n')]);
+    const rq = require('https').request({ host: 'api.telegram.org', path: '/bot' + token + '/sendDocument', method: 'POST', timeout: 30000,
+      headers: { 'Content-Type': 'multipart/form-data; boundary=' + bd, 'Content-Length': body.length } }, (r) => {
+      let d = ''; r.on('data', (c) => { if (d.length < 5000) d += c; });
+      r.on('end', () => { let ok = false, msg = 'Gagal (' + r.statusCode + ')'; try { const j = JSON.parse(d); ok = !!j.ok; msg = ok ? 'Terkirim' : String(j.description || msg).slice(0, 120); } catch (e) {}
+        lastBackup = { time: now(), ok, msg }; resolve(lastBackup); });
+    });
+    rq.on('error', (e) => { lastBackup = { time: now(), ok: false, msg: 'Jaringan: ' + e.code }; resolve(lastBackup); });
+    rq.on('timeout', () => rq.destroy(new Error('timeout')));
+    rq.end(body);
+  });
+}
+let backupTimer = null;
+function scheduleBackup() {
+  if (backupTimer) clearInterval(backupTimer);
+  backupTimer = setInterval(() => { const t = TG(); if (t.token && t.chat) backupNow(); }, Math.max(1, db.settings.backupHours) * 3600000);
+  backupTimer.unref();
+}
+scheduleBackup();
+setTimeout(() => { const t = TG(); if (t.token && t.chat) backupNow(); }, 60000).unref();
+route('POST', '/admin/backup', async (req) => { const me = staff(req, 'superadmin'); const r = await backupNow(); logA(me, 'backup manual: ' + r.msg); return { ok: r.ok, msg: r.msg, last: lastBackup }; });
+route('GET', '/admin/backup', (req) => { staff(req, 'superadmin'); return { ok: true, last: lastBackup }; });
 
 
 // ---- Google sign-in (verifies the ID token with Google; set GOOGLE_CLIENT_ID to your *Web* OAuth client id)

@@ -485,7 +485,7 @@ public class AdminActivity extends Activity {
                 content.addView(c);
             }
             String[][] nums = {{"minCoins", "Anicoin per menit nonton"}, {"minExp", "EXP per menit nonton"}, {"dayCoinCap", "Batas Anicoin nonton per hari"},
-                    {"dayExpCap", "Batas EXP nonton per hari"}, {"dailyCoins", "Anicoin absen harian"}, {"clanPrice", "Harga membuat clan (Anicoin)"},
+                    {"dayExpCap", "Batas EXP nonton per hari"}, {"dailyCoins", "Anicoin absen harian"}, {"clanPrice", "Harga membuat clan (Anicoin)"}, {"clanRenamePrice", "Harga ganti nama / tag clan (Anicoin)"}, {"backupHours", "Backup otomatis tiap berapa jam"},
                     {"premiumPrice", "Donasi minimal untuk Premium 30 hari (Rp)"}};
             for (final String[] t : nums) {
                 LinearLayout c = card();
@@ -513,6 +513,32 @@ public class AdminActivity extends Activity {
                     @Override public void run() { Net.put("/admin/settings", j("trakteerToken", tk.getText().toString().trim()), ok("Tersimpan.", null)); }
                 }));
                 content.addView(c);
+                LinearLayout tg = card();
+                tg.addView(Ui.text(this, "Backup otomatis ke Telegram", 13, Color.WHITE, true));
+                tg.addView(Ui.text(this, "Isi token bot (dari @BotFather), ID Telegram kamu (angka) dan username. Jangan lupa tekan Start di bot kamu dulu.", 11, Ui.MUTED, false));
+                final EditText tgTok = field("Token bot (kosongkan jika tidak diubah)", InputType.TYPE_CLASS_TEXT);
+                final EditText tgId = field("ID Telegram owner", InputType.TYPE_CLASS_TEXT);
+                final EditText tgUsr = field("Username Telegram owner", InputType.TYPE_CLASS_TEXT);
+                tgId.setText(st.optString("tgChatId"));
+                tgUsr.setText(st.optString("tgUser"));
+                tg.addView(tgTok);
+                tg.addView(tgId);
+                tg.addView(tgUsr);
+                LinearLayout tgRow = new LinearLayout(this);
+                tgRow.addView(mini("Simpan", new Runnable() {
+                    @Override public void run() {
+                        JSONObject o = j("tgChatId", tgId.getText().toString().trim(), "tgUser", tgUsr.getText().toString().trim());
+                        try { if (!tgTok.getText().toString().trim().isEmpty()) o.put("tgToken", tgTok.getText().toString().trim()); } catch (Exception ignored) { }
+                        Net.put("/admin/settings", o, ok("Tersimpan.", null));
+                    }
+                }));
+                tgRow.addView(mini("Backup sekarang", new Runnable() {
+                    @Override public void run() {
+                        Net.post("/admin/backup", null, (r2, e2) -> toast(e2 != null ? e2 : r2.optString("msg")));
+                    }
+                }));
+                tg.addView(tgRow);
+                content.addView(tg);
                 content.addView(Rows.softButton(this, "Ubah alamat server (perangkat ini)", new Runnable() {
                     @Override public void run() { ServerDialog.show(AdminActivity.this, null); }
                 }));

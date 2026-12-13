@@ -44,3 +44,9 @@ Salin `data/db.json` (File Manager → download). Untuk memulihkan, taruh kembal
 ## Trakteer
 Di Trakteer → Integrasi → Webhook: URL `http://IP:PORT/webhook/trakteer`, lalu isi tokennya di Admin → Pengaturan.
 Donatur menulis `ID <angka>` di pesan agar tercatat di akunnya.
+
+## Backup otomatis ke Telegram
+Server mengirim file `db.json` (tanpa sesi login) ke Telegram owner tiap 6 jam (dan 1 menit setelah start).
+Isi lewat Admin → Pengaturan → "Backup otomatis ke Telegram" (token bot dari @BotFather, ID angka owner, username),
+atau lewat env `TELEGRAM_BOT_TOKEN` dan `TELEGRAM_CHAT_ID`. Tekan Start di bot dulu supaya bot boleh mengirim pesan.
+Foto upload Market (`data/uploads`) tidak ikut terkirim; salin folder itu manual kalau mau.
