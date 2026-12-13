@@ -143,7 +143,7 @@ final class ProfileScreen extends Screen {
         LinearLayout g2 = new LinearLayout(act);
         g2.addView(tile(IconView.STAR, "Pangkat", 0xFF2E9CCB, () -> act.push(new RankScreen(act))), tileLp());
         g2.addView(tile(IconView.BOOKMARK, "Tersimpan", 0xFF3FA66B, () -> act.push(new SavedScreen(act))), tileLp());
-        g2.addView(tile(IconView.HEART, "Donatur", 0xFFE0508F, () -> act.push(new DonorsScreen(act))), tileLp());
+        g2.addView(tile(IconView.TROPHY, "Peringkat", 0xFFE0508F, () -> act.push(new LeaderboardScreen(act))), tileLp());
         box.addView(g2);
         Rows.gap(box, 8);
 
