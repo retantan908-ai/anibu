@@ -597,19 +597,19 @@ public class PlayerActivity extends Activity {
     private final class EpisodeNav extends androidx.media3.common.ForwardingPlayer {
         EpisodeNav(Player p) { super(p); }
 
-        private boolean hasNext() { return index + 1 < slugs.length; }
-        private boolean hasPrev() { return index > 0; }
+        private boolean epNext() { return index + 1 < slugs.length; }
+        private boolean epPrev() { return index > 0; }
 
         @Override public Player.Commands getAvailableCommands() {
             Player.Commands.Builder b = super.getAvailableCommands().buildUpon();
-            if (hasNext()) { b.add(Player.COMMAND_SEEK_TO_NEXT); b.add(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM); }
-            if (hasPrev()) { b.add(Player.COMMAND_SEEK_TO_PREVIOUS); b.add(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM); }
+            if (epNext()) { b.add(Player.COMMAND_SEEK_TO_NEXT); b.add(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM); }
+            if (epPrev()) { b.add(Player.COMMAND_SEEK_TO_PREVIOUS); b.add(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM); }
             return b.build();
         }
 
         @Override public boolean isCommandAvailable(int command) { return getAvailableCommands().contains(command); }
-        @Override public boolean hasNextMediaItem() { return hasNext(); }
-        @Override public boolean hasPreviousMediaItem() { return hasPrev(); }
+        @Override public boolean hasNextMediaItem() { return epNext(); }
+        @Override public boolean hasPreviousMediaItem() { return epPrev(); }
         @Override public void seekToNext() { go(1); }
         @Override public void seekToNextMediaItem() { go(1); }
         @Override public void seekToPrevious() { go(-1); }
