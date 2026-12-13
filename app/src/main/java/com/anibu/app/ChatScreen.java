@@ -121,10 +121,11 @@ final class ChatScreen extends Screen {
         long now = System.currentTimeMillis();
         if (now - lastSend < 1500) { Ui.toast(act, "Pelan-pelan ya, jangan spam."); return; }
         lastSend = now;
+        String replyTo = replyBar.id();
         input.setText("");
         replyBar.clear();
         try {
-            Net.post("/chat", new org.json.JSONObject().put("text", text).put("replyTo", replyBar.id()), (res, err) -> {
+            Net.post("/chat", new org.json.JSONObject().put("text", text).put("replyTo", replyTo), (res, err) -> {
                 if (err != null) Ui.toast(act, "Pesan gagal dikirim: " + err);
                 else ChatRepo.fetch();
             });
