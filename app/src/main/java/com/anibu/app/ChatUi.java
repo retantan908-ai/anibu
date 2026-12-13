@@ -3,6 +3,10 @@ package com.anibu.app;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.graphics.Color;
+import android.text.SpannableString;
+import android.text.TextPaint;
+import android.text.style.ClickableSpan;
+import android.text.method.LinkMovementMethod;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.ImageView;
@@ -83,6 +87,28 @@ final class ChatUi {
         if (!text.isEmpty()) {
             TextView body = Ui.text(act, text, 14, Color.WHITE, false);
             body.setMaxWidth(Ui.dp(250));
+            java.util.regex.Matcher tags = java.util.regex.Pattern
+                    .compile("(?<![A-Za-z0-9_])@([0-9]{1,9})").matcher(text);
+            if (tags.find()) {
+                SpannableString styled = new SpannableString(text);
+                do {
+                    final long userNum;
+                    try { userNum = Long.parseLong(tags.group(1)); } catch (NumberFormatException ex) { continue; }
+                    styled.setSpan(new ClickableSpan() {
+                        @Override public void onClick(View widget) {
+                            if (userNum > 0) act.push(new UserProfileScreen(act, userNum));
+                        }
+                        @Override public void updateDrawState(TextPaint paint) {
+                            paint.setColor(0xFF70C8FF);
+                            paint.setUnderlineText(false);
+                            paint.setFakeBoldText(true);
+                        }
+                    }, tags.start(), tags.end(), SpannableString.SPAN_EXCLUSIVE_EXCLUSIVE);
+                } while (tags.find());
+                body.setText(styled);
+                body.setMovementMethod(LinkMovementMethod.getInstance());
+                body.setHighlightColor(Color.TRANSPARENT);
+            }
             b.addView(body);
         }
         String st = m.optString("sticker");
