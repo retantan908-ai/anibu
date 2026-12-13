@@ -159,7 +159,7 @@ public class AdminActivity extends Activity {
         addTab("Laporan");
         addTab("Terbaru");
         addTab("Market");
-        if (isAdmin()) { addTab("Saran"); addTab("Pengguna"); addTab("Clan"); addTab("Pengumuman"); addTab("Hadiah"); addTab("Log"); }
+        if (isAdmin()) { addTab("Saran"); addTab("Pengguna"); addTab("Clan"); addTab("Pengumuman"); addTab("Hadiah"); addTab("Donatur"); addTab("Log"); }
         addTab("Pengaturan");
         if (isSuper()) addTab("Update");
         if (isSuper()) addTab("Staf & Perangkat");
@@ -203,6 +203,7 @@ public class AdminActivity extends Activity {
         else if (name.equals("Market")) tabMarket();
         else if (name.equals("Update")) tabUpdate();
         else if (name.equals("Hadiah")) tabGift();
+        else if (name.equals("Donatur")) tabDonors();
         else if (name.equals("Log")) tabAudit();
         else if (name.equals("Pengaturan")) tabSettings();
         else tabStaff();
@@ -315,8 +316,74 @@ public class AdminActivity extends Activity {
         }));
     }
 
+    private void tabDonors() {
+        content.addView(Rows.note(this, "Cari ID pengguna, lalu ubah total donasinya di Top Donatur."));
+        final EditText id = field("ID pengguna (angka)", InputType.TYPE_CLASS_NUMBER);
+        final LinearLayout result = new LinearLayout(this);
+        result.setOrientation(LinearLayout.VERTICAL);
+        content.addView(id);
+        content.addView(Rows.button(this, "Cari", new Runnable() {
+            @Override public void run() {
+                final String n = id.getText().toString().trim();
+                if (n.isEmpty()) { toast("Isi ID dulu."); return; }
+                result.removeAllViews();
+                Net.get("/admin/donors/" + n, (res, err) -> {
+                    if (err != null) { toast(err); return; }
+                    JSONObject u = res.optJSONObject("user");
+                    LinearLayout c = card();
+                    c.addView(Ui.text(this, "#" + u.optLong("numId") + "  " + u.optString("username"), 14, Color.WHITE, true));
+                    c.addView(Ui.text(this, "Total donasi sekarang: Rp " + res.optLong("total"), 12, Ui.MUTED, false));
+                    final EditText total = field("Total baru (Rp)", InputType.TYPE_CLASS_NUMBER);
+                    total.setText(String.valueOf(res.optLong("total")));
+                    c.addView(total);
+                    c.addView(mini("Simpan total", new Runnable() {
+                        @Override public void run() {
+                            long v = num(total);
+                            if (v < 0) { toast("Nominal tidak valid."); return; }
+                            Net.put("/admin/donors/" + n, j("total", v), ok("Total donasi diubah.", null));
+                        }
+                    }));
+                    result.addView(c);
+                });
+            }
+        }));
+        content.addView(result);
+        content.addView(Ui.text(this, "Donasi QRIS menunggu", 14, Color.WHITE, true));
+        final LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        content.addView(list);
+        loadQris(list);
+    }
+
+    private void loadQris(final LinearLayout list) {
+        list.removeAllViews();
+        Net.get("/admin/qris", (res, err) -> {
+            if (err != null) { list.addView(Rows.note(this, "Gagal: " + err)); return; }
+            JSONArray a = res.optJSONArray("items");
+            int shown = 0;
+            for (int i = 0; i < a.length(); i++) {
+                final JSONObject d = a.optJSONObject(i);
+                if (!"pending".equals(d.optString("status"))) continue;
+                shown++;
+                LinearLayout c = card();
+                c.addView(Ui.text(this, "#" + d.optLong("numId") + "  " + d.optString("name") + "  -  Rp " + d.optLong("amount"), 14, Color.WHITE, true));
+                c.addView(Ui.text(this, Ui.ago(d.optLong("time")), 11.5f, Ui.MUTED, false));
+                LinearLayout row = new LinearLayout(this);
+                row.addView(mini("ACC", new Runnable() {
+                    @Override public void run() { Net.put("/admin/qris/" + d.optLong("id"), j("status", "approved"), ok("Di-ACC.", new Runnable() { @Override public void run() { loadQris(list); } })); }
+                }));
+                row.addView(mini("Tolak", new Runnable() {
+                    @Override public void run() { Net.put("/admin/qris/" + d.optLong("id"), j("status", "rejected"), ok("Ditolak.", new Runnable() { @Override public void run() { loadQris(list); } })); }
+                }));
+                c.addView(row);
+                list.addView(c);
+            }
+            if (shown == 0) list.addView(Rows.note(this, "Tidak ada donasi QRIS yang menunggu."));
+        });
+    }
+
     private void tabMarket() {
-        content.addView(Rows.note(this, "Upload file gambar (PNG/GIF/WebP, maks 450 KB) lalu isi nama dan harga. Border dan efek nama hanya Admin ke atas; badge dan stiker boleh moderator."));
+        content.addView(Rows.note(this, "Upload file gambar (PNG/GIF/WebP/JPG, maks 2,5 MB) lalu isi nama dan harga. Border dan efek nama hanya Admin ke atas; badge dan stiker boleh moderator."));
         for (int i = 0; i < Upload.TYPES.length; i++) {
             final String t = Upload.TYPES[i];
             if (!Upload.allowed(t)) continue;

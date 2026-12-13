@@ -18,10 +18,11 @@ let db = { seq: 0, nextUser: 1, users: [], sessions: {}, chat: [], comments: {},
   settings: {} };
 try { db = Object.assign(db, JSON.parse(fs.readFileSync(DB_FILE, 'utf8'))); } catch (e) { /* first run */ }
 const DEFAULTS = { registerOpen: true, chatOpen: true, commentsOpen: true, dailyCoins: 20, minCoins: 1, minExp: 2, dayCoinCap: 60, dayExpCap: 240,
-  clanPrice: 500, premiumPrice: 10000, trakteerToken: '', update: null };
+  clanPrice: 500, clanRenamePrice: 300, premiumPrice: 10000, trakteerToken: '', update: null };
 db.settings = Object.assign({}, DEFAULTS, db.settings || {});
 delete db.settings.watchCoins; delete db.settings.watchExp;
 db.market = db.market || []; db.donations = db.donations || [];
+db.qris = db.qris || []; db.dm = db.dm || {}; db.hidden = db.hidden || []; db.bannedHw = db.bannedHw || [];
 const UPLOADS = path.join(DATA_DIR, 'uploads'); fs.mkdirSync(UPLOADS, { recursive: true });
 db.clanChat = db.clanChat || {}; db.audit = db.audit || [];
 let saveTimer = null;
@@ -80,11 +81,17 @@ const priv = (u) => Object.assign(deco(u), { premiumUntil: u.premiumUntil || 0, 
   points: u.points || 0, verified: !!u.verified, banned: !!u.banned, role: u.role || '', createdAt: u.createdAt });
 function newToken(uid) { const t = crypto.randomBytes(32).toString('hex'); db.sessions[t] = { uid, at: now() }; save(); return t; }
 
+function hwCheck(req, u) {
+  const hw = str(req.headers['x-hw'], 64);
+  if (hw && db.bannedHw.includes(hw)) throw deny('Perangkat ini diblokir.');
+  if (u && hw && u.hw !== hw) { u.hw = hw; }
+}
 function auth(req, required = true) {
   const m = /^Bearer (\w+)$/.exec(req.headers.authorization || '');
   const s = m && db.sessions[m[1]];
   if (s && now() - s.at > 90 * 86400000) { delete db.sessions[m[1]]; return auth(req, required); }
   const u = s && userById(s.uid);
+  hwCheck(req, u);
   if (!u) { if (required) throw new HttpError(401, 'Silakan masuk dulu.'); return null; }
   u.lastSeen = now();
   return u;
@@ -115,6 +122,7 @@ const route = (method, pattern, fn) => routes.push({ method, re: new RegExp('^' 
 route('GET', '/health', () => ({ ok: true, name: 'anibu', users: db.users.length, time: now() }));
 
 route('POST', '/auth/register', (req, p, b) => {
+  hwCheck(req);
   throttle('reg:' + req.ip, 8, 3600000);
   if (!db.settings.registerOpen && db.nextUser > 1) throw deny('Pendaftaran akun baru sedang ditutup.');
   if (db.nextUser > 1 && process.env.ALLOW_EMAIL_SIGNUP !== '1') throw deny('Daftar lewat akun Google ya.');
@@ -132,6 +140,7 @@ route('POST', '/auth/register', (req, p, b) => {
   return { ok: true, token, user: priv(u) };
 });
 route('POST', '/auth/login', (req, p, b) => {
+  hwCheck(req);
   const email = str(b.email, 120).toLowerCase();
   throttle('login:' + req.ip, 20, 600000); throttle('login:' + email, 8, 600000);
   const u = db.users.find((x) => x.email === email || x.username.toLowerCase() === email);
@@ -184,7 +193,9 @@ route('GET', '/profiles', (req, p, b, q) => {
 // chat
 const decoMsg = (m) => { const u = userById(m.uid); return u ? Object.assign({}, m, { numId: u.numId, verified: !!u.verified, clan: u.clanTag || m.clan || '', name: u.username }, deco(u)) : m; };
 const chatOut = () => db.chat.slice(-60).map(decoMsg);
-route('GET', '/chat', (req) => { auth(req); return { ok: true, messages: chatOut() }; });
+const replyOf = (list, id) => { const m = id && list.find((x) => x.id === Number(id)); return m ? { id: m.id, name: (userById(m.uid) || {}).username || m.name, text: m.sticker ? '[stiker]' : String(m.text || '').slice(0, 60) } : undefined; };
+const after = (list, q) => { const a = Number(q && q.get('after')) || 0; return a ? list.filter((m) => m.id > a) : list.slice(-60); };
+route('GET', '/chat', (req, p, b, q) => { auth(req); return { ok: true, messages: after(db.chat, q).slice(-60).map(decoMsg) }; });
 route('POST', '/chat', (req, p, b) => {
   const u = auth(req); notBanned(u);
   if (!db.settings.chatOpen && !u.role) throw deny('Chat sedang ditutup.');
@@ -200,7 +211,7 @@ route('POST', '/chat', (req, p, b) => {
   if (!text && !sticker) throw bad('Pesan kosong.');
   throttle('chat:' + u.id, 3, 4000);
   addMission(u, 'chat', 1);
-  const m = { id: nid(), uid: u.id, name: u.username, clan: u.clanTag || '', text, sticker, time: now() };
+  const m = { id: nid(), uid: u.id, name: u.username, clan: u.clanTag || '', text, sticker, time: now(), reply: replyOf(db.chat, b.replyTo) };
   db.chat.push(m); if (db.chat.length > 500) db.chat.splice(0, db.chat.length - 500);
   save();
   return { ok: true, message: m };
@@ -238,6 +249,8 @@ route('DELETE', '/comments/:ep/:id', (req, p) => {
 
 // clans
 const clanOut = (c) => Object.assign({}, c, { level: clanLevel(c.points), members: db.users.filter((u) => u.clanTag === c.tag).length, donors: undefined });
+const CROLES = ['executive', 'commander', 'vice'];
+const crank = (c, uid) => (uid === c.ownerUid ? 4 : CROLES.indexOf((c.roles || {})[uid]) + 1);
 const clanOf = (tag) => db.clans.find((c) => c.tag === String(tag).toUpperCase());
 function leaveClan(u) {
   const c = clanOf(u.clanTag);
@@ -246,17 +259,18 @@ function leaveClan(u) {
   const rest = db.users.filter((x) => x.clanTag === c.tag);
   if (!rest.length) { db.clans = db.clans.filter((x) => x !== c); delete db.clanChat[c.tag]; return; }
   if (c.ownerUid === u.id) {
-    rest.sort((x, y) => ((c.donors || {})[y.id] || 0) - ((c.donors || {})[x.id] || 0));
-    c.ownerUid = rest[0].id; c.ownerName = rest[0].username;
+    rest.sort((x, y) => (crank(c, y.id) - crank(c, x.id)) || (((c.donors || {})[y.id] || 0) - ((c.donors || {})[x.id] || 0)));
+    c.ownerUid = rest[0].id; c.ownerName = rest[0].username; if (c.roles) delete c.roles[rest[0].id];
   }
+  if (c.roles) delete c.roles[u.id];
 }
 route('GET', '/clans', () => ({ ok: true, clans: db.clans.map(clanOut).sort((a, b) => b.points - a.points || b.members - a.members).slice(0, 50) }));
 route('GET', '/clans/:tag', (req, p) => {
   auth(req);
   const c = clanOf(p.tag);
   if (!c) throw nf('Clan tidak ada.');
-  const members = db.users.filter((u) => u.clanTag === c.tag).map((u) => Object.assign(pub(u), { owner: u.id === c.ownerUid, donated: (c.donors || {})[u.id] || 0, level: 1 + Math.floor((u.exp || 0) / 300) }))
-    .sort((a, b) => (b.owner - a.owner) || b.donated - a.donated);
+  const members = db.users.filter((u) => u.clanTag === c.tag).map((u) => Object.assign(pub(u), { owner: u.id === c.ownerUid, croleRank: crank(c, u.id), crole: u.id === c.ownerUid ? 'president' : ((c.roles || {})[u.id] || ''), donated: (c.donors || {})[u.id] || 0, level: 1 + Math.floor((u.exp || 0) / 300) }))
+    .sort((a, b) => (b.croleRank - a.croleRank) || b.donated - a.donated);
   return { ok: true, clan: clanOut(c), members };
 });
 route('POST', '/clans', (req, p, b) => {
@@ -298,21 +312,55 @@ route('POST', '/clans/donate', (req, p, b) => {
 });
 route('POST', '/clans/edit', (req, p, b) => {
   const u = auth(req), c = clanOf(u.clanTag);
-  if (!c || c.ownerUid !== u.id) throw deny('Hanya ketua clan.');
+  if (!c || crank(c, u.id) < 3) throw deny('Hanya Presiden atau Vice President.');
   if (b.desc !== undefined) c.desc = str(b.desc, 120);
-  if (b.name !== undefined) { const n = str(b.name, 24); if (n.length < 3) throw bad('Nama clan minimal 3 karakter.'); c.name = n; }
   if (b.photo !== undefined) { if (typeof b.photo !== 'string' || b.photo.length > 60000) throw bad('Foto terlalu besar.'); c.photo = b.photo; }
   save();
   return { ok: true, clan: clanOut(c) };
+});
+route('POST', '/clans/rename', (req, p, b) => {
+  const u = auth(req); notBanned(u);
+  const c = clanOf(u.clanTag);
+  if (!c || c.ownerUid !== u.id) throw deny('Hanya Presiden clan.');
+  const name = b.name !== undefined ? str(b.name, 24) : c.name, tag = b.tag !== undefined ? str(b.tag, 6).toUpperCase() : c.tag;
+  if (name.length < 3) throw bad('Nama clan minimal 3 karakter.');
+  if (!/^[A-Z0-9]{2,6}$/.test(tag)) throw bad('Tag harus 2–6 huruf/angka.');
+  const nameCh = name !== c.name, tagCh = tag !== c.tag;
+  if (!nameCh && !tagCh) throw bad('Tidak ada yang diubah.');
+  if (tagCh && db.clans.some((x) => x.tag === tag)) throw bad('Tag sudah dipakai clan lain.');
+  const price = ((nameCh ? 1 : 0) + (tagCh ? 1 : 0)) * db.settings.clanRenamePrice;
+  if ((u.anicoin || 0) < price) throw bad('Butuh ' + price + ' Anicoin. Koinmu ' + (u.anicoin || 0) + '.');
+  u.anicoin -= price; c.name = name;
+  if (tagCh) {
+    db.users.forEach((x) => { if (x.clanTag === c.tag) x.clanTag = tag; });
+    if (db.clanChat[c.tag]) { db.clanChat[tag] = db.clanChat[c.tag]; delete db.clanChat[c.tag]; }
+    c.tag = tag;
+  }
+  save();
+  return { ok: true, user: priv(u), clan: clanOut(c) };
+});
+route('POST', '/clans/role', (req, p, b) => {
+  const u = auth(req), c = clanOf(u.clanTag), t = userById(str(b.uid, 40)), role = str(b.role, 12);
+  if (!c || !t || t.clanTag !== c.tag) throw nf();
+  const me = crank(c, u.id), want = role ? CROLES.indexOf(role) + 1 : 0;
+  if (role && !want) throw bad('Jabatan tidak dikenal.');
+  if (me < 3 || crank(c, t.id) >= me || want >= me) throw deny('Jabatanmu belum cukup.');
+  c.roles = c.roles || {};
+  if (role === 'vice' && Object.values(c.roles).filter((r) => r === 'vice').length >= 2 && c.roles[t.id] !== 'vice') throw bad('Maksimal 2 Vice President.');
+  if (role) c.roles[t.id] = role; else delete c.roles[t.id];
+  save();
+  return { ok: true };
 });
 route('POST', '/clans/kick', (req, p, b) => {
   const u = auth(req), t = userById(str(b.uid, 40));
   if (!t) throw nf();
   const c = clanOf(t.clanTag);
   if (!c) throw bad('Dia tidak punya clan.');
-  if (!(c.ownerUid === u.id || rank(u.role) >= 2)) throw deny('Hanya ketua clan atau admin.');
-  if (t.id === c.ownerUid) throw deny('Ketua tidak bisa dikeluarkan.');
-  t.clanTag = ''; if (rank(u.role) >= 2 && c.ownerUid !== u.id) logA(u, 'kick ' + t.username + ' dari [' + c.tag + ']');
+  if (t.id === c.ownerUid) throw deny('Presiden tidak bisa dikeluarkan.');
+  const staffKick = rank(u.role) >= 2;
+  if (!staffKick && !(u.clanTag === c.tag && crank(c, u.id) >= 2 && crank(c, u.id) > crank(c, t.id))) throw deny('Jabatanmu belum cukup untuk mengeluarkan dia.');
+  if (c.roles) delete c.roles[t.id];
+  t.clanTag = ''; if (staffKick && c.ownerUid !== u.id) logA(u, 'kick ' + t.username + ' dari [' + c.tag + ']');
   save();
   return { ok: true };
 });
@@ -325,10 +373,10 @@ route('DELETE', '/clans/:tag', (req, p) => {
   save();
   return { ok: true };
 });
-route('GET', '/clanchat', (req) => {
+route('GET', '/clanchat', (req, p, b, q) => {
   const u = auth(req);
   if (!u.clanTag) throw bad('Kamu belum punya clan.');
-  return { ok: true, tag: u.clanTag, messages: (db.clanChat[u.clanTag] || []).slice(-60).map(decoMsg) };
+  return { ok: true, tag: u.clanTag, messages: after(db.clanChat[u.clanTag] || [], q).slice(-60).map(decoMsg) };
 });
 route('POST', '/clanchat', (req, p, b) => {
   const u = auth(req); notBanned(u);
@@ -338,7 +386,7 @@ route('POST', '/clanchat', (req, p, b) => {
   throttle('cchat:' + u.id, 3, 4000);
   const list = (db.clanChat[u.clanTag] = db.clanChat[u.clanTag] || []);
   addMission(u, 'chat', 0);
-  list.push({ id: nid(), uid: u.id, name: u.username, clan: u.clanTag, text, time: now() });
+  list.push({ id: nid(), uid: u.id, name: u.username, clan: u.clanTag, text, time: now(), reply: replyOf(list, b.replyTo) });
   if (list.length > 300) list.splice(0, list.length - 300);
   save();
   return { ok: true };
@@ -417,7 +465,7 @@ route('GET', '/admin/settings', (req) => { const me = staff(req, 'moderator'); c
 route('PUT', '/admin/settings', (req, p, b) => {
   const me = staff(req, 'superadmin');
   for (const k of ['registerOpen', 'chatOpen', 'commentsOpen']) if (b[k] !== undefined) db.settings[k] = !!b[k];
-  for (const k of ['minCoins', 'minExp', 'dayCoinCap', 'dayExpCap', 'dailyCoins', 'clanPrice', 'premiumPrice']) if (b[k] !== undefined) { const n = Math.floor(Number(b[k])); if (n >= 0 && n <= 100000) db.settings[k] = n; }
+  for (const k of ['minCoins', 'minExp', 'dayCoinCap', 'dayExpCap', 'dailyCoins', 'clanPrice', 'clanRenamePrice', 'premiumPrice']) if (b[k] !== undefined) { const n = Math.floor(Number(b[k])); if (n >= 0 && n <= 100000) db.settings[k] = n; }
   if (b.trakteerToken !== undefined) db.settings.trakteerToken = str(b.trakteerToken, 100);
   logA(me, 'ubah pengaturan ' + Object.keys(b).filter((k) => k !== 'trakteerToken').join(','));
   save();
@@ -604,7 +652,7 @@ route('POST', '/market/items', (req, p, b) => {
   if (type === 'nameFx') { if (!FX.includes(b.fx)) throw bad('Efek tidak dikenal.'); it.fx = b.fx; }
   else {
     const buf = Buffer.from(String(b.data || ''), 'base64');
-    if (buf.length < 100 || buf.length > 450000) throw bad('Ukuran file harus di bawah 450 KB.');
+    if (buf.length < 100 || buf.length > 2621440) throw bad('Ukuran file maksimal 2,5 MB.');
     let ext = '';
     if (buf.slice(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) ext = 'png';
     else if (buf.slice(0, 3).toString('latin1') === 'GIF') ext = 'gif';
@@ -702,14 +750,156 @@ route('GET', '/donors', (req) => {
   auth(req, false);
   const by = new Map();
   for (const d of db.donations) { const k = d.numId ? 'n' + d.numId : 'x' + d.name.toLowerCase(); const e = by.get(k) || { name: d.name, numId: d.numId, total: 0 }; e.total += d.amount; by.set(k, e); }
-  const top = [...by.values()].map((e) => { const u = e.numId && db.users.find((x) => x.numId === e.numId); return u ? Object.assign({}, e, { name: u.username, user: pub(u) }) : e; })
+  for (const u of db.users) if (u.donorAdj) { const k = 'n' + u.numId; const e = by.get(k) || { name: u.username, numId: u.numId, total: 0 }; e.total += u.donorAdj; by.set(k, e); }
+  const top = [...by.values()].filter((e) => e.total > 0).map((e) => { const u = e.numId && db.users.find((x) => x.numId === e.numId); return u ? Object.assign({}, e, { name: u.username, user: pub(u) }) : e; })
     .sort((a, b) => b.total - a.total).slice(0, 10);
   return { ok: true, link: TRAKTEER_URL, top, recent: db.donations.slice(-8).reverse().map((d) => ({ name: d.name, amount: d.amount, msg: d.msg, time: d.time })) };
 });
+const donorTotal = (u) => db.donations.filter((d) => d.numId === u.numId).reduce((n, d) => n + d.amount, 0) + (u.donorAdj || 0);
+route('GET', '/admin/donors/:num', (req, p) => {
+  staff(req, 'admin');
+  const u = db.users.find((x) => String(x.numId) === p.num);
+  if (!u) throw nf('ID pengguna tidak ada.');
+  return { ok: true, user: pub(u), total: donorTotal(u) };
+});
+route('PUT', '/admin/donors/:num', (req, p, b) => {
+  const me = staff(req, 'admin'), u = db.users.find((x) => String(x.numId) === p.num);
+  if (!u) throw nf('ID pengguna tidak ada.');
+  const n = Math.floor(Number(b.total));
+  if (!(n >= 0 && n <= 1e10)) throw bad('Nominal tidak valid.');
+  u.donorAdj = (u.donorAdj || 0) + (n - donorTotal(u));
+  logA(me, 'ubah total donasi #' + u.numId + ' jadi Rp' + n); save();
+  return { ok: true, total: donorTotal(u) };
+});
 route('POST', '/admin/donations', (req, p, b) => {
-  const me = staff(req, 'superadmin');
+  const me = staff(req, 'admin');
   const d = addDonation(b.name, Number(b.amount), Math.floor(Number(b.numId)) || 0, b.msg, '');
   logA(me, 'catat donasi ' + (d ? d.amount : 0)); return { ok: true };
+});
+
+
+// ---- ban / delete accounts, hide anime
+route('POST', '/admin/users/:id/ban', (req, p, b) => {
+  const me = staff(req, 'admin'), u = userById(p.id);
+  if (!u) throw nf();
+  if (u.numId === 1 || (rank(u.role) >= rank(me.role) && u.id !== me.id)) throw deny('Akun ini tidak bisa diblokir.');
+  const mode = b.mode;
+  if (mode === 'device') {
+    if (!u.hw) throw bad('Perangkat pengguna ini belum tercatat (dia belum membuka versi app terbaru).');
+    if (!db.bannedHw.includes(u.hw)) db.bannedHw.push(u.hw);
+    u.banned = true; for (const t of Object.keys(db.sessions)) if (db.sessions[t].uid === u.id) delete db.sessions[t];
+    logA(me, 'blokir perangkat #' + u.numId + ' (' + u.username + ')');
+  } else if (mode === 'unban') {
+    u.banned = false; if (u.hw) db.bannedHw = db.bannedHw.filter((x) => x !== u.hw);
+    logA(me, 'buka blokir #' + u.numId);
+  } else throw bad('Mode tidak dikenal.');
+  save(); return { ok: true, user: priv(u) };
+});
+route('DELETE', '/admin/users/:id', (req, p) => {
+  const me = staff(req, 'admin'), u = userById(p.id);
+  if (!u) throw nf();
+  if (u.numId === 1 || u.id === me.id || rank(u.role) >= rank(me.role)) throw deny('Akun ini tidak bisa dihapus.');
+  if (u.clanTag) leaveClan(u);
+  db.users = db.users.filter((x) => x !== u);
+  for (const t of Object.keys(db.sessions)) if (db.sessions[t].uid === u.id) delete db.sessions[t];
+  logA(me, 'hapus akun #' + u.numId + ' (' + u.username + ')'); save();
+  return { ok: true };
+});
+route('GET', '/hidden', () => ({ ok: true, items: db.hidden.map((h) => h.id) }));
+route('GET', '/admin/hidden', (req) => { staff(req, 'moderator'); return { ok: true, items: db.hidden }; });
+route('POST', '/admin/hidden', (req, p, b) => {
+  const me = staff(req, 'admin'), id = str(b.id, 120);
+  if (!id) throw bad('ID anime kosong.');
+  if (!db.hidden.some((h) => h.id === id)) db.hidden.push({ id, title: str(b.title, 80), by: me.username, time: now() });
+  logA(me, 'sembunyikan anime ' + (str(b.title, 40) || id)); save(); return { ok: true };
+});
+route('DELETE', '/admin/hidden/:id', (req, p) => { const me = staff(req, 'admin'); db.hidden = db.hidden.filter((h) => h.id !== p.id); logA(me, 'tampilkan anime ' + p.id); save(); return { ok: true }; });
+
+// admin: look up a user by ID and set their total on the donor leaderboard
+route('GET', '/admin/donors/:num', (req, p) => {
+  staff(req, 'admin');
+  const u = db.users.find((x) => String(x.numId) === p.num);
+  if (!u) throw nf('ID pengguna tidak ada.');
+  const total = db.donations.filter((d) => d.numId === u.numId).reduce((n, d) => n + d.amount, 0);
+  return { ok: true, user: pub(u), total };
+});
+route('PUT', '/admin/donors/:num', (req, p, b) => {
+  const me = staff(req, 'admin');
+  const u = db.users.find((x) => String(x.numId) === p.num);
+  if (!u) throw nf('ID pengguna tidak ada.');
+  const total = Math.floor(Number(b.total));
+  if (!(total >= 0 && total <= 1e9)) throw bad('Total tidak valid.');
+  db.donations = db.donations.filter((d) => d.numId !== u.numId);
+  if (total > 0) db.donations.push({ id: nid(), name: u.username, amount: total, numId: u.numId, msg: 'Diatur admin', ref: 'adj' + u.numId + '-' + now(), time: now() });
+  u.donated = total;
+  logA(me, 'atur total donasi #' + u.numId + ' = ' + total); save();
+  return { ok: true, total };
+});
+
+// ---- QRIS donations (manual approval)
+route('POST', '/donate/qris', (req, p, b) => {
+  const u = auth(req); notBanned(u);
+  const amount = Math.floor(Number(b.amount));
+  if (!(amount >= 1000 && amount <= 10000000)) throw bad('Nominal 1.000 – 10.000.000.');
+  if (db.qris.filter((x) => x.uid === u.id && x.status === 'pending').length >= 3) throw bad('Masih ada 3 donasi menunggu konfirmasi.');
+  throttle('qris:' + u.id, 5, 3600000);
+  const d = { id: nid(), uid: u.id, numId: u.numId, name: u.username, amount, status: 'pending', time: now() };
+  db.qris.push(d); if (db.qris.length > 1000) db.qris.splice(0, db.qris.length - 1000); save();
+  return { ok: true, item: d };
+});
+route('GET', '/donate/qris', (req) => { const u = auth(req); return { ok: true, items: db.qris.filter((x) => x.uid === u.id).slice(-10).reverse() }; });
+route('GET', '/admin/qris', (req) => { staff(req, 'admin'); return { ok: true, items: db.qris.slice(-100).reverse() }; });
+route('PUT', '/admin/qris/:id', (req, p, b) => {
+  const me = staff(req, 'admin'), d = db.qris.find((x) => String(x.id) === p.id);
+  if (!d) throw nf();
+  if (d.status !== 'pending') throw bad('Sudah diproses.');
+  if (b.status === 'approved') { d.status = 'approved'; addDonation(d.name, d.amount, d.numId, 'QRIS', 'qris' + d.id); logA(me, 'ACC donasi QRIS Rp' + d.amount + ' dari #' + d.numId); }
+  else if (b.status === 'rejected') { d.status = 'rejected'; logA(me, 'tolak donasi QRIS #' + d.id); }
+  else throw bad('Status tidak valid.');
+  d.by = me.username; save(); return { ok: true };
+});
+
+// ---- leaderboard EXP (staff are excluded)
+route('GET', '/lb/exp', (req) => {
+  auth(req, false);
+  const top = db.users.filter((u) => !u.role && !u.banned).sort((a, b) => (b.exp || 0) - (a.exp || 0)).slice(0, 30)
+    .map((u) => Object.assign(pub(u), { exp: u.exp || 0 }));
+  return { ok: true, items: top };
+});
+
+// ---- direct messages
+const dmKey = (a, b) => (a < b ? a + '|' + b : b + '|' + a);
+route('POST', '/dm', (req, p, b) => {
+  const u = auth(req); notBanned(u);
+  const t = db.users.find((x) => x.numId === Math.floor(Number(b.to)));
+  if (!t || t.id === u.id) throw nf('Pengguna tidak ada.');
+  const text = str(b.text, 400);
+  if (!text) throw bad('Pesan kosong.');
+  throttle('dm:' + u.id, 6, 10000);
+  const k = dmKey(u.id, t.id), list = (db.dm[k] = db.dm[k] || []);
+  list.push({ id: nid(), from: u.id, text, time: now(), reply: replyOf(list.map((m) => Object.assign({}, m, { uid: m.from })), b.replyTo) });
+  if (list.length > 200) list.splice(0, list.length - 200);
+  save(); return { ok: true };
+});
+route('GET', '/dm', (req) => {
+  const u = auth(req), out = [];
+  for (const [k, list] of Object.entries(db.dm)) {
+    const [a, c] = k.split('|'); if (a !== u.id && c !== u.id) continue;
+    const other = userById(a === u.id ? c : a); if (!other || !list.length) continue;
+    const last = list[list.length - 1], seen = (u.dmSeen || {})[other.id] || 0;
+    out.push({ user: pub(other), last: last.text.slice(0, 50), time: last.time, mine: last.from === u.id, unread: list.filter((m) => m.from !== u.id && m.id > seen).length });
+  }
+  out.sort((x, y) => y.time - x.time);
+  return { ok: true, items: out, unread: out.reduce((n, x) => n + x.unread, 0) };
+});
+route('GET', '/dm/:num', (req, p, b, q) => {
+  const u = auth(req), t = db.users.find((x) => String(x.numId) === p.num);
+  if (!t) throw nf('Pengguna tidak ada.');
+  const list = db.dm[dmKey(u.id, t.id)] || [];
+  const a = Number(q.get('after')) || 0;
+  const msgs = (a ? list.filter((m) => m.id > a) : list.slice(-60)).map((m) => ({ id: m.id, mine: m.from === u.id, text: m.text, time: m.time, reply: m.reply }));
+  if (list.length) { u.dmSeen = u.dmSeen || {}; u.dmSeen[t.id] = list[list.length - 1].id; }
+  return { ok: true, user: pub(t), messages: msgs };
 });
 
 
@@ -725,6 +915,7 @@ function googleVerify(idToken) {
   });
 }
 route('POST', '/auth/google', async (req, p, b) => {
+  hwCheck(req);
   throttle('google:' + req.ip, 20, 600000);
   const cid = GOOGLE_ID();
   if (!cid) throw bad('Login Google belum diatur di server (GOOGLE_CLIENT_ID).');
@@ -734,7 +925,7 @@ route('POST', '/auth/google', async (req, p, b) => {
   if (Number(g.exp) * 1000 < now()) throw deny('Token kedaluwarsa.');
   const email = String(g.email).toLowerCase();
   let u = db.users.find((x) => x.googleSub === g.sub) || db.users.find((x) => x.email === email);
-  if (u) { u.googleSub = g.sub; if (u.banned) throw deny('Akun diblokir.'); }
+  if (u) { u.googleSub = g.sub; if (u.banned) throw deny('Akun diblokir.'); if (req.headers['x-hw']) u.hw = str(req.headers['x-hw'], 64); }
   else {
     if (!db.settings.registerOpen && db.nextUser > 1) throw deny('Pendaftaran akun baru sedang ditutup.');
     let base = String(g.name || email.split('@')[0]).replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 14) || 'user';
@@ -768,6 +959,12 @@ const server = http.createServer((req, res) => {
       res.end(d);
     });
   }
+  if (req.method === 'GET' && url.pathname === '/qris.jpg') {
+    return fs.readFile(path.join(__dirname, 'public', 'qris.jpg'), (e, d) => {
+      if (e) return send(404, { error: 'Tidak ada.' });
+      res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=3600', 'Access-Control-Allow-Origin': '*' }); res.end(d);
+    });
+  }
   if (req.method === 'GET' && (url.pathname === '/app' || url.pathname.startsWith('/web/'))) {
     const rel = url.pathname === '/app' ? 'index.html' : path.basename(url.pathname.slice(5));
     const types = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', svg: 'image/svg+xml', png: 'image/png' };
@@ -782,7 +979,7 @@ const server = http.createServer((req, res) => {
     try { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); return res.end(adminPage()); } catch (e) { return send(404, { error: 'admin.html tidak ada' }); }
   }
   const chunks = []; let size = 0;
-  req.on('data', (c) => { size += c.length; if (size > 700000) { req.destroy(); } else chunks.push(c); });
+  req.on('data', (c) => { size += c.length; if (size > 3600000) { req.destroy(); } else chunks.push(c); });
   req.on('end', async () => {
     try {
       let body = {};
