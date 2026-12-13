@@ -91,8 +91,7 @@ final class UserProfileScreen extends Screen {
         watchStat.setGravity(Gravity.CENTER);
         watchStat.setPadding(Ui.dp(14), Ui.dp(12), Ui.dp(14), Ui.dp(12));
         watchStat.setBackground(Ui.glass(16, false));
-        watchStat.addView(new IconView(act, IconView.CLOCK, 0xFFFFB36B),
-                new LinearLayout.LayoutParams(Ui.dp(22), Ui.dp(22)));
+        watchStat.addView(Ui.text(act, "◷", 20, 0xFFFFB36B, true));
         long watched = u.optLong("watchMinutes");
         TextView watchText = Ui.text(act, "Waktu nonton  " + (watched / 60) + " jam " + (watched % 60) + " menit", 13, Color.WHITE, true);
         watchText.setPadding(Ui.dp(9), 0, 0, 0);
