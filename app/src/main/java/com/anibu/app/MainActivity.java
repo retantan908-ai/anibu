@@ -362,7 +362,6 @@ public class MainActivity extends Activity {
         items.add(new Object[]{IconView.STAR, "Pangkat", "16 tingkatan rank", "rank"});
         items.add(new Object[]{IconView.BOOKMARK, "Tersimpan", "Anime favoritmu", "saved"});
         items.add(new Object[]{IconView.TROPHY, "Papan Peringkat", "EXP, donatur, dan waktu nonton", "leaderboard"});
-        items.add(new Object[]{IconView.TROPHY, "Top EXP", "Leaderboard", "lb"});
         items.add(new Object[]{IconView.CHAT, "Pesan", "Chat pribadi", "dm"});
         if (Session.isStaff()) items.add(new Object[]{IconView.SHIELD, "Admin Panel", "Khusus staf", "admin"});
 
