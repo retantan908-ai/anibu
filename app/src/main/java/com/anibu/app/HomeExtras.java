@@ -58,7 +58,7 @@ final class HomeExtras {
         LinearLayout tx = new LinearLayout(act);
         tx.setOrientation(LinearLayout.VERTICAL);
         tx.setPadding(dp(12), 0, 0, 0);
-        tx.addView(Ui.text(act, title, 22, Color.WHITE, true));
+        tx.addView(Ui.text(act, title, 20, Color.WHITE, true));
         if (!sub.isEmpty()) tx.addView(Ui.text(act, sub, 13, Ui.MUTED, false));
         row.addView(tx, new LinearLayout.LayoutParams(0, -2, 1));
         if (more != null) {

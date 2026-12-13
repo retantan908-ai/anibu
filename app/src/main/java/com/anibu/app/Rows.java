@@ -34,7 +34,7 @@ final class Rows {
             });
             bar.addView(b, new LinearLayout.LayoutParams(Ui.dp(42), Ui.dp(42)));
         }
-        TextView t = Ui.text(act, title, 22, Color.WHITE, true);
+        TextView t = Ui.text(act, title, 20, Color.WHITE, true);
         t.setSingleLine(true);
         t.setEllipsize(TextUtils.TruncateAt.END);
         t.setPadding(back ? Ui.dp(12) : 0, 0, 0, 0);
@@ -127,7 +127,7 @@ final class Rows {
     static TextView note(Context c, String msg) {
         TextView t = Ui.text(c, msg, 13, Ui.MUTED, false);
         t.setPadding(Ui.dp(16), Ui.dp(16), Ui.dp(16), Ui.dp(16));
-        t.setBackground(Ui.round(0x66261F37, 16, 1, 0x555F4B91));
+        t.setBackground(Ui.glass(16, false));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.bottomMargin = Ui.dp(8);
         t.setLayoutParams(lp);

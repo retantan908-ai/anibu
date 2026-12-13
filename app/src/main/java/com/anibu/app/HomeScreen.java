@@ -87,6 +87,7 @@ final class HomeScreen extends Screen {
         buildHeader();
         buildProfileCard();
         buildBanner();
+        buildQuickActions();
         buildTrendingSection();
         extras = new HomeExtras(act, col);
         buildBottomCards();
@@ -429,11 +430,50 @@ final class HomeScreen extends Screen {
 
     // -------------------------------------------------------------- trending
 
+    private void buildQuickActions() {
+        gap(14);
+        LinearLayout row = new LinearLayout(act);
+        Object[][] q = {
+                {IconView.TARGET, "Misi", 0xFFE0A030, "missions"},
+                {IconView.BAG, "Market", 0xFF7A3FE0, "market"},
+                {IconView.STAR, "Pangkat", 0xFF2E9CCB, "rank"},
+                {IconView.HEART, "Donatur", 0xFFE0508F, "donors"}};
+        for (final Object[] it : q) {
+            LinearLayout t = new LinearLayout(act);
+            t.setOrientation(LinearLayout.VERTICAL);
+            t.setGravity(Gravity.CENTER);
+            t.setPadding(0, dp(10), 0, dp(9));
+            t.setBackground(Ui.glass(18, false));
+            FrameLayout b = new FrameLayout(act);
+            b.setBackground(Ui.grad(new int[]{(Integer) it[2], ((Integer) it[2] & 0x00FFFFFF) | 0xAA000000},
+                    android.graphics.drawable.GradientDrawable.Orientation.TL_BR, 14, 1, 0x88FFFFFF));
+            b.addView(new IconView(act, (Integer) it[0], Color.WHITE), new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER));
+            t.addView(b, new LinearLayout.LayoutParams(dp(44), dp(44)));
+            TextView l = t((String) it[1], 12, Color.WHITE, true);
+            l.setPadding(0, dp(6), 0, 0);
+            t.addView(l);
+            final String key = (String) it[3];
+            t.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    if (key.equals("missions")) act.push(new MissionsScreen(act));
+                    else if (key.equals("market")) act.showTab("market");
+                    else if (key.equals("rank")) act.push(new RankScreen(act));
+                    else act.push(new DonorsScreen(act));
+                }
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
+            lp.setMargins(dp(3), 0, dp(3), 0);
+            row.addView(t, lp);
+        }
+        col.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        gap(16);
+    }
+
     private void buildTrendingSection() {
         LinearLayout head = new LinearLayout(act);
         head.setGravity(Gravity.CENTER_VERTICAL);
         head.addView(new IconView(act, IconView.SPARKLE, 0xFFB48CFF), new LinearLayout.LayoutParams(dp(26), dp(26)));
-        TextView title = t("Trending Anime", 21, Color.WHITE, true);
+        TextView title = t("Trending Anime", 20, Color.WHITE, true);
         title.setPadding(dp(8), 0, 0, 0);
         head.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
         TextView all = t("Lihat Semua", 14, 0xFFB9A4E8, false);
