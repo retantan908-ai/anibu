@@ -24,6 +24,12 @@ final class ClanChatScreen extends Screen {
     private boolean visible, first = true;
     private String lastSig = "";
     private long lastSend;
+    private ChatUi.ReplyBar replyBar;
+    private final java.util.ArrayList<String> shown = new java.util.ArrayList<>();
+    private final ChatUi.Menu menu = new ChatUi.Menu() {
+        @Override public void reply(JSONObject m) { replyBar.set(m); input.requestFocus(); }
+        @Override public void delete(JSONObject m) { Ui.toast(act, "Hapus pesan clan lewat admin panel."); }
+    };
 
     ClanChatScreen(MainActivity a) { super(a); }
 
@@ -48,6 +54,8 @@ final class ClanChatScreen extends Screen {
         scroll.addView(list, new FrameLayout.LayoutParams(-1, -2));
         col.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
+        replyBar = new ChatUi.ReplyBar(act);
+        col.addView(replyBar, new LinearLayout.LayoutParams(-1, -2));
         LinearLayout row = new LinearLayout(act);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(Ui.dp(12), Ui.dp(6), Ui.dp(12), Ui.dp(6));
@@ -80,8 +88,9 @@ final class ClanChatScreen extends Screen {
         if (now - lastSend < 1200) { Ui.toast(act, "Pelan-pelan ya."); return; }
         lastSend = now;
         input.setText("");
+        replyBar.clear();
         try {
-            Net.post("/clanchat", new JSONObject().put("text", text), (res, err) -> {
+            Net.post("/clanchat", new JSONObject().put("text", text).put("replyTo", replyBar.id()), (res, err) -> {
                 if (err != null) Ui.toast(act, "Gagal kirim: " + err); else fetch();
             });
         } catch (Exception ignored) { }
@@ -99,41 +108,15 @@ final class ClanChatScreen extends Screen {
             if (sig.equals(lastSig)) return;
             lastSig = sig;
             boolean near = scroll.getChildAt(0).getBottom() - (scroll.getScrollY() + scroll.getHeight()) < Ui.dp(120);
-            list.removeAllViews();
             if (a == null || a.length() == 0) {
+                shown.clear(); list.removeAllViews();
                 list.addView(Rows.note(act, "Belum ada pesan. Sapa anggota clanmu!"));
                 return;
             }
-            String me = Session.uid();
-            for (int i = 0; i < a.length(); i++) {
-                JSONObject m = a.optJSONObject(i);
-                if (m == null) continue;
-                boolean mine = m.optString("uid").equals(me);
-                LinearLayout r = new LinearLayout(act);
-                r.setGravity(mine ? Gravity.END : Gravity.START);
-                if (!mine) {
-                    LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(Ui.dp(38), Ui.dp(38));
-                    ap.rightMargin = Ui.dp(8);
-                    ap.gravity = Gravity.TOP;
-                    r.addView(new AvatarView(act, 38).bindUid(m.optString("uid"), m.optString("name")), ap);
-                }
-                LinearLayout b = new LinearLayout(act);
-                b.setOrientation(LinearLayout.VERTICAL);
-                b.setPadding(Ui.dp(12), Ui.dp(8), Ui.dp(12), Ui.dp(8));
-                b.setBackground(mine ? Ui.round(0xE04A2A9A, 16, 1, 0xFF8F5BFF) : Ui.glass(16, false));
-                b.addView(NameTag.make(act, m));
-                TextView body = Ui.text(act, m.optString("text"), 14, Color.WHITE, false);
-                body.setMaxWidth(Ui.dp(250));
-                b.addView(body);
-                TextView tm = Ui.text(act, Ui.clock(m.optLong("time")), 9.5f, 0xFFB8ADC9, false);
-                tm.setGravity(Gravity.END);
-                b.addView(tm);
-                r.addView(b, new LinearLayout.LayoutParams(-2, -2));
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-                lp.topMargin = Ui.dp(7);
-                list.addView(r, lp);
-            }
-            if (first || near) {
+            java.util.ArrayList<JSONObject> msgs = new java.util.ArrayList<>();
+            for (int i = 0; i < a.length(); i++) { JSONObject o = a.optJSONObject(i); if (o != null) msgs.add(o); }
+            boolean changed = ChatUi.sync(list, shown, msgs, m -> ChatUi.row(act, m, menu));
+            if (changed && (first || near)) {
                 first = false;
                 scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
             }

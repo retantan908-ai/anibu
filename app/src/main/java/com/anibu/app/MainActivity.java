@@ -356,6 +356,8 @@ public class MainActivity extends Activity {
         items.add(new Object[]{IconView.STAR, "Pangkat", "16 tingkatan rank", "rank"});
         items.add(new Object[]{IconView.BOOKMARK, "Tersimpan", "Anime favoritmu", "saved"});
         items.add(new Object[]{IconView.HEART, "Top Donatur", "Dukung Anibu", "donors"});
+        items.add(new Object[]{IconView.TROPHY, "Top EXP", "Leaderboard", "lb"});
+        items.add(new Object[]{IconView.CHAT, "Pesan", "Chat pribadi", "dm"});
         if (Session.isStaff()) items.add(new Object[]{IconView.SHIELD, "Admin Panel", "Khusus staf", "admin"});
 
         LinearLayout row = null;
@@ -411,6 +413,8 @@ public class MainActivity extends Activity {
                 else if ("missions".equals(action)) push(new MissionsScreen(MainActivity.this));
                 else if ("rank".equals(action)) push(new RankScreen(MainActivity.this));
                 else if ("saved".equals(action)) push(new SavedScreen(MainActivity.this));
+                else if ("lb".equals(action)) push(new LbScreen(MainActivity.this));
+                else if ("dm".equals(action)) push(new DmListScreen(MainActivity.this));
                 else if ("donors".equals(action)) push(new DonorsScreen(MainActivity.this));
                 else if ("clans".equals(action)) push(new ClansScreen(MainActivity.this));
                 else if ("notif".equals(action)) push(new AnnouncementsScreen(MainActivity.this));

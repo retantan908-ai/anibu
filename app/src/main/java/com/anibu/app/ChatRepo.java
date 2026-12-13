@@ -25,6 +25,7 @@ final class ChatRepo {
     private static final Handler main = new Handler(Looper.getMainLooper());
     private static boolean polling;
     private static String lastSig = "";
+    static final ArrayList<JSONObject> raws = new ArrayList<>();
 
     private ChatRepo() {}
 
@@ -45,6 +46,7 @@ final class ChatRepo {
 
     static void onAuth(String uid) {
         messages.clear();
+        raws.clear();
         error = "";
         lastSig = "";
         main.removeCallbacks(tick);
@@ -62,6 +64,7 @@ final class ChatRepo {
                 fire();
                 return;
             }
+            boolean hadError = !error.isEmpty();
             error = "";
             JSONArray a = res.optJSONArray("messages");
             ArrayList<Msg> list = new ArrayList<>();
@@ -81,10 +84,12 @@ final class ChatRepo {
                 list.add(m);
                 sig.append(m.id).append(',');
             }
-            if (sig.toString().equals(lastSig) && messages.size() == list.size() && lastSig.length() > 0 && false) return; // nothing new: no redraw
+            if (sig.toString().equals(lastSig) && !hadError) return; // nothing new: no redraw
             lastSig = sig.toString();
             messages.clear();
             messages.addAll(list);
+            raws.clear();
+            for (Msg mm : list) raws.add(mm.raw);
             fire();
         });
     }

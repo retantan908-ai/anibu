@@ -24,6 +24,7 @@ final class ChatScreen extends Screen {
     private LinearLayout list, inputHost;
     private EditText input;
     private LinearLayout clanBar;
+    private ChatUi.ReplyBar replyBar;
     private long lastSend;
     private boolean firstFill = true;
 
@@ -48,6 +49,8 @@ final class ChatScreen extends Screen {
         list.setPadding(Ui.dp(14), Ui.dp(4), Ui.dp(14), Ui.dp(8));
         scroll.addView(list, new FrameLayout.LayoutParams(-1, -2));
         col.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        replyBar = new ChatUi.ReplyBar(act);
+        col.addView(replyBar, new LinearLayout.LayoutParams(-1, -2));
         inputHost = new LinearLayout(act);
         inputHost.setOrientation(LinearLayout.VERTICAL);
         col.addView(inputHost, new LinearLayout.LayoutParams(-1, -2));
@@ -119,8 +122,9 @@ final class ChatScreen extends Screen {
         if (now - lastSend < 1500) { Ui.toast(act, "Pelan-pelan ya, jangan spam."); return; }
         lastSend = now;
         input.setText("");
+        replyBar.clear();
         try {
-            Net.post("/chat", new org.json.JSONObject().put("text", text), (res, err) -> {
+            Net.post("/chat", new org.json.JSONObject().put("text", text).put("replyTo", replyBar.id()), (res, err) -> {
                 if (err != null) Ui.toast(act, "Pesan gagal dikirim: " + err);
                 else ChatRepo.fetch();
             });
@@ -144,67 +148,29 @@ final class ChatScreen extends Screen {
         clanBar.addView(pill, new LinearLayout.LayoutParams(-1, -2));
     }
 
+    private final java.util.ArrayList<String> shown = new java.util.ArrayList<>();
+    private final ChatUi.Menu menu = new ChatUi.Menu() {
+        @Override public void reply(org.json.JSONObject m) { replyBar.set(m); if (input != null) input.requestFocus(); }
+        @Override public void delete(org.json.JSONObject m) { confirmDelete(m); }
+    };
+
     private void renderList() {
         if (list == null) return;
         renderClanBar();
         boolean nearBottom = scroll.getChildAt(0).getBottom() - (scroll.getScrollY() + scroll.getHeight()) < Ui.dp(120);
-        list.removeAllViews();
         if (!Session.loggedIn()) {
+            shown.clear(); list.removeAllViews();
             list.addView(Rows.note(act, "Masuk dulu untuk melihat dan mengirim pesan di Global Chat."));
             return;
         }
-        if (!ChatRepo.error.isEmpty()) { list.addView(Rows.note(act, ChatRepo.error)); return; }
+        if (!ChatRepo.error.isEmpty()) { shown.clear(); list.removeAllViews(); list.addView(Rows.note(act, ChatRepo.error)); return; }
         if (ChatRepo.messages.isEmpty()) {
+            shown.clear(); list.removeAllViews();
             list.addView(Rows.note(act, "Belum ada pesan. Jadi yang pertama menyapa!"));
             return;
         }
-        String me = Session.uid();
-        for (final ChatRepo.Msg m : ChatRepo.messages) {
-            boolean mine = m.uid.equals(me);
-            LinearLayout row = new LinearLayout(act);
-            row.setGravity(mine ? Gravity.END : Gravity.START);
-            if (!mine) {
-                LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(Ui.dp(40), Ui.dp(40));
-                ap.rightMargin = Ui.dp(8);
-                ap.gravity = Gravity.TOP;
-                AvatarView av = new AvatarView(act, 40).bindUid(m.uid, m.name);
-                final long num = m.raw.optLong("numId");
-                av.setOnClickListener(v -> { if (num > 0) act.push(new UserProfileScreen(act, num)); });
-                row.addView(av, ap);
-            }
-            LinearLayout bubble = new LinearLayout(act);
-            bubble.setOrientation(LinearLayout.VERTICAL);
-            bubble.setPadding(Ui.dp(12), Ui.dp(8), Ui.dp(12), Ui.dp(8));
-            bubble.setBackground(mine ? Ui.round(0xE04A2A9A, 16, 1, 0xFF8F5BFF) : Ui.glass(16, false));
-            bubble.addView(NameTag.make(act, m.raw));
-            if (!m.text.isEmpty()) {
-                TextView body = Ui.text(act, m.text, 14, Color.WHITE, false);
-                body.setMaxWidth(Ui.dp(250));
-                bubble.addView(body);
-            }
-            if (!m.sticker.isEmpty()) {
-                android.widget.ImageView st = new android.widget.ImageView(act);
-                st.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
-                Remote.into(st, m.sticker, 320);
-                bubble.addView(st, new LinearLayout.LayoutParams(Ui.dp(120), Ui.dp(120)));
-            }
-            TextView time = Ui.text(act, Ui.clock(m.time), 9.5f, 0xFFB8ADC9, false);
-            time.setGravity(Gravity.END);
-            time.setPadding(0, Ui.dp(3), 0, 0);
-            bubble.addView(time);
-            row.addView(bubble, new LinearLayout.LayoutParams(-2, -2));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-            lp.topMargin = Ui.dp(7);
-            list.addView(row, lp);
-            bubble.setOnLongClickListener(new View.OnLongClickListener() {
-                @Override public boolean onLongClick(View v) {
-                    if (Session.isStaff()) confirmDelete(m);
-                    else if (!mineMsg(m)) Reports.report(act, "chat", m.name + ": " + m.text);
-                    return true;
-                }
-            });
-        }
-        if (firstFill || nearBottom) {
+        boolean changed = ChatUi.sync(list, shown, ChatRepo.raws, m -> ChatUi.row(act, m, menu));
+        if (changed && (firstFill || nearBottom)) {
             firstFill = false;
             scroll.post(new Runnable() { @Override public void run() { scroll.fullScroll(View.FOCUS_DOWN); } });
         }
@@ -213,13 +179,13 @@ final class ChatScreen extends Screen {
 
     private static boolean mineMsg(ChatRepo.Msg m) { return m.uid.equals(Session.uid()); }
 
-    private void confirmDelete(final ChatRepo.Msg m) {
+    private void confirmDelete(final org.json.JSONObject m) {
         new AlertDialog.Builder(act).setTitle("Hapus pesan?")
-                .setMessage(m.name + ": " + m.text)
+                .setMessage(m.optString("name") + ": " + m.optString("text"))
                 .setNegativeButton("Batal", null)
                 .setPositiveButton("Hapus", new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
-                        Net.delete("/chat/" + m.id, (res, err) -> {
+                        Net.delete("/chat/" + m.optString("id"), (res, err) -> {
                             if (err != null) Ui.toast(act, "Gagal menghapus: " + err); else ChatRepo.fetch();
                         });
                     }

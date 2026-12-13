@@ -23,6 +23,7 @@ final class Net {
 
     static String base = "", token = "";
     private static SharedPreferences sp;
+    private static String hw = "";
     private static final ExecutorService pool = Executors.newFixedThreadPool(3);
     private static final Handler main = new Handler(Looper.getMainLooper());
 
@@ -36,6 +37,15 @@ final class Net {
         base = sp.getString("base", def);
         if (base.isEmpty()) base = def;
         token = sp.getString("token", "");
+        try {
+            String aid = android.provider.Settings.Secure.getString(c.getContentResolver(), android.provider.Settings.Secure.ANDROID_ID);
+            if (aid != null && !aid.isEmpty()) {
+                byte[] h = java.security.MessageDigest.getInstance("SHA-256").digest(("anibu:" + aid).getBytes("UTF-8"));
+                StringBuilder sb = new StringBuilder();
+                for (int i = 0; i < 16; i++) sb.append(String.format("%02x", h[i]));
+                hw = sb.toString();
+            }
+        } catch (Exception ignored) { }
     }
 
     /** First non-comment line of assets/server.txt: the server the super admin built into the app. */
@@ -95,6 +105,7 @@ final class Net {
                 c.setRequestProperty("Accept", "application/json");
                 if (!token.isEmpty()) c.setRequestProperty("Authorization", "Bearer " + token);
                 c.setRequestProperty("X-Device", sp.getString("device", ""));
+                if (!hw.isEmpty()) c.setRequestProperty("X-Hw", hw);
                 if (body != null) {
                     byte[] data = body.toString().getBytes("UTF-8");
                     c.setDoOutput(true);

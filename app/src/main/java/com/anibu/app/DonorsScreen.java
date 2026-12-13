@@ -61,6 +61,7 @@ final class DonorsScreen extends Screen {
             }));
             box.addView(hero);
             Rows.gap(box, 14);
+            addQris();
             TextView h = Ui.text(act, "Top 10 donatur", 15, Color.WHITE, true);
             h.setPadding(Ui.dp(2), 0, 0, Ui.dp(8));
             box.addView(h);
@@ -89,5 +90,79 @@ final class DonorsScreen extends Screen {
                 box.addView(r, lp);
             }
         });
+    }
+
+    private long qrisAmount = 10000;
+
+    private void addQris() {
+        LinearLayout c = new LinearLayout(act);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setPadding(Ui.dp(16), Ui.dp(14), Ui.dp(16), Ui.dp(16));
+        c.setBackground(Ui.glass(22, false));
+        c.addView(Ui.text(act, "Donasi lewat QRIS", 16, Color.WHITE, true));
+        TextView d = Ui.text(act, "1) Pilih nominal  2) Scan QR dengan e-wallet / m-banking  3) Tekan \"Saya sudah bayar\". Admin akan mengecek lalu meng-ACC, dan namamu masuk Top Donatur.", 12, 0xFFD2C2F0, false);
+        d.setPadding(0, Ui.dp(6), 0, Ui.dp(10));
+        c.addView(d);
+        final long[] amounts = {5000, 10000, 25000, 50000, 100000};
+        FlowLayout flow = new FlowLayout(act);
+        final TextView[] chips = new TextView[amounts.length];
+        for (int i = 0; i < amounts.length; i++) {
+            final long v = amounts[i];
+            final int idx = i;
+            TextView t = Ui.text(act, "Rp" + String.format(java.util.Locale.US, "%,d", v).replace(',', '.'), 13, Color.WHITE, true);
+            t.setPadding(Ui.dp(14), Ui.dp(8), Ui.dp(14), Ui.dp(8));
+            chips[i] = t;
+            t.setOnClickListener(x -> {
+                qrisAmount = v;
+                for (int k = 0; k < chips.length; k++) chips[k].setBackground(Ui.round(k == idx ? 0xFF6A32DD : 0x663B2A7A, 14, 1, 0x887D5AB5));
+            });
+            t.setBackground(Ui.round(v == qrisAmount ? 0xFF6A32DD : 0x663B2A7A, 14, 1, 0x887D5AB5));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+            lp.setMargins(0, 0, Ui.dp(8), Ui.dp(8));
+            flow.addView(t, lp);
+        }
+        c.addView(flow);
+        final android.widget.ImageView qr = new android.widget.ImageView(act);
+        qr.setBackgroundColor(Color.WHITE);
+        qr.setAdjustViewBounds(true);
+        qr.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        LinearLayout.LayoutParams qp = new LinearLayout.LayoutParams(-1, Ui.dp(360));
+        qp.topMargin = Ui.dp(4);
+        c.addView(qr, qp);
+        ApiClient.shared().loadImage(Net.base + "/qris.jpg", 900, b -> { if (b != null) qr.setImageBitmap(b); });
+        c.addView(Rows.softButton(act, "Buka gambar QR (untuk disimpan)", new Runnable() {
+            @Override public void run() {
+                try { act.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(Net.base + "/qris.jpg"))); } catch (Exception e) { Ui.toast(act, "Tidak bisa membuka."); }
+            }
+        }));
+        Rows.gap(c, 8);
+        c.addView(Rows.button(act, "Saya sudah bayar", new Runnable() {
+            @Override public void run() {
+                if (!Session.loggedIn()) { act.openLogin(); return; }
+                try {
+                    Net.post("/donate/qris", new JSONObject().put("amount", qrisAmount), (res, err) -> {
+                        Ui.toast(act, err != null ? err : "Terkirim. Tunggu admin meng-ACC ya.");
+                        if (err == null) onShow();
+                    });
+                } catch (Exception ignored) { }
+            }
+        }));
+        final LinearLayout mine = new LinearLayout(act);
+        mine.setOrientation(LinearLayout.VERTICAL);
+        c.addView(mine);
+        if (Session.loggedIn()) Net.get("/donate/qris", (res, err) -> {
+            if (err != null) return;
+            JSONArray a = res.optJSONArray("items");
+            for (int i = 0; a != null && i < a.length(); i++) {
+                JSONObject o = a.optJSONObject(i);
+                String st = o.optString("status");
+                TextView t = Ui.text(act, "Rp" + o.optLong("amount") + "  -  " + ("approved".equals(st) ? "di-ACC" : "rejected".equals(st) ? "ditolak" : "menunggu"), 11.5f,
+                        "approved".equals(st) ? 0xFF7CE0A0 : "rejected".equals(st) ? 0xFFFF8A9A : 0xFFD2C2F0, false);
+                t.setPadding(0, Ui.dp(4), 0, 0);
+                mine.addView(t);
+            }
+        });
+        box.addView(c);
+        Rows.gap(box, 14);
     }
 }

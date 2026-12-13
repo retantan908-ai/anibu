@@ -92,6 +92,13 @@ final class UserProfileScreen extends Screen {
         TextView seen = Ui.text(act, "Bergabung " + Ui.ago(u.optLong("createdAt")) + "  •  online " + Ui.ago(u.optLong("lastSeen")), 11.5f, Ui.MUTED, false);
         seen.setGravity(Gravity.CENTER);
         box.addView(seen);
+        if (Session.loggedIn() && u.optLong("numId") != (Session.me == null ? -1 : Session.me.numId)) {
+            Rows.gap(box, 10);
+            final long nn = u.optLong("numId");
+            box.addView(Rows.button(act, "Kirim pesan", new Runnable() {
+                @Override public void run() { act.push(new DmScreen(act, nn)); }
+            }));
+        }
         final String tag = u.optString("clanTag");
         if (!tag.isEmpty()) {
             Rows.gap(box, 10);
