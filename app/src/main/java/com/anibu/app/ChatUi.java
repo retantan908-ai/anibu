@@ -87,24 +87,43 @@ final class ChatUi {
         if (!text.isEmpty()) {
             TextView body = Ui.text(act, text, 14, Color.WHITE, false);
             body.setMaxWidth(Ui.dp(250));
+            SpannableString styled = new SpannableString(text);
+            boolean hasLinks = false;
             java.util.regex.Matcher tags = java.util.regex.Pattern
                     .compile("(?<![A-Za-z0-9_])@([0-9]{1,9})").matcher(text);
-            if (tags.find()) {
-                SpannableString styled = new SpannableString(text);
-                do {
-                    final long userNum;
-                    try { userNum = Long.parseLong(tags.group(1)); } catch (NumberFormatException ex) { continue; }
-                    styled.setSpan(new ClickableSpan() {
-                        @Override public void onClick(View widget) {
-                            if (userNum > 0) act.push(new UserProfileScreen(act, userNum));
-                        }
-                        @Override public void updateDrawState(TextPaint paint) {
-                            paint.setColor(0xFF70C8FF);
-                            paint.setUnderlineText(false);
-                            paint.setFakeBoldText(true);
-                        }
-                    }, tags.start(), tags.end(), SpannableString.SPAN_EXCLUSIVE_EXCLUSIVE);
-                } while (tags.find());
+            while (tags.find()) {
+                final long userNum;
+                try { userNum = Long.parseLong(tags.group(1)); } catch (NumberFormatException ex) { continue; }
+                styled.setSpan(new ClickableSpan() {
+                    @Override public void onClick(View widget) {
+                        if (userNum > 0) act.push(new UserProfileScreen(act, userNum));
+                    }
+                    @Override public void updateDrawState(TextPaint paint) {
+                        paint.setColor(0xFF70C8FF);
+                        paint.setUnderlineText(false);
+                        paint.setFakeBoldText(true);
+                    }
+                }, tags.start(), tags.end(), SpannableString.SPAN_EXCLUSIVE_EXCLUSIVE);
+                hasLinks = true;
+            }
+            java.util.regex.Matcher animeTags = java.util.regex.Pattern
+                    .compile("(?<![A-Za-z0-9_])#anime:([A-Za-z0-9._~-]{1,120})").matcher(text);
+            while (animeTags.find()) {
+                final String animeSlug = animeTags.group(1);
+                styled.setSpan(new ClickableSpan() {
+                    @Override public void onClick(View widget) {
+                        Anime tagged = new Anime("Anime", "", animeSlug, "", "");
+                        act.push(new DetailScreen(act, tagged));
+                    }
+                    @Override public void updateDrawState(TextPaint paint) {
+                        paint.setColor(0xFFFFD36B);
+                        paint.setUnderlineText(false);
+                        paint.setFakeBoldText(true);
+                    }
+                }, animeTags.start(), animeTags.end(), SpannableString.SPAN_EXCLUSIVE_EXCLUSIVE);
+                hasLinks = true;
+            }
+            if (hasLinks) {
                 body.setText(styled);
                 body.setMovementMethod(LinkMovementMethod.getInstance());
                 body.setHighlightColor(Color.TRANSPARENT);
