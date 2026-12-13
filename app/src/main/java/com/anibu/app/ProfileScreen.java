@@ -122,6 +122,7 @@ final class ProfileScreen extends Screen {
         stats.addView(stat("EXP", p.exp), new LinearLayout.LayoutParams(0, -2, 1));
         stats.addView(stat("Anicoin", p.anicoin), new LinearLayout.LayoutParams(0, -2, 1));
         stats.addView(stat("Collection", p.points), new LinearLayout.LayoutParams(0, -2, 1));
+        stats.addView(stat("Waktu Nonton", p.watchMinutes), new LinearLayout.LayoutParams(0, -2, 1));
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, -2);
         sp.topMargin = Ui.dp(16);
         hero.addView(stats, sp);
