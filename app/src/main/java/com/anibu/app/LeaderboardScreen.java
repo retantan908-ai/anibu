@@ -17,7 +17,7 @@ import org.json.JSONObject;
 final class LeaderboardScreen extends Screen {
     private String metric = "donor";
     private String period = "daily";
-    private LinearLayout box;
+    private LinearLayout box, periods;
     private TextView metricButton;
 
     LeaderboardScreen(MainActivity a) { super(a); }
@@ -33,12 +33,10 @@ final class LeaderboardScreen extends Screen {
         head.addView(metricButton, new LinearLayout.LayoutParams(-2, -2));
         metricButton.setOnClickListener(v -> chooseMetric());
         root.addView(head);
-        LinearLayout periods = new LinearLayout(act);
+        periods = new LinearLayout(act);
         periods.setGravity(Gravity.CENTER);
         periods.setPadding(Ui.dp(12), Ui.dp(4), Ui.dp(12), Ui.dp(10));
-        periods.addView(periodChip("Harian", "daily"), new LinearLayout.LayoutParams(0, -2, 1));
-        periods.addView(periodChip("Mingguan", "weekly"), new LinearLayout.LayoutParams(0, -2, 1));
-        periods.addView(periodChip("Semua", "all"), new LinearLayout.LayoutParams(0, -2, 1));
+        rebuildPeriods();
         root.addView(periods);
         ScrollView sv = new ScrollView(act);
         sv.setFillViewport(true);
@@ -52,12 +50,26 @@ final class LeaderboardScreen extends Screen {
         return root;
     }
 
+    private void rebuildPeriods() {
+        if (periods == null) return;
+        periods.removeAllViews();
+        periods.addView(periodChip("Harian", "daily"), new LinearLayout.LayoutParams(0, -2, 1));
+        periods.addView(periodChip("Mingguan", "weekly"), new LinearLayout.LayoutParams(0, -2, 1));
+        periods.addView(periodChip("Semua", "all"), new LinearLayout.LayoutParams(0, -2, 1));
+    }
+
     private View periodChip(String label, String value) {
-        TextView t = Ui.text(act, label, 13, period.equals(value) ? Color.WHITE : 0xFFD2C2F0, period.equals(value));
+        boolean selected = period.equals(value);
+        TextView t = Ui.text(act, label, 13, selected ? Color.WHITE : 0xFFD2C2F0, selected);
         t.setGravity(Gravity.CENTER);
         t.setPadding(Ui.dp(12), Ui.dp(10), Ui.dp(12), Ui.dp(10));
-        t.setBackground(Ui.round(period.equals(value) ? 0xFFFF641C : 0x55342B48, 22, 1, 0x447F6B9B));
-        t.setOnClickListener(v -> { period = value; load(); });
+        t.setBackground(Ui.round(selected ? 0xFFFF641C : 0x55342B48, 22, 1, 0x447F6B9B));
+        t.setOnClickListener(v -> {
+            if (period.equals(value)) return;
+            period = value;
+            rebuildPeriods();
+            load();
+        });
         return t;
     }
 
