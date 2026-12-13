@@ -129,6 +129,8 @@ final class ChatUi {
                 body.setHighlightColor(Color.TRANSPARENT);
             }
             b.addView(body);
+            addMentionNames(act, b, text);
+            addAnimeCards(act, b, text);
         }
         String st = m.optString("sticker");
         if (!st.isEmpty()) {
@@ -145,6 +147,78 @@ final class ChatUi {
         b.setOnLongClickListener(v -> { menu(act, m, mine, num, menu); return true; });
         b.setOnClickListener(v -> { if (menu != null) menu.reply(m); });
         return row;
+    }
+
+    private static void addMentionNames(MainActivity act, LinearLayout parent, String text) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?<![A-Za-z0-9_])@([0-9]{1,9})").matcher(text);
+        while (m.find()) {
+            final long id;
+            try { id = Long.parseLong(m.group(1)); } catch (Exception e) { continue; }
+            if (id <= 0) continue;
+            final TextView chip = Ui.text(act, "@"+id, 11.5f, 0xFF9BD7FF, true);
+            chip.setPadding(Ui.dp(8), Ui.dp(4), Ui.dp(8), Ui.dp(4));
+            chip.setBackground(Ui.round(0x333A91C7, 10, 1, 0x665CA6D8));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+            lp.topMargin = Ui.dp(4);
+            parent.addView(chip, lp);
+            chip.setOnClickListener(v -> act.push(new UserProfileScreen(act, id)));
+            Net.get("/users/" + id, (res, err) -> {
+                JSONObject u = res == null ? null : res.optJSONObject("user");
+                if (u != null) chip.setText("@" + u.optString("username", String.valueOf(id)));
+            });
+        }
+    }
+
+    private static void addAnimeCards(MainActivity act, LinearLayout parent, String text) {
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("(?<![A-Za-z0-9_])#anime:([A-Za-z0-9._~-]{1,120})").matcher(text);
+        int shown = 0;
+        while (m.find() && shown++ < 3) {
+            final String slug = m.group(1);
+            LinearLayout card = new LinearLayout(act);
+            card.setGravity(Gravity.CENTER_VERTICAL);
+            card.setPadding(Ui.dp(8), Ui.dp(7), Ui.dp(10), Ui.dp(7));
+            card.setBackground(Ui.round(0x66302745, 12, 1, 0x665F4B91));
+            ImageView poster = new ImageView(act);
+            poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            poster.setBackground(Ui.round(0xFF35224F, 8, 0, 0));
+            card.addView(poster, new LinearLayout.LayoutParams(Ui.dp(54), Ui.dp(72)));
+            LinearLayout tx = new LinearLayout(act);
+            tx.setOrientation(LinearLayout.VERTICAL);
+            tx.setPadding(Ui.dp(10), 0, 0, 0);
+            TextView title = Ui.text(act, "Memuat anime…", 13, Color.WHITE, true);
+            title.setMaxLines(2);
+            tx.addView(title);
+            tx.addView(Ui.text(act, "Buka detail anime  ›", 10.5f, 0xFFFFD36B, false));
+            card.addView(tx, new LinearLayout.LayoutParams(0, -2, 1));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            lp.topMargin = Ui.dp(6);
+            parent.addView(card, lp);
+            Anime fallback = new Anime("Anime", "", slug, "", "");
+            card.setOnClickListener(v -> act.push(new DetailScreen(act, fallback)));
+            String safe = slug.replaceAll("[^A-Za-z0-9._~-]", "");
+            ApiClient.shared().get("/api/series/" + safe, 30 * 60 * 1000L, (json, err) -> {
+                Anime found = null;
+                if (json != null) {
+                    java.util.ArrayList<Anime> foundList = new java.util.ArrayList<>();
+                    Anime.collect(json.opt("data") != null ? json.opt("data") : json, foundList, new java.util.HashSet<String>(), 0);
+                    for (Anime candidate : foundList) if (candidate.slug.equals(slug)) { found = candidate; break; }
+                    if (found == null) {
+                        JSONObject d = json.optJSONObject("data");
+                        if (d != null) {
+                            Anime candidate = Anime.fromJson(d);
+                            if (!candidate.title.isEmpty()) found = candidate;
+                        }
+                    }
+                }
+                if (found != null) {
+                    final Anime item = found;
+                    title.setText(item.title);
+                    Ui.poster(poster, item, Ui.dp(100));
+                    card.setOnClickListener(v -> act.push(new DetailScreen(act, item)));
+                } else title.setText("Anime: " + slug);
+            });
+        }
     }
 
     private static void menu(final MainActivity act, final JSONObject m, boolean mine, final long num, final Menu menu) {
