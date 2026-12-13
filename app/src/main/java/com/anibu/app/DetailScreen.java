@@ -21,6 +21,8 @@ final class DetailScreen extends Screen {
     private LinearLayout col;
     private final ArrayList<String> epSlugs = new ArrayList<>();
     private final ArrayList<String> epTitles = new ArrayList<>();
+    private String detailSlug;
+    private boolean slugFallbackTried;
 
     private TextView saveBtn;
 
@@ -28,7 +30,7 @@ final class DetailScreen extends Screen {
         if (saveBtn != null) saveBtn.setText(on ? "Tersimpan (tekan untuk menghapus)" : "Simpan anime");
     }
 
-    DetailScreen(MainActivity a, Anime anime) { super(a); this.anime = anime; }
+    DetailScreen(MainActivity a, Anime anime) { super(a); this.anime = anime; this.detailSlug = anime.slug; }
 
     @Override View create() {
         ScrollView sv = new ScrollView(act);
@@ -84,16 +86,42 @@ final class DetailScreen extends Screen {
     private void load() {
         final LinearLayout b = body();
         col.addView(b);
+        fetchDetail(b);
+    }
+
+    private void fetchDetail(final LinearLayout b) {
+        b.removeAllViews();
         b.addView(Rows.note(act, "Mengambil detail anime…"));
-        String safe = anime.slug.replaceAll("[^A-Za-z0-9._~-]", "");
+        String safe = detailSlug.replaceAll("[^A-Za-z0-9._~-]", "");
         ApiClient.shared().get("/api/series/" + safe, 10 * 60 * 1000L, new ApiClient.JsonCallback() {
             @Override public void onResult(JSONObject json, Exception e) {
                 b.removeAllViews();
                 if (e != null || json == null) {
                     b.addView(Rows.note(act, "Detail gagal dimuat: " + (e == null ? "respons kosong" : e.getMessage())));
                     b.addView(Rows.button(act, "Coba lagi", new Runnable() {
-                        @Override public void run() { col.removeView(b); load(); }
+                        @Override public void run() { fetchDetail(b); }
                     }));
+                    return;
+                }
+                JSONObject data = json.optJSONObject("data");
+                if (data == null) data = json;
+                if (!slugFallbackTried && findEpisodes(data, 0) == null) {
+                    slugFallbackTried = true;
+                    Catalog.searchRemote(anime.title, results -> {
+                        Anime match = null;
+                        for (Anime candidate : results) {
+                            if (candidate.title.equalsIgnoreCase(anime.title) && !candidate.slug.equals(detailSlug)) {
+                                match = candidate;
+                                break;
+                            }
+                        }
+                        if (match != null) {
+                            detailSlug = match.slug;
+                            fetchDetail(b);
+                        } else {
+                            render(b, json);
+                        }
+                    });
                     return;
                 }
                 render(b, json);
@@ -282,7 +310,7 @@ final class DetailScreen extends Screen {
         i.putExtra("slugs", epSlugs.toArray(new String[0]));
         i.putExtra("titles", epTitles.toArray(new String[0]));
         i.putExtra("index", index);
-        i.putExtra("animeSlug", anime.slug);
+        i.putExtra("animeSlug", detailSlug);
         i.putExtra("animeTitle", anime.title);
         i.putExtra("animePoster", anime.poster);
         act.startActivity(i);
