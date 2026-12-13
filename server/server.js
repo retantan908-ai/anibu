@@ -78,7 +78,7 @@ function deco(u) {
 const pub = (u) => Object.assign({ id: u.id, numId: u.numId, username: u.username, photo: u.photo || '', border: u.border || '', clanTag: u.clanTag || '', verified: !!u.verified }, deco(u));
 const priv = (u) => Object.assign(deco(u), { premiumUntil: u.premiumUntil || 0, inv: u.inv || {}, eq: u.eq || {}, dailyDone: u.lastDaily === dayKey(), muted: (u.mutedUntil || 0) > now(), lastSeen: u.lastSeen || 0, id: u.id, numId: u.numId, username: u.username, email: u.email, bio: u.bio || '', photo: u.photo || '',
   border: u.border || '', ownedBorders: u.ownedBorders || [], clanTag: u.clanTag || '', exp: u.exp || 0, anicoin: u.anicoin || 0,
-  points: u.points || 0, verified: !!u.verified, banned: !!u.banned, role: u.role || '', createdAt: u.createdAt });
+  points: u.points || 0, watchMinutes: (u.watch && u.watch.totalMins) || 0, verified: !!u.verified, banned: !!u.banned, role: u.role || '', createdAt: u.createdAt });
 function newToken(uid) { const t = crypto.randomBytes(32).toString('hex'); db.sessions[t] = { uid, at: now() }; save(); return t; }
 
 function hwCheck(req, u) {
@@ -113,6 +113,13 @@ const notBanned = (u) => {
 };
 const logA = (u, action) => { db.audit.push({ id: nid(), by: u.username, byNum: u.numId, action: String(action).slice(0, 200), time: now() }); if (db.audit.length > 500) db.audit.splice(0, db.audit.length - 500); };
 const dayKey = () => new Date(now() + 7 * 3600000).toISOString().slice(0, 10); // WIB day
+const dayKeyAt = (t) => new Date(t + 7 * 3600000).toISOString().slice(0, 10);
+function recordLb(u, key, amount, at = now()) {
+  amount = Math.max(0, Math.floor(Number(amount) || 0)); if (!amount) return;
+  const d = dayKeyAt(at); u.lbDaily = u.lbDaily || {}; u.lbDaily[d] = u.lbDaily[d] || { exp: 0, watch: 0 };
+  u.lbDaily[d][key] = (u.lbDaily[d][key] || 0) + amount;
+  const keys = Object.keys(u.lbDaily).sort(); while (keys.length > 45) delete u.lbDaily[keys.shift()];
+}
 const clanLevel = (points) => 1 + Math.floor((points || 0) / 1000);
 
 // ------------------------------------------------------------------- routes
@@ -304,7 +311,7 @@ route('POST', '/clans/donate', (req, p, b) => {
   const n = Math.floor(Number(b.amount));
   if (!(n >= 1) || n > 1000000) throw bad('Jumlah donasi tidak valid.');
   if ((u.anicoin || 0) < n) throw bad('Anicoin kamu tidak cukup.');
-  u.anicoin -= n; u.exp = (u.exp || 0) + Math.floor(n / 10); addMission(u, 'donate', 1);
+  u.anicoin -= n; const gainedExp = Math.floor(n / 10); u.exp = (u.exp || 0) + gainedExp; recordLb(u, 'exp', gainedExp); addMission(u, 'donate', 1);
   c.points = (c.points || 0) + n; c.donors = c.donors || {}; c.donors[u.id] = (c.donors[u.id] || 0) + n;
   c.level = clanLevel(c.points);
   save();
@@ -418,7 +425,7 @@ route('POST', '/daily', (req) => {
   const u = auth(req);
   if (u.lastDaily === dayKey()) throw bad('Absen hari ini sudah diambil. Kembali lagi besok!');
   u.lastDaily = dayKey();
-  u.anicoin = (u.anicoin || 0) + db.settings.dailyCoins; u.exp = (u.exp || 0) + 20; addMission(u, 'checkin', 1);
+  u.anicoin = (u.anicoin || 0) + db.settings.dailyCoins; u.exp = (u.exp || 0) + 20; recordLb(u, 'exp', 20); addMission(u, 'checkin', 1);
   save();
   return { ok: true, reward: { anicoin: db.settings.dailyCoins, exp: 20 }, user: priv(u) };
 });
@@ -482,7 +489,7 @@ route('POST', '/admin/gift', (req, p, b) => {
   let targets;
   if (String(b.target).toLowerCase() === 'all') { if (me.role !== 'superadmin') throw deny('Hadiah ke semua hanya Super Admin.'); targets = db.users; }
   else { const t = db.users.find((u) => String(u.numId) === String(b.target).trim()); if (!t) throw nf('ID pengguna tidak ada.'); targets = [t]; }
-  targets.forEach((u) => { u.anicoin = (u.anicoin || 0) + coins; u.exp = (u.exp || 0) + exp; });
+  targets.forEach((u) => { u.anicoin = (u.anicoin || 0) + coins; u.exp = (u.exp || 0) + exp; recordLb(u, 'exp', exp); });
   logA(me, 'hadiah ' + coins + ' koin + ' + exp + ' exp ke ' + (targets.length > 1 ? 'SEMUA (' + targets.length + ')' : '#' + targets[0].numId));
   save();
   return { ok: true, count: targets.length };
@@ -597,7 +604,7 @@ route('POST', '/missions/claim', (req, p, b) => {
   const st = misState(u)[x.p];
   if (st.c.includes(x.id)) throw bad('Hadiah sudah diambil.');
   if ((st.p[x.key] || 0) < x.goal) throw bad('Misi belum selesai.');
-  st.c.push(x.id); u.anicoin = (u.anicoin || 0) + x.coins; u.exp = (u.exp || 0) + x.exp; save();
+  st.c.push(x.id); u.anicoin = (u.anicoin || 0) + x.coins; u.exp = (u.exp || 0) + x.exp; recordLb(u, 'exp', x.exp); save();
   return { ok: true, reward: { anicoin: x.coins, exp: x.exp }, user: priv(u) };
 });
 
@@ -610,7 +617,8 @@ route('POST', '/watch/tick', (req, p, b) => {
   if (t - W.last < 55000) return { ok: true, reward: null };
   W.last = t;
   const c = Math.max(0, Math.min(s.minCoins, s.dayCoinCap - W.coins)), e = Math.max(0, Math.min(s.minExp, s.dayExpCap - W.exp));
-  W.coins += c; W.exp += e; W.mins++;
+  W.coins += c; W.exp += e; W.mins++; W.totalMins = (W.totalMins || 0) + 1;
+  recordLb(u, 'watch', 1); recordLb(u, 'exp', e);
   u.anicoin = (u.anicoin || 0) + c; u.exp = (u.exp || 0) + e; addMission(u, 'watch', 1);
   save();
   return { ok: true, reward: c || e ? { anicoin: c, exp: e } : null, capped: !c && !e, minutesToday: W.mins, user: priv(u) };
@@ -622,7 +630,7 @@ route('GET', '/users/:num', (req, p) => {
   auth(req);
   const u = db.users.find((x) => String(x.numId) === p.num);
   if (!u) throw nf('Pengguna tidak ada.');
-  return { ok: true, user: Object.assign(pub(u), { bio: u.bio || '', exp: u.exp || 0, createdAt: u.createdAt, lastSeen: u.lastSeen || 0, donated: u.donated || 0 }) };
+  return { ok: true, user: Object.assign(pub(u), { bio: u.bio || '', exp: u.exp || 0, watchMinutes: (u.watch && u.watch.totalMins) || 0, createdAt: u.createdAt, lastSeen: u.lastSeen || 0, donated: u.donated || 0 }) };
 });
 
 // ---- saved anime (per account)
@@ -869,6 +877,21 @@ route('GET', '/lb/exp', (req) => {
   const top = db.users.filter((u) => !u.role && !u.banned).sort((a, b) => (b.exp || 0) - (a.exp || 0)).slice(0, 30)
     .map((u) => Object.assign(pub(u), { exp: u.exp || 0 }));
   return { ok: true, items: top };
+});
+route('GET', '/leaderboard', (req, p, b, q) => {
+  auth(req, false);
+  const metric = ['exp', 'watch', 'donor'].includes(q.get('metric')) ? q.get('metric') : 'exp';
+  const period = ['daily', 'weekly', 'all'].includes(q.get('period')) ? q.get('period') : 'all';
+  const today = dayKey();
+  const start = period === 'daily' ? today : period === 'weekly' ? dayKeyAt(Date.now() - 6 * 86400000) : '';
+  const users = db.users.filter((u) => !u.role && !u.banned).map((u) => {
+    let value = 0;
+    if (metric === 'exp') value = period === 'all' ? (u.exp || 0) : Object.entries(u.lbDaily || {}).reduce((n, e) => n + (e[0] >= start && e[0] <= today ? (e[1].exp || 0) : 0), 0);
+    else if (metric === 'watch') value = period === 'all' ? ((u.watch && u.watch.totalMins) || 0) : Object.entries(u.lbDaily || {}).reduce((n, e) => n + (e[0] >= start && e[0] <= today ? (e[1].watch || 0) : 0), 0);
+    else value = db.donations.filter((d) => d.numId === u.numId && (period === 'all' || dayKeyAt(d.time) >= start && dayKeyAt(d.time) <= today)).reduce((n, d) => n + d.amount, 0) + (period === 'all' ? (u.donorAdj || 0) : 0);
+    return Object.assign(pub(u), { value, exp: u.exp || 0, watchMinutes: (u.watch && u.watch.totalMins) || 0 });
+  }).filter((u) => u.value > 0).sort((a, b) => b.value - a.value).slice(0, 30);
+  return { ok: true, metric, period, items: users };
 });
 
 // ---- direct messages
