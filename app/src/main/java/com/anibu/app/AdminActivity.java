@@ -331,8 +331,8 @@ public class AdminActivity extends Activity {
                     if (err != null) { toast(err); return; }
                     JSONObject u = res.optJSONObject("user");
                     LinearLayout c = card();
-                    c.addView(Ui.text(this, "#" + u.optLong("numId") + "  " + u.optString("username"), 14, Color.WHITE, true));
-                    c.addView(Ui.text(this, "Total donasi sekarang: Rp " + res.optLong("total"), 12, Ui.MUTED, false));
+                    c.addView(Ui.text(AdminActivity.this, "#" + u.optLong("numId") + "  " + u.optString("username"), 14, Color.WHITE, true));
+                    c.addView(Ui.text(AdminActivity.this, "Total donasi sekarang: Rp " + res.optLong("total"), 12, Ui.MUTED, false));
                     final EditText total = field("Total baru (Rp)", InputType.TYPE_CLASS_NUMBER);
                     total.setText(String.valueOf(res.optLong("total")));
                     c.addView(total);
@@ -348,7 +348,7 @@ public class AdminActivity extends Activity {
             }
         }));
         content.addView(result);
-        content.addView(Ui.text(this, "Donasi QRIS menunggu", 14, Color.WHITE, true));
+        content.addView(Ui.text(AdminActivity.this, "Donasi QRIS menunggu", 14, Color.WHITE, true));
         final LinearLayout list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
         content.addView(list);
