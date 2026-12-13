@@ -45,20 +45,53 @@ final class GenreScreen extends Screen {
         list.setOrientation(LinearLayout.VERTICAL);
         list.setPadding(Ui.dp(16), Ui.dp(4), Ui.dp(16), 0);
         col.addView(list, new LinearLayout.LayoutParams(-1, -2));
-        ArrayList<Anime> res = filter(genre);
-        if (res.isEmpty()) list.addView(Rows.note(act, "Belum ada anime di kategori ini."));
-        for (int i = 0; i < res.size(); i += 3) {
-            LinearLayout row = new LinearLayout(act);
-            for (int k = 0; k < 3; k++) {
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dp(190), 1);
-                lp.setMargins(Ui.dp(4), 0, Ui.dp(4), 0);
-                if (i + k < res.size()) row.addView(Rows.posterCard(act, res.get(i + k)), lp);
-                else row.addView(new View(act), lp);
-            }
-            LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
-            rp.bottomMargin = Ui.dp(10);
-            list.addView(row, rp);
-        }
+        host = list;
+        fill();
         return sv;
+    }
+
+    private LinearLayout host;
+    private int lastCount = -1;
+    private final Runnable onCat = new Runnable() {
+        @Override public void run() { if (host != null && filter(genre).size() != lastCount) fill(); }
+    };
+    @Override void onShow() { Catalog.listen(onCat); }
+    @Override void onHide() { Catalog.unlisten(onCat); }
+
+    private void fill() {
+        final LinearLayout list = host;
+        list.removeAllViews();
+        final ArrayList<Anime> res = filter(genre);
+        lastCount = res.size();
+        if (res.isEmpty()) list.addView(Rows.note(act, Catalog.loaded && !Catalog.expanded ? "Memuat lebih banyak anime…" : "Belum ada anime di kategori ini."));
+        final int[] shown = {0};
+        final LinearLayout moreHost = new LinearLayout(act);
+        moreHost.setOrientation(LinearLayout.VERTICAL);
+        final LinearLayout rows = new LinearLayout(act);
+        rows.setOrientation(LinearLayout.VERTICAL);
+        list.addView(rows);
+        list.addView(moreHost);
+        final Runnable[] showMore = new Runnable[1];
+        showMore[0] = new Runnable() {
+            @Override public void run() {
+                int end = Math.min(res.size(), shown[0] + 26);
+                for (int i = shown[0]; i < end; i += 3) {
+                    LinearLayout row = new LinearLayout(act);
+                    for (int k = 0; k < 3; k++) {
+                        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dp(190), 1);
+                        lp.setMargins(Ui.dp(4), 0, Ui.dp(4), 0);
+                        if (i + k < end) row.addView(Rows.posterCard(act, res.get(i + k)), lp);
+                        else row.addView(new View(act), lp);
+                    }
+                    LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
+                    rp.bottomMargin = Ui.dp(10);
+                    rows.addView(row, rp);
+                }
+                shown[0] = end;
+                moreHost.removeAllViews();
+                if (end < res.size()) moreHost.addView(Rows.softButton(act, "Tampilkan lebih (" + (res.size() - end) + " lagi)", showMore[0]));
+            }
+        };
+        showMore[0].run();
     }
 }

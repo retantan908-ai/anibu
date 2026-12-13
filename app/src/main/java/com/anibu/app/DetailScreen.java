@@ -48,6 +48,28 @@ final class DetailScreen extends Screen {
         sbp.setMargins(Ui.dp(16), Ui.dp(2), Ui.dp(16), Ui.dp(4));
         col.addView(saveBtn, sbp);
         Saved.check(anime.slug, on -> setSaved(on));
+        if (Session.isStaff() && (Session.role.equals("admin") || Session.role.equals("superadmin"))) {
+            LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1, -2);
+            hp.setMargins(Ui.dp(16), 0, Ui.dp(16), Ui.dp(4));
+            col.addView(Rows.softButton(act, "Hapus anime ini dari aplikasi (admin)", new Runnable() {
+                @Override public void run() {
+                    new android.app.AlertDialog.Builder(act).setTitle("Sembunyikan anime?")
+                            .setMessage(anime.title + " tidak akan tampil lagi untuk semua pengguna. Bisa dikembalikan dari Admin Panel > Anime.")
+                            .setNegativeButton("Batal", null)
+                            .setPositiveButton("Hapus", (dlg, w) -> {
+                                try {
+                                    Net.post("/admin/hidden", new org.json.JSONObject().put("id", anime.slug).put("title", anime.title), (res, err) -> {
+                                        if (err != null) { Ui.toast(act, err); return; }
+                                        Catalog.hidden.add(anime.slug);
+                                        Catalog.loadHidden();
+                                        Ui.toast(act, "Anime disembunyikan.");
+                                        act.pop();
+                                    });
+                                } catch (Exception ignored) { }
+                            }).show();
+                }
+            }), hp);
+        }
         load();
         return sv;
     }

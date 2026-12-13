@@ -159,7 +159,7 @@ public class AdminActivity extends Activity {
         addTab("Laporan");
         addTab("Terbaru");
         addTab("Market");
-        if (isAdmin()) { addTab("Saran"); addTab("Pengguna"); addTab("Clan"); addTab("Pengumuman"); addTab("Hadiah"); addTab("Donatur"); addTab("Log"); }
+        if (isAdmin()) { addTab("Saran"); addTab("Pengguna"); addTab("Clan"); addTab("Pengumuman"); addTab("Hadiah"); addTab("Donatur"); addTab("Anime"); addTab("Log"); }
         addTab("Pengaturan");
         if (isSuper()) addTab("Update");
         if (isSuper()) addTab("Staf & Perangkat");
@@ -204,6 +204,7 @@ public class AdminActivity extends Activity {
         else if (name.equals("Update")) tabUpdate();
         else if (name.equals("Hadiah")) tabGift();
         else if (name.equals("Donatur")) tabDonors();
+        else if (name.equals("Anime")) tabHidden();
         else if (name.equals("Log")) tabAudit();
         else if (name.equals("Pengaturan")) tabSettings();
         else tabStaff();
@@ -314,6 +315,35 @@ public class AdminActivity extends Activity {
                 Net.post("/admin/gift", j("target", t, "anicoin", a, "exp", e), ok("Hadiah terkirim.", null));
             }
         }));
+    }
+
+    private void tabHidden() {
+        content.addView(Rows.note(this, "Anime yang disembunyikan tidak tampil di aplikasi. Untuk menyembunyikan, buka anime itu di aplikasi lalu tekan \"Hapus anime ini dari aplikasi\"."));
+        final LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        content.addView(list);
+        loadHidden(list);
+    }
+
+    private void loadHidden(final LinearLayout list) {
+        list.removeAllViews();
+        Net.get("/admin/hidden", (res, err) -> {
+            if (err != null) { list.addView(Rows.note(this, "Gagal: " + err)); return; }
+            JSONArray a = res.optJSONArray("items");
+            if (a == null || a.length() == 0) { list.addView(Rows.note(this, "Tidak ada anime tersembunyi.")); return; }
+            for (int i = 0; i < a.length(); i++) {
+                final JSONObject h = a.optJSONObject(i);
+                LinearLayout c = card();
+                c.addView(Ui.text(this, h.optString("title").isEmpty() ? h.optString("id") : h.optString("title"), 14, Color.WHITE, true));
+                c.addView(Ui.text(this, "oleh " + h.optString("by"), 11.5f, Ui.MUTED, false));
+                c.addView(mini("Tampilkan lagi", new Runnable() {
+                    @Override public void run() {
+                        Net.delete("/admin/hidden/" + android.net.Uri.encode(h.optString("id")), ok("Ditampilkan lagi.", new Runnable() { @Override public void run() { loadHidden(list); } }));
+                    }
+                }));
+                list.addView(c);
+            }
+        });
     }
 
     private void tabDonors() {
@@ -673,6 +703,29 @@ public class AdminActivity extends Activity {
             @Override public void run() { Net.put("/admin/users/" + id, j("muteMinutes", u.optBoolean("muted") ? 0 : 60), ok("Tersimpan.", null)); }
         }));
         c.addView(row);
+        if (isAdmin()) {
+            LinearLayout br = new LinearLayout(this);
+            br.addView(mini("Blokir HP", new Runnable() {
+                @Override public void run() {
+                    new android.app.AlertDialog.Builder(AdminActivity.this).setTitle("Blokir perangkat?")
+                            .setMessage("HP yang dipakai " + u.optString("username") + " tidak bisa dipakai masuk lagi (berdasarkan ID perangkat, bukan merek).")
+                            .setNegativeButton("Batal", null)
+                            .setPositiveButton("Blokir", (dlg, w) -> Net.post("/admin/users/" + id + "/ban", j("mode", "device"), ok("Perangkat diblokir.", null))).show();
+                }
+            }));
+            br.addView(mini("Buka blokir HP", new Runnable() {
+                @Override public void run() { Net.post("/admin/users/" + id + "/ban", j("mode", "unban"), ok("Blokir dibuka.", null)); }
+            }));
+            br.addView(mini("Hapus akun", new Runnable() {
+                @Override public void run() {
+                    new android.app.AlertDialog.Builder(AdminActivity.this).setTitle("Hapus akun permanen?")
+                            .setMessage(u.optString("username") + " (ID " + u.optLong("numId") + ") akan dihapus dan tidak bisa dikembalikan.")
+                            .setNegativeButton("Batal", null)
+                            .setPositiveButton("Hapus", (dlg, w) -> Net.delete("/admin/users/" + id, ok("Akun dihapus.", null))).show();
+                }
+            }));
+            c.addView(br);
+        }
         if (isAdmin()) {
             JSONArray ob = u.optJSONArray("ownedBorders");
             StringBuilder sb = new StringBuilder();

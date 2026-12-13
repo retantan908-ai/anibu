@@ -271,7 +271,7 @@ route('GET', '/clans/:tag', (req, p) => {
   if (!c) throw nf('Clan tidak ada.');
   const members = db.users.filter((u) => u.clanTag === c.tag).map((u) => Object.assign(pub(u), { owner: u.id === c.ownerUid, croleRank: crank(c, u.id), crole: u.id === c.ownerUid ? 'president' : ((c.roles || {})[u.id] || ''), donated: (c.donors || {})[u.id] || 0, level: 1 + Math.floor((u.exp || 0) / 300) }))
     .sort((a, b) => (b.croleRank - a.croleRank) || b.donated - a.donated);
-  return { ok: true, clan: clanOut(c), members };
+  return { ok: true, clan: clanOut(c), members, renamePrice: db.settings.clanRenamePrice };
 });
 route('POST', '/clans', (req, p, b) => {
   const u = auth(req); notBanned(u);

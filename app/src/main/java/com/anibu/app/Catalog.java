@@ -17,7 +17,52 @@ final class Catalog {
     static final ArrayList<Anime> all = new ArrayList<>();
     static final ArrayList<Genre> genres = new ArrayList<>();
     static final ArrayList<Anime> ongoing = new ArrayList<>();
-    static boolean loading, loaded, failed;
+    static boolean loading, loaded, failed, expanded;
+    static final HashSet<String> hidden = new HashSet<>();
+
+    static boolean isHidden(String slug) { return hidden.contains(slug); }
+
+    /** Admin-hidden anime (server list). Removes them from what is already loaded. */
+    static void loadHidden() {
+        Net.get("/hidden", (res, err) -> {
+            if (err != null || res == null) return;
+            hidden.clear();
+            org.json.JSONArray a = res.optJSONArray("items");
+            for (int i = 0; a != null && i < a.length(); i++) hidden.add(a.optString(i));
+            prune();
+            fire();
+        });
+    }
+
+    private static void prune() {
+        for (int i = all.size() - 1; i >= 0; i--) if (hidden.contains(all.get(i).slug)) all.remove(i);
+        for (int i = ongoing.size() - 1; i >= 0; i--) if (hidden.contains(ongoing.get(i).slug)) ongoing.remove(i);
+    }
+
+    /** More titles (so more genres show up): extra pages of trending/ongoing and a few broad searches; duplicates are ignored. */
+    static void expand() {
+        if (expanded || !loaded) return;
+        expanded = true;
+        final String[] paths = {"/api/trending?page=2", "/api/ongoing?page=2", "/api/trending?page=3", "/api/ongoing?page=3",
+                "/api/search?q=a", "/api/search?q=i", "/api/search?q=o", "/api/search?q=e", "/api/search?q=u", "/api/search?q=k", "/api/search?q=s", "/api/search?q=m"};
+        final int[] pending = {paths.length};
+        final HashSet<String> have = new HashSet<>();
+        for (Anime a : all) have.add(a.slug);
+        for (String p : paths) {
+            ApiClient.shared().get(p, 30 * 60 * 1000L, new ApiClient.JsonCallback() {
+                @Override public void onResult(JSONObject json, Exception e) {
+                    if (json != null) {
+                        ArrayList<Anime> more = new ArrayList<>();
+                        Anime.collect(json.opt("data") != null ? json.opt("data") : json, more, new HashSet<String>(), 0);
+                        for (Anime a : more) if (have.add(a.slug) && !hidden.contains(a.slug)) all.add(a);
+                    }
+                    if (--pending[0] > 0) return;
+                    buildGenres();
+                    fire();
+                }
+            });
+        }
+    }
     static String error = "";
     private static final ArrayList<Runnable> listeners = new ArrayList<>();
     private static final HashMap<String, ArrayList<Runnable>> posterWaiters = new HashMap<>();
@@ -61,12 +106,14 @@ final class Catalog {
                     loading = false;
                     all.clear();
                     all.addAll(merged);
+                    prune();
                     loaded = true;
                     failed = merged.isEmpty();
                     buildGenres();
                     if (failed) error = firstError[0].isEmpty()
                             ? "Format katalog tidak dikenali. Kunci respons: " + keysSeen[0] : firstError[0];
                     fire();
+                    expand();
                 }
             });
         }
@@ -90,6 +137,7 @@ final class Catalog {
             @Override public void onResult(JSONObject json, Exception e) {
                 ArrayList<Anime> out = new ArrayList<>();
                 if (json != null) Anime.collect(json.opt("data") != null ? json.opt("data") : json, out, new HashSet<String>(), 0);
+                for (int i = out.size() - 1; i >= 0; i--) if (hidden.contains(out.get(i).slug)) out.remove(i);
                 cb.on(out);
             }
         });

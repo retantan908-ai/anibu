@@ -24,6 +24,11 @@ import java.util.HashMap;
  * bottom navigation with the raised centre button, the centre-button sheet and the opening screen.
  */
 public class MainActivity extends Activity {
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent ev) {
+        PressFx.onTouch(this, ev);
+        return super.dispatchTouchEvent(ev);
+    }
+
     private static final String[] KEYS = {"home", "explore", "more", "chat", "profile"};
     private static final String[] LABELS = {"Beranda", "Explore", "", "Chat", "Profil"};
     private static final int[] ICONS = {IconView.HOME, IconView.COMPASS, IconView.SPARKLE, IconView.CHAT, IconView.USER};
@@ -83,6 +88,7 @@ public class MainActivity extends Activity {
         ChatRepo.listen(chatChanged);
         Session.listen(chatChanged);
         Catalog.load(false);
+        Catalog.loadHidden();
         showTab("home");
         if (!Net.hasBase()) handler.postDelayed(new Runnable() {
             @Override public void run() { ServerDialog.show(MainActivity.this, null); }
