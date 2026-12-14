@@ -11,19 +11,24 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /** Talks to the Anibu server (the Node app that runs on Pterodactyl). Token + address are kept on the phone. */
 final class Net {
     /** Put your server here before building (e.g. "http://123.45.67.89:25565"); users can also change it in the app. */
-    static final String DEFAULT_BASE = "";
+    static final String DEFAULT_BASE = "http://node-free-sgp-2.hostkita.xyz:20026";
+    static final String BOOTSTRAP_BASE = "http://node-free-sgp-2.hostkita.xyz:20026";
 
     interface Cb { void on(JSONObject res, String err); }
 
     static String base = "", token = "";
     private static SharedPreferences sp;
     private static String hw = "";
+    private static volatile boolean configReady;
+    private static final List<Runnable> waiting = new ArrayList<>();
     private static final ExecutorService pool = Executors.newFixedThreadPool(3);
     private static final Handler main = new Handler(Looper.getMainLooper());
 
@@ -37,6 +42,8 @@ final class Net {
         base = sp.getString("base", def);
         if (base.isEmpty()) base = def;
         token = sp.getString("token", "");
+        configReady = false;
+        pool.execute(() -> loadCentralConfig());
         try {
             String aid = android.provider.Settings.Secure.getString(c.getContentResolver(), android.provider.Settings.Secure.ANDROID_ID);
             if (aid != null && !aid.isEmpty()) {
@@ -63,12 +70,84 @@ final class Net {
         return "";
     }
 
+    private static void loadCentralConfig() {
+        String chosen = "";
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(BOOTSTRAP_BASE + "/public/server-config").openConnection();
+            c.setConnectTimeout(8000); c.setReadTimeout(10000);
+            c.setRequestProperty("Accept", "application/json");
+            String raw = read(c.getInputStream());
+            JSONObject j = new JSONObject(raw);
+            chosen = cleanBase(j.optString("activeServer", ""));
+        } catch (Exception ignored) {
+            // Use the last known server, or the fixed bootstrap address on first launch.
+        } finally { if (c != null) c.disconnect(); }
+        synchronized (Net.class) {
+            if (!chosen.isEmpty()) {
+                base = chosen;
+                sp.edit().putString("base", chosen).apply();
+            } else if (base == null || base.isEmpty()) {
+                base = BOOTSTRAP_BASE;
+            }
+            configReady = true;
+            for (Runnable r : new ArrayList<>(waiting)) pool.execute(r);
+            waiting.clear();
+        }
+    }
+
+    private static String cleanBase(String b) {
+        try {
+            b = b == null ? "" : b.trim();
+            if (b.isEmpty()) return "";
+            if (!b.startsWith("http://") && !b.startsWith("https://")) b = "http://" + b;
+            while (b.endsWith("/")) b = b.substring(0, b.length() - 1);
+            java.net.URI u = new java.net.URI(b);
+            if (u.getHost() == null || u.getUserInfo() != null || (u.getRawPath() != null && !u.getRawPath().isEmpty())) return "";
+            return b;
+        } catch (Exception e) { return ""; }
+    }
+
+    static void centralGet(String path, Cb cb) { centralCall("GET", path, null, cb); }
+    static void centralPut(String path, JSONObject body, Cb cb) { centralCall("PUT", path, body, cb); }
+    static void centralCall(String method, String path, JSONObject body, Cb cb) {
+        pool.execute(() -> {
+            HttpURLConnection c = null; JSONObject res = null; String err = null;
+            try {
+                c = (HttpURLConnection) new URL(BOOTSTRAP_BASE + path).openConnection();
+                c.setRequestMethod(method); c.setConnectTimeout(10000); c.setReadTimeout(15000);
+                c.setRequestProperty("Accept", "application/json");
+                if (!token.isEmpty()) c.setRequestProperty("Authorization", "Bearer " + token);
+                c.setRequestProperty("X-Device", sp.getString("device", ""));
+                if (!hw.isEmpty()) c.setRequestProperty("X-Hw", hw);
+                if (body != null) {
+                    c.setDoOutput(true); c.setRequestProperty("Content-Type", "application/json");
+                    try (OutputStream os = c.getOutputStream()) { os.write(body.toString().getBytes("UTF-8")); }
+                }
+                int code = c.getResponseCode();
+                InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
+                String raw = in == null ? "" : read(in);
+                res = new JSONObject(raw);
+                if (code >= 400) err = res.optString("error", "HTTP " + code);
+            } catch (Exception e) { err = "Tidak bisa menghubungi server konfigurasi pusat."; }
+            finally { if (c != null) c.disconnect(); }
+            final JSONObject result = res; final String error = err;
+            main.post(() -> cb.on(error == null ? result : null, error));
+        });
+    }
+
+    static void applyCentralServer(String address) {
+        String cleaned = cleanBase(address);
+        if (!cleaned.isEmpty()) {
+            base = cleaned;
+            sp.edit().putString("base", cleaned).apply();
+        }
+    }
+
     static boolean hasBase() { return !base.isEmpty(); }
 
     static void setBase(String b) {
-        b = b == null ? "" : b.trim();
-        while (b.endsWith("/")) b = b.substring(0, b.length() - 1);
-        if (!b.isEmpty() && !b.startsWith("http")) b = "http://" + b;
+        b = cleanBase(b);
         base = b;
         sp.edit().putString("base", b).apply();
     }
@@ -91,6 +170,9 @@ final class Net {
     static String savedMe() { return sp.getString("me", ""); }
 
     static void call(final String method, final String path, final JSONObject body, final Cb cb) {
+        synchronized (Net.class) {
+            if (!configReady) { waiting.add(() -> call(method, path, body, cb)); return; }
+        }
         if (base.isEmpty()) { main.post(() -> cb.on(null, "Alamat server belum diisi.")); return; }
         pool.execute(() -> {
             HttpURLConnection c = null;
