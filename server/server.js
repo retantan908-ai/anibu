@@ -228,6 +228,7 @@ route('POST', '/fish/catch', (req, p, b) => {
   if(u.fishCollection.length>500)u.fishCollection.splice(0,u.fishCollection.length-500);save();
   return {ok:true,fish:caught,user:priv(u),collectionCount:u.fishCollection.length};
 });
+route('POST','/fish/sell',(req)=>{const u=auth(req);notBanned(u);const items=u.fishCollection||[];if(!items.length)throw bad('Belum ada ikan untuk dijual.');const total=items.reduce((n,f)=>n+Math.max(1,Number(f.coins)||12),0);u.anicoin=(u.anicoin||0)+total;u.fishCollection=[];save();return {ok:true,sold:items.length,coins:total,user:priv(u)};});
 route('POST','/fish/wheel',(req)=>{const u=auth(req);notBanned(u);if(!['moderator','admin','superadmin'].includes(String(u.role||'').toLowerCase()))throw deny('Roda hanya untuk role staff.');throttle('fishwheel:'+u.id,1,60000);const buffs=[{label:'Luck +25%',luck:1.25},{label:'Luck +50%',luck:1.5},{label:'Luck +100%',luck:2},{label:'Gigitan lebih cepat',luck:1.35},{label:'Ikan lebih besar',luck:1.2},{label:'Luck +200%',luck:3}],b=buffs[Math.floor(Math.random()*buffs.length)];u.fishLuck=b.luck;u.fishLuckUntil=now()+3600000;save();return {ok:true,buff:b,expiresAt:u.fishLuckUntil};});
 
 route('POST', '/auth/register', (req, p, b) => {
