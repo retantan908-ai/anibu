@@ -97,7 +97,7 @@ final class EditProfileScreen extends Screen {
         e.setTextSize(14);
         e.setSingleLine(true);
         e.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(max)});
-        e.setBackground(Ui.round(0xCC1E1836, 14, 1, 0x665F4B91));
+        e.setBackground(Ui.round(0xCC1D1D1D, 14, 1, 0x66595959));
         e.setPadding(Ui.dp(14), Ui.dp(12), Ui.dp(14), Ui.dp(12));
         return e;
     }
@@ -130,7 +130,7 @@ final class EditProfileScreen extends Screen {
         c.setGravity(Gravity.CENTER_HORIZONTAL);
         c.setPadding(Ui.dp(6), Ui.dp(6), Ui.dp(6), Ui.dp(6));
         boolean sel = file.equals(border);
-        c.setBackground(Ui.round(sel ? 0x667A3FE0 : 0x66302447, 14, 1, sel ? Ui.PURPLE : 0x554F3C70));
+        c.setBackground(Ui.round(sel ? 0x66636363 : 0x662C2C2C, 14, 1, sel ? Ui.PURPLE : 0x55484848));
         android.widget.FrameLayout fl = new android.widget.FrameLayout(act);
         if (file.isEmpty()) {
             fl.addView(Ui.avatar(act, Session.me.username, 52), new android.widget.FrameLayout.LayoutParams(Ui.dp(52), Ui.dp(52), Gravity.CENTER));

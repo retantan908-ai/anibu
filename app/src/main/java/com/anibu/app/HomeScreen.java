@@ -101,7 +101,7 @@ final class HomeScreen extends Screen {
 
     private View circleButton(int icon, final Runnable click) {
         FrameLayout b = new FrameLayout(act);
-        b.setBackground(Ui.circle(0xB0211A35, 1, 0x665F4B91));
+        b.setBackground(Ui.circle(0xB01F1F1F, 1, 0x66595959));
         b.addView(new IconView(act, icon, Color.WHITE), new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER));
         b.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { click.run(); }
@@ -120,11 +120,11 @@ final class HomeScreen extends Screen {
         TextView brand = t("ANIBU", 31, Color.WHITE, true);
         brand.setTypeface(Typeface.create("sans-serif-black", Typeface.ITALIC));
         brand.setLetterSpacing(0.02f);
-        Ui.gradientText(brand, 120, 0xFFFFFFFF, 0xFFA77BFF);
+        Ui.gradientText(brand, 120, 0xFFFFFFFF, 0xFF979797);
         FrameLayout.LayoutParams bp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
         bp.topMargin = dp(14);
         logo.addView(brand, bp);
-        TextView tag = t("Anime • Friends • More", 11, 0xFFD2C2F0, false);
+        TextView tag = t("Anime • Friends • More", 11, 0xFFCCCCCC, false);
         FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
         tp.topMargin = dp(52);
         logo.addView(tag, tp);
@@ -145,7 +145,7 @@ final class HomeScreen extends Screen {
         notifBadge = t("", 10, Color.WHITE, true);
         notifBadge.setGravity(Gravity.CENTER);
         notifBadge.setPadding(dp(4), 0, dp(4), 0);
-        notifBadge.setBackground(Ui.round(0xFFE5322D, 9, 0, 0));
+        notifBadge.setBackground(Ui.round(0xFF676767, 9, 0, 0));
         notifBadge.setVisibility(View.GONE);
         FrameLayout.LayoutParams nb = new FrameLayout.LayoutParams(-2, dp(18), Gravity.TOP | Gravity.END);
         nb.setMargins(0, -dp(2), -dp(4), 0);
@@ -171,7 +171,7 @@ final class HomeScreen extends Screen {
             box.addView(new AvatarView(act, 46).bind(Session.me.username, Session.photo, Session.me.border, Session.me.bf),
                     new FrameLayout.LayoutParams(dp(46), dp(46), Gravity.CENTER));
         } else {
-            box.setBackground(Ui.circle(0xFF3B1C78, 2, 0xFFD9BCFF));
+            box.setBackground(Ui.circle(0xFF303030, 2, 0xFFCCCCCC));
             box.addView(new ProfileAvatarView(act), new FrameLayout.LayoutParams(dp(42), dp(42), Gravity.CENTER));
         }
         box.setOnClickListener(new View.OnClickListener() {
@@ -184,7 +184,7 @@ final class HomeScreen extends Screen {
         profileCard = new LinearLayout(act);
         profileCard.setOrientation(LinearLayout.VERTICAL);
         profileCard.setPadding(dp(14), dp(14), dp(14), dp(14));
-        profileCard.setBackground(Ui.grad(new int[]{0xE62A1A55, 0xE6170F33, 0xE6301A5E},
+        profileCard.setBackground(Ui.grad(new int[]{0xE6262626, 0xE6151515, 0xE6282828},
                 GradientDrawable.Orientation.TL_BR, 22, 1, Ui.STROKE));
         profileCard.setElevation(dp(4));
         profileCard.setOnClickListener(new View.OnClickListener() {
@@ -209,7 +209,7 @@ final class HomeScreen extends Screen {
             av.addView(new AvatarView(act, 76).bind(p.username, Session.photo, p.border, p.bf),
                     new FrameLayout.LayoutParams(dp(76), dp(76), Gravity.CENTER));
         } else {
-            av.setBackground(Ui.circle(0xFF1B0F38, 3, 0xFFB98CFF));
+            av.setBackground(Ui.circle(0xFF171717, 3, 0xFFA7A7A7));
             av.addView(new ProfileAvatarView(act), new FrameLayout.LayoutParams(dp(68), dp(68), Gravity.CENTER));
         }
         top.addView(av, new LinearLayout.LayoutParams(dp(84), dp(84)));
@@ -236,7 +236,7 @@ final class HomeScreen extends Screen {
         LinearLayout pill = new LinearLayout(act);
         pill.setGravity(Gravity.CENTER_VERTICAL);
         pill.setPadding(dp(8), dp(4), dp(10), dp(4));
-        pill.setBackground(Ui.round(0x663B2A7A, 12, 1, 0x887D5AB5));
+        pill.setBackground(Ui.round(0x66383838, 12, 1, 0x886F6F6F));
         pill.addView(new IconView(act, IconView.STAR, Color.WHITE), new LinearLayout.LayoutParams(dp(14), dp(14)));
         TextView lv = t("Lv. " + (in ? p.level() : 1), 13, Color.WHITE, true);
         lv.setPadding(dp(5), 0, 0, 0);
@@ -256,7 +256,7 @@ final class HomeScreen extends Screen {
         info.addView(lvRow, lp);
 
         String bioText = in ? (p.bio.isEmpty() ? "Belum ada bio" : p.bio) : "Masuk untuk membuat profilmu";
-        TextView bio = t("「" + bioText + "」", 13, 0xFFCBBBE4, false);
+        TextView bio = t("「" + bioText + "」", 13, 0xFFC4C4C4, false);
         bio.setTypeface(Typeface.DEFAULT, Typeface.ITALIC);
         bio.setSingleLine(true);
         bio.setEllipsize(TextUtils.TruncateAt.END);
@@ -286,12 +286,12 @@ final class HomeScreen extends Screen {
         LinearLayout b = new LinearLayout(act);
         b.setGravity(Gravity.CENTER_VERTICAL);
         b.setPadding(dp(9), dp(9), dp(6), dp(9));
-        b.setBackground(Ui.round(0x66302447, 16, 1, 0x554F3C70));
+        b.setBackground(Ui.round(0x662C2C2C, 16, 1, 0x55484848));
         b.addView(new IconView(act, icon, Color.WHITE), new LinearLayout.LayoutParams(dp(26), dp(26)));
         LinearLayout tx = new LinearLayout(act);
         tx.setOrientation(LinearLayout.VERTICAL);
         tx.setPadding(dp(7), 0, 0, 0);
-        TextView l = t(label, 10.5f, 0xFFE3D5FF, false);
+        TextView l = t(label, 10.5f, 0xFFDEDEDE, false);
         l.setSingleLine(true);
         tx.addView(l);
         TextView v = t(Ui.compact(value), 19, Color.WHITE, true);
@@ -313,7 +313,7 @@ final class HomeScreen extends Screen {
                 restartAuto();
             }
         });
-        banner.setBackground(Ui.grad(new int[]{0xFF2B1457, 0xFF190F36, 0xFF3A1D6B},
+        banner.setBackground(Ui.grad(new int[]{0xFF232323, 0xFF161616, 0xFF2F2F2F},
                 GradientDrawable.Orientation.TL_BR, 22, 1, Ui.STROKE));
         Ui.clip(banner, 22);
         bannerArt = new ImageView(act);
@@ -321,7 +321,7 @@ final class HomeScreen extends Screen {
         banner.addView(bannerArt, new FrameLayout.LayoutParams(dp(200), -1, Gravity.END));
         View fade = new View(act);
         fade.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{0xFF1E1040, 0xF01E1040, 0x001E1040}));
+                new int[]{0xFF1A1A1A, 0xF01A1A1A, 0x001A1A1A}));
         banner.addView(fade, new FrameLayout.LayoutParams(dp(270), -1, Gravity.START));
         bannerText = new LinearLayout(act);
         bannerText.setOrientation(LinearLayout.VERTICAL);
@@ -368,7 +368,7 @@ final class HomeScreen extends Screen {
         for (int i = 0; i < SLIDES.length; i++) {
             View d = new View(act);
             boolean on = i == slide;
-            d.setBackground(Ui.round(on ? 0xFF8F5BFF : 0x55FFFFFF, 4, 0, 0));
+            d.setBackground(Ui.round(on ? 0xFF7D7D7D : 0x55FFFFFF, 4, 0, 0));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(on ? dp(22) : dp(7), dp(7));
             lp.setMargins(dp(3), 0, dp(3), 0);
             dots.addView(d, lp);
@@ -384,7 +384,7 @@ final class HomeScreen extends Screen {
             row.setGravity(Gravity.TOP);
             TextView brand = t("ANIBU", 40, Color.WHITE, true);
             brand.setTypeface(Typeface.create("sans-serif-black", Typeface.ITALIC));
-            Ui.gradientText(brand, 150, 0xFF9D6BFF, 0xFF5B2BC0);
+            Ui.gradientText(brand, 150, 0xFF8B8B8B, 0xFF4A4A4A);
             row.addView(brand);
             LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(dp(36), dp(29));
             cp.leftMargin = dp(2);
@@ -395,12 +395,12 @@ final class HomeScreen extends Screen {
             sp.topMargin = dp(6);
             bannerText.addView(sub, sp);
         } else {
-            bannerText.addView(t(s[0].toUpperCase(), 11, 0xFFD2C2F0, true));
+            bannerText.addView(t(s[0].toUpperCase(), 11, 0xFFCCCCCC, true));
             TextView title = t(s[1], 26, Color.WHITE, true);
             LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-2, -2);
             tp.topMargin = dp(4);
             bannerText.addView(title, tp);
-            TextView sub = t(s[2], 13, 0xFFE3D5FF, false);
+            TextView sub = t(s[2], 13, 0xFFDEDEDE, false);
             sub.setMaxWidth(dp(200));
             LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-2, -2);
             sp.topMargin = dp(6);
@@ -408,8 +408,8 @@ final class HomeScreen extends Screen {
         }
         TextView btn = t(s[3] + "   →", 14, Color.WHITE, true);
         btn.setPadding(dp(18), dp(10), dp(18), dp(10));
-        btn.setBackground(Ui.grad(new int[]{0xFF7B3FE4, 0xFF5B2BC0}, GradientDrawable.Orientation.LEFT_RIGHT,
-                22, 1, 0xFFB99BFF));
+        btn.setBackground(Ui.grad(new int[]{0xFF646464, 0xFF4A4A4A}, GradientDrawable.Orientation.LEFT_RIGHT,
+                22, 1, 0xFFAFAFAF));
         LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-2, -2);
         bp.topMargin = dp(14);
         bannerText.addView(btn, bp);
@@ -435,10 +435,10 @@ final class HomeScreen extends Screen {
         LinearLayout card = new LinearLayout(act);
         card.setGravity(Gravity.CENTER_VERTICAL);
         card.setPadding(dp(18), dp(16), dp(18), dp(16));
-        card.setBackground(Ui.grad(new int[]{0xEE2C174D, 0xEE17112F, 0xEE3A1B65},
-                GradientDrawable.Orientation.LEFT_RIGHT, 22, 1.2f, 0x887E5BC6));
+        card.setBackground(Ui.grad(new int[]{0xEE232323, 0xEE161616, 0xEE2D2D2D},
+                GradientDrawable.Orientation.LEFT_RIGHT, 22, 1.2f, 0x88727272));
         FrameLayout icon = new FrameLayout(act);
-        icon.setBackground(Ui.round(0xFF7B3FE4, 14, 1, 0xFFB99BFF));
+        icon.setBackground(Ui.round(0xFF646464, 14, 1, 0xFFAFAFAF));
         icon.addView(new IconView(act, IconView.CHAT, Color.WHITE),
                 new FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER));
         card.addView(icon, new LinearLayout.LayoutParams(dp(52), dp(52)));
@@ -446,9 +446,9 @@ final class HomeScreen extends Screen {
         tx.setOrientation(LinearLayout.VERTICAL);
         tx.setPadding(dp(13), 0, dp(8), 0);
         tx.addView(t("Global Chat", 17, Color.WHITE, true));
-        tx.addView(t("Ngobrol dengan semua pengguna Anibu", 12, 0xFFD2C2F0, false));
+        tx.addView(t("Ngobrol dengan semua pengguna Anibu", 12, 0xFFCCCCCC, false));
         card.addView(tx, new LinearLayout.LayoutParams(0, -2, 1));
-        card.addView(new IconView(act, IconView.CHEVRON, 0xFFE4D7FF),
+        card.addView(new IconView(act, IconView.CHEVRON, 0xFFDFDFDF),
                 new LinearLayout.LayoutParams(dp(22), dp(22)));
         card.setOnClickListener(v -> act.showTab("chat"));
         col.addView(card, new LinearLayout.LayoutParams(-1, dp(86)));
@@ -458,13 +458,13 @@ final class HomeScreen extends Screen {
     private void buildTrendingSection() {
         LinearLayout head = new LinearLayout(act);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        head.addView(new IconView(act, IconView.SPARKLE, 0xFFB48CFF), new LinearLayout.LayoutParams(dp(26), dp(26)));
+        head.addView(new IconView(act, IconView.SPARKLE, 0xFFA5A5A5), new LinearLayout.LayoutParams(dp(26), dp(26)));
         TextView title = t("Trending Anime", 20, Color.WHITE, true);
         title.setPadding(dp(8), 0, 0, 0);
         head.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView all = t("Lihat Semua", 14, 0xFFB9A4E8, false);
+        TextView all = t("Lihat Semua", 14, 0xFFB2B2B2, false);
         head.addView(all);
-        head.addView(new IconView(act, IconView.CHEVRON, 0xFFB9A4E8), new LinearLayout.LayoutParams(dp(18), dp(18)));
+        head.addView(new IconView(act, IconView.CHEVRON, 0xFFB2B2B2), new LinearLayout.LayoutParams(dp(18), dp(18)));
         head.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { act.showTab("explore"); }
         });
@@ -505,7 +505,7 @@ final class HomeScreen extends Screen {
         TextView m = t(msg, 13, Ui.MUTED, false);
         m.setGravity(Gravity.CENTER);
         m.setPadding(dp(16), dp(12), dp(16), dp(12));
-        m.setBackground(Ui.round(0x66261F37, 16, 1, 0x555F4B91));
+        m.setBackground(Ui.round(0x66242424, 16, 1, 0x55595959));
         m.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { click.run(); }
         });
@@ -514,7 +514,7 @@ final class HomeScreen extends Screen {
 
     private View skeleton() {
         View v = new View(act);
-        v.setBackground(Ui.round(0x66261F37, 15, 1, 0x555F4B91));
+        v.setBackground(Ui.round(0x66242424, 15, 1, 0x55595959));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(102), dp(152));
         lp.rightMargin = dp(10);
         v.setLayoutParams(lp);
@@ -523,17 +523,17 @@ final class HomeScreen extends Screen {
 
     private View trendCard(final Anime a) {
         FrameLayout card = new FrameLayout(act);
-        card.setBackground(Ui.round(0xFF1A1230, 15, 1.2f, 0xAA7B5BD0));
+        card.setBackground(Ui.round(0xFF181818, 15, 1.2f, 0xAA727272));
         FrameLayout.LayoutParams inset = new FrameLayout.LayoutParams(-1, -1);
         inset.setMargins(dp(1), dp(1), dp(1), dp(1));
         ImageView iv = new ImageView(act);
         iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        iv.setBackground(Ui.grad(new int[]{0xFF3B1C78, 0xFF140C2A}, GradientDrawable.Orientation.TL_BR, 0, 0, 0));
+        iv.setBackground(Ui.grad(new int[]{0xFF303030, 0xFF121212}, GradientDrawable.Orientation.TL_BR, 0, 0, 0));
         card.addView(iv, inset);
         Ui.clip(iv, 14);
         View shade = new View(act);
         shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0x00000000, 0x22000000, 0xEE0C0716}));
+                new int[]{0x00000000, 0x22000000, 0xEE0A0A0A}));
         card.addView(shade, new FrameLayout.LayoutParams(-1, -1));
         Ui.clip(shade, 15);
 
@@ -546,8 +546,8 @@ final class HomeScreen extends Screen {
         info.addView(title);
         LinearLayout views = new LinearLayout(act);
         views.setGravity(Gravity.CENTER_VERTICAL);
-        views.addView(new IconView(act, IconView.PLAY, 0xFF9D7BFF), new LinearLayout.LayoutParams(dp(13), dp(13)));
-        TextView count = t(Ui.compact(a.views), 12.5f, 0xFFB48CFF, true);
+        views.addView(new IconView(act, IconView.PLAY, 0xFF949494), new LinearLayout.LayoutParams(dp(13), dp(13)));
+        TextView count = t(Ui.compact(a.views), 12.5f, 0xFFA5A5A5, true);
         count.setPadding(dp(4), 0, 0, 0);
         views.addView(count);
         LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(-2, -2);
@@ -592,7 +592,7 @@ final class HomeScreen extends Screen {
         row.setBaselineAligned(false);
 
         clanFrame = new FrameLayout(act);
-        clanFrame.setBackground(Ui.round(0xD9211A35, 22, 1, Ui.STROKE));
+        clanFrame.setBackground(Ui.round(0xD91F1F1F, 22, 1, Ui.STROKE));
         Ui.clip(clanFrame, 22);
         LinearLayout clanCol = new LinearLayout(act);
         clanCol.setOrientation(LinearLayout.VERTICAL);
@@ -604,8 +604,8 @@ final class HomeScreen extends Screen {
         ct.setPadding(dp(6), 0, 0, 0);
         ct.setSingleLine(true);
         ch.addView(ct, new LinearLayout.LayoutParams(0, -2, 1));
-        ch.addView(t("Lihat Semua", 10.5f, 0xFFB9A4E8, false));
-        ch.addView(new IconView(act, IconView.CHEVRON, 0xFFB9A4E8), new LinearLayout.LayoutParams(dp(13), dp(13)));
+        ch.addView(t("Lihat Semua", 10.5f, 0xFFB2B2B2, false));
+        ch.addView(new IconView(act, IconView.CHEVRON, 0xFFB2B2B2), new LinearLayout.LayoutParams(dp(13), dp(13)));
         clanCol.addView(ch);
         clanBox = new LinearLayout(act);
         clanBox.setOrientation(LinearLayout.VERTICAL);
@@ -613,7 +613,7 @@ final class HomeScreen extends Screen {
         cb.topMargin = dp(8);
         clanCol.addView(clanBox, cb);
         clanFrame.addView(clanCol, new FrameLayout.LayoutParams(-1, -1));
-        clanWatermark = t("", 18, 0xFF7B4FD0, true);
+        clanWatermark = t("", 18, 0xFF6B6B6B, true);
         clanWatermark.setTypeface(Typeface.create("sans-serif-black", Typeface.ITALIC));
         FrameLayout.LayoutParams wp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
         wp.setMargins(0, 0, dp(12), dp(12));
@@ -628,19 +628,19 @@ final class HomeScreen extends Screen {
         LinearLayout chat = new LinearLayout(act);
         chat.setOrientation(LinearLayout.VERTICAL);
         chat.setPadding(dp(12), dp(12), dp(10), dp(10));
-        chat.setBackground(Ui.round(0xD9211A35, 22, 1, Ui.STROKE));
+        chat.setBackground(Ui.round(0xD91F1F1F, 22, 1, Ui.STROKE));
         LinearLayout gh = new LinearLayout(act);
         gh.setGravity(Gravity.CENTER_VERTICAL);
         FrameLayout ib = new FrameLayout(act);
-        ib.setBackground(Ui.round(0x667A3FE0, 8, 0, 0));
-        ib.addView(new IconView(act, IconView.CHAT, 0xFFD9C4FF), new FrameLayout.LayoutParams(dp(15), dp(15), Gravity.CENTER));
+        ib.setBackground(Ui.round(0x66636363, 8, 0, 0));
+        ib.addView(new IconView(act, IconView.CHAT, 0xFFD1D1D1), new FrameLayout.LayoutParams(dp(15), dp(15), Gravity.CENTER));
         gh.addView(ib, new LinearLayout.LayoutParams(dp(24), dp(24)));
         TextView gt = t("Global Chat", 12.5f, Color.WHITE, true);
         gt.setPadding(dp(6), 0, 0, 0);
         gt.setSingleLine(true);
         gh.addView(gt, new LinearLayout.LayoutParams(0, -2, 1));
         View dot = new View(act);
-        dot.setBackground(Ui.circle(0xFF3DDC84, 0, 0));
+        dot.setBackground(Ui.circle(0xFFA2A2A2, 0, 0));
         gh.addView(dot, new LinearLayout.LayoutParams(dp(7), dp(7)));
         chatCount = t("0", 12, Color.WHITE, true);
         chatCount.setPadding(dp(4), 0, 0, 0);
@@ -671,12 +671,12 @@ final class HomeScreen extends Screen {
             clanWatermark.setText("");
             return;
         }
-        int[][] medal = {{0xFFFFD36B, 0xFFD58A10}, {0xFFE6E6F0, 0xFF9AA0B5}, {0xFFE8A06A, 0xFF9C5A2E}};
+        int[][] medal = {{0xFFD4D4D4, 0xFF939393}, {0xFFE6E6F0, 0xFFA1A1A1}, {0xFFAFAFAF, 0xFF696969}};
         for (int i = 0; i < clans.size() && i < 3; i++) {
             Object[] c = clans.get(i);
             LinearLayout r = new LinearLayout(act);
             r.setGravity(Gravity.CENTER_VERTICAL);
-            TextView m = t(String.valueOf(i + 1), 12, 0xFF2A1840, true);
+            TextView m = t(String.valueOf(i + 1), 12, 0xFF222222, true);
             m.setGravity(Gravity.CENTER);
             m.setBackground(Ui.grad(medal[i], GradientDrawable.Orientation.TL_BR, 14, 1.5f, 0x88FFFFFF));
             r.addView(m, new LinearLayout.LayoutParams(dp(28), dp(28)));
@@ -723,7 +723,7 @@ final class HomeScreen extends Screen {
             tx.setPadding(dp(7), 0, 0, 0);
             LinearLayout top = new LinearLayout(act);
             String who = m.clan.isEmpty() ? m.name : m.clan + "|" + m.name;
-            TextView nm = t(who, 11.5f, 0xFFB48CFF, true);
+            TextView nm = t(who, 11.5f, 0xFFA5A5A5, true);
             nm.setSingleLine(true);
             nm.setEllipsize(TextUtils.TruncateAt.END);
             top.addView(nm, new LinearLayout.LayoutParams(0, -2, 1));

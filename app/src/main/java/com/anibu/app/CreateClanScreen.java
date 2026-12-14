@@ -81,7 +81,7 @@ final class CreateClanScreen extends Screen {
         e.setTextSize(14);
         e.setSingleLine(true);
         e.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(max)});
-        e.setBackground(Ui.round(0xCC1E1836, 14, 1, 0x665F4B91));
+        e.setBackground(Ui.round(0xCC1D1D1D, 14, 1, 0x66595959));
         e.setPadding(Ui.dp(14), Ui.dp(12), Ui.dp(14), Ui.dp(12));
         return e;
     }

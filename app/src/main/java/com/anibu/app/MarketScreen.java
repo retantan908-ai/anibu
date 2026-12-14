@@ -64,8 +64,8 @@ final class MarketScreen extends Screen {
         LinearLayout card = new LinearLayout(act);
         card.setGravity(Gravity.CENTER_VERTICAL);
         card.setPadding(Ui.dp(14), Ui.dp(12), Ui.dp(14), Ui.dp(12));
-        card.setBackground(Ui.grad(new int[]{0xE63A1D80, 0xE61A0F3A}, android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, 18, 1, Ui.STROKE));
-        card.addView(new IconView(act, IconView.COIN, 0xFFFFD36B), new LinearLayout.LayoutParams(Ui.dp(26), Ui.dp(26)));
+        card.setBackground(Ui.grad(new int[]{0xE6313131, 0xE6171717}, android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, 18, 1, Ui.STROKE));
+        card.addView(new IconView(act, IconView.COIN, 0xFFD4D4D4), new LinearLayout.LayoutParams(Ui.dp(26), Ui.dp(26)));
         LinearLayout tx = new LinearLayout(act);
         tx.setOrientation(LinearLayout.VERTICAL);
         tx.setPadding(Ui.dp(10), 0, 0, 0);
@@ -158,7 +158,7 @@ final class MarketScreen extends Screen {
         nm.setGravity(Gravity.CENTER);
         c.addView(nm);
         long price = it.optLong("price");
-        TextView pr = Ui.text(act, price == 0 ? "Gratis" : Ui.compact(price) + " Anicoin", 11.5f, 0xFFFFD36B, true);
+        TextView pr = Ui.text(act, price == 0 ? "Gratis" : Ui.compact(price) + " Anicoin", 11.5f, 0xFFD4D4D4, true);
         pr.setPadding(0, Ui.dp(2), 0, Ui.dp(8));
         c.addView(pr);
         boolean owned = it.optBoolean("owned"), eq = it.optBoolean("equipped");
@@ -167,7 +167,7 @@ final class MarketScreen extends Screen {
         TextView b = Ui.text(act, label, 12.5f, Color.WHITE, true);
         b.setGravity(Gravity.CENTER);
         b.setPadding(0, Ui.dp(8), 0, Ui.dp(8));
-        b.setBackground(Ui.round(!owned ? 0xFF6A32DD : eq ? 0xFF8A3A5A : 0xFF2F7D5B, 12, 1, 0x88FFFFFF));
+        b.setBackground(Ui.round(!owned ? 0xFF565656 : eq ? 0xFF565656 : 0xFF626262, 12, 1, 0x88FFFFFF));
         b.setOnClickListener(v -> {
             if (!Session.loggedIn()) { act.openLogin(); return; }
             if (!owned) buy(it);

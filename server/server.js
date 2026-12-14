@@ -73,7 +73,7 @@ function eqItem(u, type) { const it = u.eq && itemById(u.eq[type]); return it &&
 function deco(u) {
   const lv = levelOf(u), ri = rankIdx(lv), b = eqItem(u, 'border'), bd = eqItem(u, 'badge'), fx = eqItem(u, 'nameFx');
   return { level: lv, rank: ri, rankName: ri < 0 ? '' : TIERS[ri][1], premium: isPrem(u), bf: b ? b.file : '', badge: bd ? bd.file : '', fx: fx ? fx.fx : '',
-    role: u.role || '' };
+    role: u.role || '', clanColor: (u.clanTag && (clanOf(u.clanTag) || {}).color) || '', clanStyle: u.clanTag ? ((clanOf(u.clanTag) || {}).tagStyle | 0) : 0 };
 }
 const pub = (u) => Object.assign({ id: u.id, numId: u.numId, username: u.username, photo: u.photo || '', border: u.border || '', clanTag: u.clanTag || '', verified: !!u.verified }, deco(u));
 const priv = (u) => Object.assign(deco(u), { premiumUntil: u.premiumUntil || 0, inv: u.inv || {}, eq: u.eq || {}, dailyDone: u.lastDaily === dayKey(), muted: (u.mutedUntil || 0) > now(), lastSeen: u.lastSeen || 0, id: u.id, numId: u.numId, username: u.username, email: u.email, bio: u.bio || '', photo: u.photo || '',
@@ -441,7 +441,7 @@ route('DELETE', '/comments/:ep/:id', (req, p) => {
 });
 
 // clans
-const clanOut = (c) => Object.assign({}, c, { level: clanLevel(c.points), members: db.users.filter((u) => u.clanTag === c.tag).length, donors: undefined });
+const clanOut = (c) => Object.assign({}, c, { level: clanLevel(c.points), members: db.users.filter((u) => u.clanTag === c.tag).length, donors: undefined, blacklist: undefined, requests: undefined, perms: clanPerms(c), capacity: clanCap(c) });
 const CROLES = ['executive', 'commander', 'vice'];
 const crank = (c, uid) => (uid === c.ownerUid ? 4 : CROLES.indexOf((c.roles || {})[uid]) + 1);
 const clanOf = (tag) => db.clans.find((c) => c.tag === String(tag).toUpperCase());
@@ -464,7 +464,12 @@ route('GET', '/clans/:tag', (req, p) => {
   if (!c) throw nf('Clan tidak ada.');
   const members = db.users.filter((u) => u.clanTag === c.tag).map((u) => Object.assign(pub(u), { owner: u.id === c.ownerUid, croleRank: crank(c, u.id), crole: u.id === c.ownerUid ? 'president' : ((c.roles || {})[u.id] || ''), donated: (c.donors || {})[u.id] || 0, level: 1 + Math.floor((u.exp || 0) / 300) }))
     .sort((a, b) => (b.croleRank - a.croleRank) || b.donated - a.donated);
-  return { ok: true, clan: clanOut(c), members, renamePrice: db.settings.clanRenamePrice };
+  const me = auth(req), mgr = canClan(c, me, 'requests') || canClan(c, me, 'blacklist');
+  const extra = {};
+  if (mgr) { extra.requests = (c.requests || []).map((r) => { const x = userById(r.uid); return x ? Object.assign(pub(x), { time: r.time }) : null; }).filter(Boolean);
+    extra.blacklist = (c.blacklist || []).map((id) => userById(id)).filter(Boolean).map(pub); }
+  const raw = clanOut(c); raw.myPerms = CPERMS.filter((k) => canClan(c, me, k)); raw.isOwner = c.ownerUid === me.id; raw.joinMode = c.joinMode || 'open'; raw.locked = !!c.locked; raw.pending = (c.requests || []).some((r) => r.uid === me.id);
+  return Object.assign({ ok: true, clan: raw, members, renamePrice: db.settings.clanRenamePrice, slotPrice: db.settings.clanSlotPrice || 100 }, extra);
 });
 route('POST', '/clans', (req, p, b) => {
   const u = auth(req); notBanned(u);
@@ -485,7 +490,17 @@ route('POST', '/clans/join', (req, p, b) => {
   const u = auth(req); notBanned(u);
   const tag = str(b.tag, 6).toUpperCase();
   if (u.clanTag) throw bad('Kamu sudah ada di clan.');
-  if (!clanOf(tag)) throw nf('Clan tidak ada.');
+  const jc = clanOf(tag);
+  if (!jc) throw nf('Clan tidak ada.');
+  if ((jc.blacklist || []).includes(u.id)) throw deny('Kamu masuk daftar hitam clan ini.');
+  if (jc.joinMode === 'closed') throw deny('Clan ini sedang ditutup.');
+  if (db.users.filter((x) => x.clanTag === jc.tag).length >= clanCap(jc)) throw bad('Kapasitas clan penuh.');
+  if (jc.joinMode === 'approval') {
+    jc.requests = jc.requests || [];
+    if (!jc.requests.some((r) => r.uid === u.id)) jc.requests.push({ uid: u.id, time: now() });
+    save();
+    return { ok: true, pending: true, user: priv(u) };
+  }
   u.clanTag = tag; save();
   return { ok: true, user: priv(u) };
 });
@@ -510,6 +525,88 @@ route('POST', '/clans/edit', (req, p, b) => {
   if (b.photo !== undefined) { if (typeof b.photo !== 'string' || b.photo.length > 60000) throw bad('Foto terlalu besar.'); c.photo = b.photo; }
   save();
   return { ok: true, clan: clanOut(c) };
+});
+// ---- Pengaturan clan lengkap ----
+const CPERMS = ['edit', 'kick', 'requests', 'announce', 'chat', 'blacklist'];
+const CPERM_DEFAULT = { vice: ['edit', 'kick', 'requests', 'announce', 'chat', 'blacklist'], commander: ['kick', 'requests', 'announce', 'chat'], executive: ['requests', 'chat'] };
+const clanPerms = (c) => Object.assign({}, CPERM_DEFAULT, c.perms || {});
+const canClan = (c, u, perm) => {
+  if (!c || !u) return false;
+  if (rank(u.role) >= 2) return true;
+  if (u.clanTag !== c.tag) return false;
+  if (c.ownerUid === u.id) return true;
+  const role = (c.roles || {})[u.id];
+  return !!role && clanPerms(c)[role] && clanPerms(c)[role].includes(perm);
+};
+const clanCap = (c) => Math.max(30, Math.min(1000, Number(c.capacity) || 30));
+route('POST', '/clans/settings', (req, p, b) => {
+  const u = auth(req), c = clanOf(b.tag || u.clanTag);
+  if (!c) throw nf('Clan tidak ada.');
+  const need = (perm) => { if (!canClan(c, u, perm)) throw deny('Jabatanmu belum punya izin untuk ini.'); };
+  if (b.desc !== undefined) { need('edit'); c.desc = str(b.desc, 120); }
+  if (b.photo !== undefined) { need('edit'); if (typeof b.photo !== 'string' || b.photo.length > 120000) throw bad('Foto terlalu besar.'); c.photo = b.photo; }
+  if (b.bg !== undefined) { need('edit'); if (typeof b.bg !== 'string' || b.bg.length > 260000) throw bad('Latar terlalu besar.'); c.bg = b.bg; }
+  if (b.color !== undefined) { need('edit'); if (!/^#[0-9A-Fa-f]{6}$/.test(String(b.color))) throw bad('Warna tidak valid.'); c.color = String(b.color).toUpperCase(); }
+  if (b.tagStyle !== undefined) { need('edit'); c.tagStyle = Math.max(0, Math.min(5, Number(b.tagStyle) | 0)); }
+  if (b.joinMode !== undefined) { need('edit'); if (!['open', 'approval', 'closed'].includes(b.joinMode)) throw bad('Mode tidak valid.'); c.joinMode = b.joinMode; }
+  if (b.locked !== undefined) { need('edit'); c.locked = !!b.locked; }
+  if (b.announce !== undefined) { need('announce'); c.announce = str(b.announce, 240); c.announceAt = now(); }
+  save();
+  return { ok: true, clan: clanOut(c) };
+});
+route('POST', '/clans/perms', (req, p, b) => {
+  const u = auth(req), c = clanOf(u.clanTag);
+  if (!c || (c.ownerUid !== u.id && rank(u.role) < 2)) throw deny('Hanya Presiden.');
+  const next = {};
+  for (const r of CROLES) { const a = (b.perms || {})[r]; next[r] = Array.isArray(a) ? a.filter((x) => CPERMS.includes(x)) : clanPerms(c)[r]; }
+  c.perms = next; save();
+  return { ok: true, perms: clanPerms(c) };
+});
+route('POST', '/clans/blacklist', (req, p, b) => {
+  const u = auth(req), c = clanOf(u.clanTag), t = userById(str(b.uid, 40));
+  if (!c || !canClan(c, u, 'blacklist')) throw deny('Jabatanmu belum punya izin.');
+  if (!t) throw nf('Pengguna tidak ada.');
+  c.blacklist = c.blacklist || [];
+  if (b.add === false) c.blacklist = c.blacklist.filter((x) => x !== t.id);
+  else {
+    if (t.id === c.ownerUid) throw deny('Presiden tidak bisa diblokir.');
+    if (t.clanTag === c.tag && crank(c, t.id) >= crank(c, u.id) && rank(u.role) < 2) throw deny('Jabatanmu belum cukup.');
+    if (!c.blacklist.includes(t.id)) c.blacklist.push(t.id);
+    if (t.clanTag === c.tag) { if (c.roles) delete c.roles[t.id]; t.clanTag = ''; }
+  }
+  save();
+  return { ok: true };
+});
+route('POST', '/clans/requests', (req, p, b) => {
+  const u = auth(req), c = clanOf(u.clanTag), t = userById(str(b.uid, 40));
+  if (!c || !canClan(c, u, 'requests')) throw deny('Jabatanmu belum punya izin.');
+  c.requests = c.requests || [];
+  if (!c.requests.some((r) => r.uid === (t && t.id))) throw nf('Permintaan tidak ada.');
+  c.requests = c.requests.filter((r) => r.uid !== t.id);
+  if (b.accept) {
+    if (t.clanTag) throw bad('Dia sudah masuk clan lain.');
+    if (db.users.filter((x) => x.clanTag === c.tag).length >= clanCap(c)) throw bad('Kapasitas clan penuh.');
+    t.clanTag = c.tag;
+  }
+  save();
+  return { ok: true };
+});
+route('POST', '/clans/capacity', (req, p, b) => {
+  const u = auth(req), c = clanOf(u.clanTag);
+  if (!c || c.ownerUid !== u.id) throw deny('Hanya Presiden.');
+  const price = db.settings.clanSlotPrice || 100, cap = clanCap(c);
+  if (cap >= 1000) throw bad('Kapasitas sudah maksimal.');
+  if ((u.anicoin || 0) < price) throw bad('Butuh ' + price + ' koin untuk +10 slot.');
+  u.anicoin -= price; c.capacity = Math.min(1000, cap + 10); save();
+  return { ok: true, capacity: c.capacity, user: priv(u) };
+});
+route('POST', '/clans/transfer', (req, p, b) => {
+  const u = auth(req), c = clanOf(u.clanTag), t = userById(str(b.uid, 40));
+  if (!c || c.ownerUid !== u.id) throw deny('Hanya Presiden.');
+  if (!t || t.clanTag !== c.tag || t.id === u.id) throw bad('Pilih anggota clan lain.');
+  if (c.roles) delete c.roles[t.id];
+  c.ownerUid = t.id; c.ownerName = t.username; c.roles = c.roles || {}; c.roles[u.id] = 'vice'; save();
+  return { ok: true };
 });
 route('POST', '/clans/rename', (req, p, b) => {
   const u = auth(req); notBanned(u);
@@ -574,6 +671,7 @@ route('GET', '/clanchat', (req, p, b, q) => {
 route('POST', '/clanchat', (req, p, b) => {
   const u = auth(req); notBanned(u);
   if (!u.clanTag) throw bad('Kamu belum punya clan.');
+  { const lc = clanOf(u.clanTag); if (lc && lc.locked && !canClan(lc, u, 'chat')) throw deny('Chat clan sedang dikunci.'); }
   const text = chatText(b.text);
   if (!text) throw bad('Pesan kosong.');
   throttle('cchat:' + u.id, 3, 4000);

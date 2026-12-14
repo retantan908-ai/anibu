@@ -60,10 +60,10 @@ final class LeaderboardScreen extends Screen {
 
     private View periodChip(String label, String value) {
         boolean selected = period.equals(value);
-        TextView t = Ui.text(act, label, 13, selected ? Color.WHITE : 0xFFD2C2F0, selected);
+        TextView t = Ui.text(act, label, 13, selected ? Color.WHITE : 0xFFCCCCCC, selected);
         t.setGravity(Gravity.CENTER);
         t.setPadding(Ui.dp(12), Ui.dp(10), Ui.dp(12), Ui.dp(10));
-        t.setBackground(Ui.round(selected ? 0xFFFF641C : 0x55342B48, 22, 1, 0x447F6B9B));
+        t.setBackground(Ui.round(selected ? 0xFF8A8A8A : 0x55313131, 22, 1, 0x44767676));
         t.setOnClickListener(v -> {
             if (period.equals(value)) return;
             period = value;
@@ -112,7 +112,7 @@ final class LeaderboardScreen extends Screen {
                 row.setGravity(Gravity.CENTER_VERTICAL);
                 row.setPadding(Ui.dp(12), Ui.dp(10), Ui.dp(12), Ui.dp(10));
                 row.setBackground(Ui.glass(17, false));
-                TextView no = Ui.text(act, String.valueOf(n + 1), 15, n == 0 ? 0xFFFFD36B : 0xFFBEB5CF, true);
+                TextView no = Ui.text(act, String.valueOf(n + 1), 15, n == 0 ? 0xFFD4D4D4 : 0xFFBBBBBB, true);
                 no.setGravity(Gravity.CENTER);
                 row.addView(no, new LinearLayout.LayoutParams(Ui.dp(28), -2));
                 row.addView(new AvatarView(act, 42).bind(u.optString("username"), u.optString("photo"), u.optString("border"), u.optString("bf")),
@@ -126,7 +126,7 @@ final class LeaderboardScreen extends Screen {
                 tx.addView(name);
                 tx.addView(Ui.text(act, "ID " + id, 10.5f, Ui.MUTED, false));
                 row.addView(tx, new LinearLayout.LayoutParams(0, -2, 1));
-                row.addView(Ui.text(act, valueText(u.optLong("value")), 13, 0xFFFFD36B, true));
+                row.addView(Ui.text(act, valueText(u.optLong("value")), 13, 0xFFD4D4D4, true));
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
                 lp.bottomMargin = Ui.dp(7);
                 box.addView(row, lp);

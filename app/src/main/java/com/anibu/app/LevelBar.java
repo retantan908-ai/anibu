@@ -20,13 +20,13 @@ final class LevelBar {
         LinearLayout box = new LinearLayout(c);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(Ui.dp(12), Ui.dp(10), Ui.dp(12), Ui.dp(12));
-        box.setBackground(Ui.round(0x55201838, 16, 1, 0x554F3C70));
+        box.setBackground(Ui.round(0x551E1E1E, 16, 1, 0x55484848));
 
         LinearLayout head = new LinearLayout(c);
         head.setGravity(Gravity.CENTER_VERTICAL);
         TextView l = Ui.text(c, "Level " + lv, 14, Color.WHITE, true);
         head.addView(l, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView r = Ui.text(c, into + " / " + PER_LEVEL + " EXP", 12, 0xFFE3D5FF, false);
+        TextView r = Ui.text(c, into + " / " + PER_LEVEL + " EXP", 12, 0xFFDEDEDE, false);
         head.addView(r);
         box.addView(head);
 
@@ -34,7 +34,7 @@ final class LevelBar {
         track.setBackground(Ui.round(0x33FFFFFF, 5, 0, 0));
         float pct = Math.max(0.03f, Math.min(1f, into / (float) PER_LEVEL));
         View fill = new View(c);
-        fill.setBackground(Ui.grad(new int[]{0xFFFF5C7A, 0xFFFFB347, 0xFFFFE66D, 0xFF5CE08B, 0xFF4FC3FF, 0xFFA77BFF},
+        fill.setBackground(Ui.grad(new int[]{0xFF909090, 0xFFBDBDBD, 0xFFE0E0E0, 0xFFAFAFAF, 0xFFA7A7A7, 0xFF979797},
                 GradientDrawable.Orientation.LEFT_RIGHT, 5, 0, 0));
         track.addView(fill, new LinearLayout.LayoutParams(0, -1, pct));
         track.addView(new View(c), new LinearLayout.LayoutParams(0, -1, 1f - pct));

@@ -27,7 +27,7 @@ public class Genre {
     /** This build is teen-oriented: explicit adult categories are never listed. */
     public static boolean allowed(String slugOrName) {
         String n = normalize(slugOrName);
-        return !(n.equals("ecchi") || n.equals("echhi") || n.equals("erotica") || n.equals("gore")
+        return !(n.equals("erotica") || n.equals("gore")
                 || n.equals("hentai") || n.equals("magical-sex-shift"));
     }
 }

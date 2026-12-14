@@ -43,16 +43,16 @@ final class DonorsScreen extends Screen {
             LinearLayout hero = new LinearLayout(act);
             hero.setOrientation(LinearLayout.VERTICAL);
             hero.setPadding(Ui.dp(16), Ui.dp(16), Ui.dp(16), Ui.dp(16));
-            hero.setBackground(Ui.grad(new int[]{0xF0B03A6A, 0xF03A1D80}, GradientDrawable.Orientation.TL_BR, 22, 1, Ui.STROKE));
+            hero.setBackground(Ui.grad(new int[]{0xF0636363, 0xF0313131}, GradientDrawable.Orientation.TL_BR, 22, 1, Ui.STROKE));
             LinearLayout t = new LinearLayout(act);
             t.setGravity(Gravity.CENTER_VERTICAL);
-            t.addView(new IconView(act, IconView.HEART, 0xFFFF7AA8), new LinearLayout.LayoutParams(Ui.dp(24), Ui.dp(24)));
+            t.addView(new IconView(act, IconView.HEART, 0xFFA7A7A7), new LinearLayout.LayoutParams(Ui.dp(24), Ui.dp(24)));
             TextView tt = Ui.text(act, "Dukung Anibu", 17, Color.WHITE, true);
             tt.setPadding(Ui.dp(8), 0, 0, 0);
             t.addView(tt);
             hero.addView(t);
             TextView d = Ui.text(act, "Donasi lewat Trakteer. Tulis \"ID " + (Session.me == null ? "kamu" : String.valueOf(Session.me.numId))
-                    + "\" di pesan donasi supaya donasimu tercatat di akunmu dan dapat Premium (centang biru + stiker) bila memenuhi syarat.", 12, 0xFFF0E4FF, false);
+                    + "\" di pesan donasi supaya donasimu tercatat di akunmu dan dapat Premium (centang biru + stiker) bila memenuhi syarat.", 12, 0xFFEBEBEB, false);
             d.setPadding(0, Ui.dp(8), 0, Ui.dp(12));
             hero.addView(d);
             hero.addView(Rows.button(act, "Donasi di Trakteer", new Runnable() {
@@ -74,7 +74,7 @@ final class DonorsScreen extends Screen {
                 r.setGravity(Gravity.CENTER_VERTICAL);
                 r.setPadding(Ui.dp(12), Ui.dp(9), Ui.dp(14), Ui.dp(9));
                 r.setBackground(Ui.glass(16, false));
-                TextView no = Ui.text(act, String.valueOf(i + 1), 16, i == 0 ? 0xFFFFD36B : i == 1 ? 0xFFD8DCE6 : i == 2 ? 0xFFE0A070 : 0xFFABA4BC, true);
+                TextView no = Ui.text(act, String.valueOf(i + 1), 16, i == 0 ? 0xFFD4D4D4 : i == 1 ? 0xFFDCDCDC : i == 2 ? 0xFFAEAEAE : 0xFFA9A9A9, true);
                 no.setGravity(Gravity.CENTER);
                 r.addView(no, new LinearLayout.LayoutParams(Ui.dp(26), -2));
                 JSONObject us = o.optJSONObject("user");
@@ -85,7 +85,7 @@ final class DonorsScreen extends Screen {
                 TextView nm = Ui.text(act, o.optString("name"), 14, Color.WHITE, true);
                 nm.setPadding(Ui.dp(10), 0, 0, 0);
                 r.addView(nm, new LinearLayout.LayoutParams(0, -2, 1));
-                r.addView(Ui.text(act, "Rp" + String.format(java.util.Locale.US, "%,d", o.optLong("total")).replace(',', '.'), 13, 0xFFFFD36B, true));
+                r.addView(Ui.text(act, "Rp" + String.format(java.util.Locale.US, "%,d", o.optLong("total")).replace(',', '.'), 13, 0xFFD4D4D4, true));
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
                 lp.bottomMargin = Ui.dp(7);
                 box.addView(r, lp);
@@ -102,7 +102,7 @@ final class DonorsScreen extends Screen {
         c.setPadding(Ui.dp(16), Ui.dp(14), Ui.dp(16), Ui.dp(16));
         c.setBackground(Ui.glass(22, false));
         c.addView(Ui.text(act, "Donasi lewat QRIS", 16, Color.WHITE, true));
-        TextView d = Ui.text(act, "1) Pilih nominal  2) Scan QR dengan e-wallet / m-banking  3) Tekan \"Saya sudah bayar\". Admin akan mengecek lalu meng-ACC, dan namamu masuk Top Donatur.", 12, 0xFFD2C2F0, false);
+        TextView d = Ui.text(act, "1) Pilih nominal  2) Scan QR dengan e-wallet / m-banking  3) Tekan \"Saya sudah bayar\". Admin akan mengecek lalu meng-ACC, dan namamu masuk Top Donatur.", 12, 0xFFCCCCCC, false);
         d.setPadding(0, Ui.dp(6), 0, Ui.dp(10));
         c.addView(d);
         final long[] amounts = {5000, 10000, 25000, 50000, 100000};
@@ -116,9 +116,9 @@ final class DonorsScreen extends Screen {
             chips[i] = t;
             t.setOnClickListener(x -> {
                 qrisAmount = v;
-                for (int k = 0; k < chips.length; k++) chips[k].setBackground(Ui.round(k == idx ? 0xFF6A32DD : 0x663B2A7A, 14, 1, 0x887D5AB5));
+                for (int k = 0; k < chips.length; k++) chips[k].setBackground(Ui.round(k == idx ? 0xFF565656 : 0x66383838, 14, 1, 0x886F6F6F));
             });
-            t.setBackground(Ui.round(v == qrisAmount ? 0xFF6A32DD : 0x663B2A7A, 14, 1, 0x887D5AB5));
+            t.setBackground(Ui.round(v == qrisAmount ? 0xFF565656 : 0x66383838, 14, 1, 0x886F6F6F));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
             lp.setMargins(0, 0, Ui.dp(8), Ui.dp(8));
             flow.addView(t, lp);
@@ -130,7 +130,7 @@ final class DonorsScreen extends Screen {
         custom.setHintTextColor(Ui.MUTED);
         custom.setTextColor(Color.WHITE);
         custom.setTextSize(14);
-        custom.setBackground(Ui.round(0xCC1E1836, 14, 1, 0x665F4B91));
+        custom.setBackground(Ui.round(0xCC1D1D1D, 14, 1, 0x66595959));
         custom.setPadding(Ui.dp(14), Ui.dp(10), Ui.dp(14), Ui.dp(10));
         customField = custom;
         c.addView(custom, new LinearLayout.LayoutParams(-1, -2));
@@ -173,7 +173,7 @@ final class DonorsScreen extends Screen {
                 JSONObject o = a.optJSONObject(i);
                 String st = o.optString("status");
                 TextView t = Ui.text(act, "Rp" + o.optLong("amount") + "  -  " + ("approved".equals(st) ? "di-ACC" : "rejected".equals(st) ? "ditolak" : "menunggu"), 11.5f,
-                        "approved".equals(st) ? 0xFF7CE0A0 : "rejected".equals(st) ? 0xFFFF8A9A : 0xFFD2C2F0, false);
+                        "approved".equals(st) ? 0xFFBBBBBB : "rejected".equals(st) ? 0xFFAFAFAF : 0xFFCCCCCC, false);
                 t.setPadding(0, Ui.dp(4), 0, 0);
                 mine.addView(t);
             }

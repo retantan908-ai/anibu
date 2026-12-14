@@ -57,7 +57,11 @@ final class NameTag {
         }
         if (m.optLong("numId") > 0) meta.addView(chip(c, "ID " + m.optLong("numId"), 0x66404060));
         String clan = m.optString("clan");
-        if (!clan.isEmpty()) meta.addView(chip(c, "[" + clan + "]", 0xFF9A6A12));
+        if (!clan.isEmpty()) {
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-2, -2);
+            cp.rightMargin = Ui.dp(4);
+            meta.addView(new ClanTagView(c, clan, m.optString("clanColor"), m.optInt("clanStyle"), 9.5f), cp);
+        }
         col.addView(meta);
         return col;
     }

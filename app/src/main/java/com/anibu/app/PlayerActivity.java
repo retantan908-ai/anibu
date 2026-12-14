@@ -73,6 +73,7 @@ public class PlayerActivity extends Activity {
     private WebChromeClient.CustomViewCallback customCb;
     private Runnable watchdog;
     private Comments comments;
+    private TextView hud;
 
     private String[] slugs = new String[0], titles = new String[0];
     private int index, active = -1, loadToken;
@@ -117,7 +118,7 @@ public class PlayerActivity extends Activity {
         topBar.setGravity(Gravity.CENTER_VERTICAL);
         topBar.setPadding(Ui.dp(14), Ui.dp(8), Ui.dp(14), Ui.dp(8));
         FrameLayout back = new FrameLayout(this);
-        back.setBackground(Ui.circle(0xB0211A35, 1, 0x665F4B91));
+        back.setBackground(Ui.circle(0xB01F1F1F, 1, 0x66595959));
         back.addView(new IconView(this, IconView.BACK, Color.WHITE), new FrameLayout.LayoutParams(Ui.dp(22), Ui.dp(22), Gravity.CENTER));
         back.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { finish(); }
@@ -130,7 +131,33 @@ public class PlayerActivity extends Activity {
         topBar.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
         root.addView(topBar);
 
-        stage = new FrameLayout(this);
+        stage = new FrameLayout(this) {
+            float dx0, dy0, lastY; int mode; // 0 none, 1 brightness, 2 volume, -1 ignore
+            @Override public boolean onInterceptTouchEvent(android.view.MotionEvent e) {
+                switch (e.getActionMasked()) {
+                    case android.view.MotionEvent.ACTION_DOWN: dx0 = e.getX(); dy0 = e.getY(); lastY = dy0; mode = 0; break;
+                    case android.view.MotionEvent.ACTION_MOVE:
+                        if (mode == 0 && e.getPointerCount() == 1) {
+                            float dx = e.getX() - dx0, dy = e.getY() - dy0, slop = Ui.dp(16);
+                            if (Math.abs(dy) > slop && Math.abs(dy) > Math.abs(dx) * 1.5f) { mode = dx0 < getWidth() / 2f ? 1 : 2; lastY = e.getY(); return true; }
+                        }
+                        break;
+                }
+                return false;
+            }
+            @Override public boolean onTouchEvent(android.view.MotionEvent e) {
+                if (mode > 0) {
+                    if (e.getActionMasked() == android.view.MotionEvent.ACTION_MOVE) {
+                        float d = (lastY - e.getY()) / Math.max(1, getHeight()); lastY = e.getY();
+                        adjust(mode, d * 1.4f);
+                    } else if (e.getActionMasked() == android.view.MotionEvent.ACTION_UP || e.getActionMasked() == android.view.MotionEvent.ACTION_CANCEL) {
+                        mode = 0; hud.postDelayed(new Runnable() { @Override public void run() { hud.setVisibility(View.GONE); } }, 700);
+                    }
+                    return true;
+                }
+                return super.onTouchEvent(e);
+            }
+        };
         stage.setBackgroundColor(Color.BLACK);
         playerView = new PlayerView(this);
         playerView.setUseController(true);
@@ -143,9 +170,21 @@ public class PlayerActivity extends Activity {
             }
         });
         stage.addView(playerView, new FrameLayout.LayoutParams(-1, -1));
+        hud = Ui.text(this, "", 15, Color.WHITE, true);
+        hud.setPadding(Ui.dp(14), Ui.dp(8), Ui.dp(14), Ui.dp(8));
+        hud.setBackground(Ui.round(0xCC000000, 14, 1.5f, 0xFFFFFFFF));
+        hud.setVisibility(View.GONE);
+        stage.addView(hud, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+        TextView gear = Ui.text(this, "⚙", 20, Color.WHITE, true);
+        gear.setGravity(Gravity.CENTER);
+        gear.setBackground(Ui.circle(0xAA000000, 1.5f, 0xFFFFFFFF));
+        FrameLayout.LayoutParams gp = new FrameLayout.LayoutParams(Ui.dp(40), Ui.dp(40), Gravity.TOP | Gravity.END);
+        gp.topMargin = Ui.dp(8); gp.rightMargin = Ui.dp(8);
+        stage.addView(gear, gp);
+        gear.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { showSettings(); } });
         root.addView(stage, new LinearLayout.LayoutParams(-1, Ui.dp(220)));
 
-        status = Ui.text(this, "Memuat server video…", 12.5f, 0xFFDCC7FF, false);
+        status = Ui.text(this, "Memuat server video…", 12.5f, 0xFFD4D4D4, false);
         status.setPadding(Ui.dp(16), Ui.dp(8), Ui.dp(16), Ui.dp(8));
         root.addView(status);
 
@@ -162,7 +201,7 @@ public class PlayerActivity extends Activity {
         optionsRow.addView(autoNextSwitch, new LinearLayout.LayoutParams(0, -2, 1));
         autoSkipSwitch = new Switch(this);
         autoSkipSwitch.setText("Intro/outro (Beta)");
-        autoSkipSwitch.setTextColor(0xFFDCC7FF);
+        autoSkipSwitch.setTextColor(0xFFD4D4D4);
         autoSkipSwitch.setTextSize(12);
         autoSkipSwitch.setChecked(playbackPrefs.getBoolean("autoSkip", false));
         autoSkipSwitch.setOnCheckedChangeListener((button, checked) -> {
@@ -180,16 +219,9 @@ public class PlayerActivity extends Activity {
         panel.addView(pc);
         root.addView(panel, new LinearLayout.LayoutParams(-1, 0, 1));
 
-        pc.addView(Ui.text(this, "PILIH SERVER", 12, 0xFFDCC7FF, true));
-        Rows.gap(pc, 8);
-        HorizontalScrollView hs = new HorizontalScrollView(this);
-        hs.setHorizontalScrollBarEnabled(false);
         serverRow = new LinearLayout(this);
-        hs.addView(serverRow);
-        pc.addView(hs);
-        Rows.gap(pc, 12);
 
-        pc.addView(Ui.text(this, "EPISODE", 12, 0xFFDCC7FF, true));
+        pc.addView(Ui.text(this, "EPISODE", 12, 0xFFD4D4D4, true));
         Rows.gap(pc, 8);
         episodeBox = new LinearLayout(this);
         episodeBox.setOrientation(LinearLayout.VERTICAL);
@@ -220,6 +252,37 @@ public class PlayerActivity extends Activity {
         }
         stage.setLayoutParams(lp);
         Ui.immersive(this, land);
+    }
+
+    private void adjust(int mode, float d) {
+        if (mode == 1) {
+            android.view.WindowManager.LayoutParams lp = getWindow().getAttributes();
+            float cur = lp.screenBrightness < 0 ? 0.5f : lp.screenBrightness;
+            float v = Math.max(0.02f, Math.min(1f, cur + d));
+            lp.screenBrightness = v; getWindow().setAttributes(lp);
+            hud.setText("☀  Kecerahan " + Math.round(v * 100) + "%");
+        } else {
+            android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE);
+            int max = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC);
+            volAcc += d * max;
+            int cur = am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC);
+            int nv = Math.max(0, Math.min(max, Math.round(cur + volAcc)));
+            if (nv != cur) { am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, nv, 0); volAcc = 0; }
+            hud.setText("🔊  Volume " + Math.round(am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) * 100f / max) + "%");
+        }
+        hud.setVisibility(View.VISIBLE);
+    }
+    private float volAcc;
+
+    /** Server and resolution live together in this settings list. */
+    private void showSettings() {
+        if (links.isEmpty()) { Ui.toast(this, "Server belum dimuat."); return; }
+        String[] names = new String[links.size()];
+        for (int i = 0; i < names.length; i++) names[i] = links.get(i)[0];
+        new android.app.AlertDialog.Builder(this).setTitle("Pengaturan: server / resolusi")
+                .setSingleChoiceItems(names, active, new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int which) { d.dismiss(); if (which != active) playSource(which); }
+                }).setNegativeButton("Tutup", null).show();
     }
 
     private void setStatus(String s) { if (status != null) status.setText(s); }

@@ -44,7 +44,7 @@ final class UserProfileScreen extends Screen {
         hero.setOrientation(LinearLayout.VERTICAL);
         hero.setGravity(Gravity.CENTER_HORIZONTAL);
         hero.setPadding(Ui.dp(16), Ui.dp(22), Ui.dp(16), Ui.dp(18));
-        hero.setBackground(Ui.grad(new int[]{0xF03A1D80, 0xF01A0F3A, 0xF0431F7A}, GradientDrawable.Orientation.TOP_BOTTOM, 26, 1, Ui.STROKE));
+        hero.setBackground(Ui.grad(new int[]{0xF0313131, 0xF0171717, 0xF0343434}, GradientDrawable.Orientation.TOP_BOTTOM, 26, 1, Ui.STROKE));
         FrameLayout av = new FrameLayout(act);
         av.setClipChildren(false);
         av.addView(new AvatarView(act, 104).bind(u.optString("username"), u.optString("photo"), u.optString("border"), u.optString("bf")),
@@ -66,7 +66,7 @@ final class UserProfileScreen extends Screen {
         if (u.optBoolean("verified") || u.optBoolean("premium")) {
             LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(Ui.dp(18), Ui.dp(18));
             vp.leftMargin = Ui.dp(6);
-            nameRow.addView(new IconView(act, IconView.CHECK, 0xFF3B9BFF).set(IconView.CHECK, 0xFF3B9BFF, true), vp);
+            nameRow.addView(new IconView(act, IconView.CHECK, 0xFF8A8A8A).set(IconView.CHECK, 0xFF8A8A8A, true), vp);
         }
         hero.addView(nameRow);
         LinearLayout chips = new LinearLayout(act);
@@ -79,7 +79,7 @@ final class UserProfileScreen extends Screen {
         if (!u.optString("clanTag").isEmpty()) chips.addView(chip("[" + u.optString("clanTag") + "]"));
         hero.addView(chips);
         if (!u.optString("bio").isEmpty()) {
-            TextView bio = Ui.text(act, u.optString("bio"), 12.5f, 0xFFCBBBE4, false);
+            TextView bio = Ui.text(act, u.optString("bio"), 12.5f, 0xFFC4C4C4, false);
             bio.setGravity(Gravity.CENTER);
             bio.setPadding(Ui.dp(8), Ui.dp(10), Ui.dp(8), 0);
             hero.addView(bio);
@@ -91,7 +91,7 @@ final class UserProfileScreen extends Screen {
         watchStat.setGravity(Gravity.CENTER);
         watchStat.setPadding(Ui.dp(14), Ui.dp(12), Ui.dp(14), Ui.dp(12));
         watchStat.setBackground(Ui.glass(16, false));
-        watchStat.addView(Ui.text(act, "◷", 20, 0xFFFFB36B, true));
+        watchStat.addView(Ui.text(act, "◷", 20, 0xFFC2C2C2, true));
         long watched = u.optLong("watchMinutes");
         TextView watchText = Ui.text(act, "Waktu nonton  " + (watched / 60) + " jam " + (watched % 60) + " menit", 13, Color.WHITE, true);
         watchText.setPadding(Ui.dp(9), 0, 0, 0);
@@ -123,7 +123,7 @@ final class UserProfileScreen extends Screen {
     private View chip(String t) {
         TextView v = Ui.text(act, t, 11.5f, Color.WHITE, true);
         v.setPadding(Ui.dp(10), Ui.dp(4), Ui.dp(10), Ui.dp(4));
-        v.setBackground(Ui.round(0x663B2A7A, 12, 1, 0x887D5AB5));
+        v.setBackground(Ui.round(0x66383838, 12, 1, 0x886F6F6F));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
         lp.setMargins(Ui.dp(3), 0, Ui.dp(3), 0);
         v.setLayoutParams(lp);

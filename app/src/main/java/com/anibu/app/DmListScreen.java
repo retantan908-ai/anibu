@@ -62,7 +62,7 @@ final class DmListScreen extends Screen {
                     TextView b = Ui.text(act, String.valueOf(un), 11, Color.WHITE, true);
                     b.setGravity(Gravity.CENTER);
                     b.setPadding(Ui.dp(7), Ui.dp(2), Ui.dp(7), Ui.dp(2));
-                    b.setBackground(Ui.round(0xFFE5365A, 10, 0, 0));
+                    b.setBackground(Ui.round(0xFF6E6E6E, 10, 0, 0));
                     r.addView(b);
                 }
                 r.setOnClickListener(v -> act.push(new DmScreen(act, u.optLong("numId"))));

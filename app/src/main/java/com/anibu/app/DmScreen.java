@@ -67,11 +67,11 @@ final class DmScreen extends Screen {
         input.setTextSize(14);
         input.setMaxLines(4);
         input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(400)});
-        input.setBackground(Ui.round(0xCC1E1836, 22, 1, 0x665F4B91));
+        input.setBackground(Ui.round(0xCC1D1D1D, 22, 1, 0x66595959));
         input.setPadding(Ui.dp(16), Ui.dp(10), Ui.dp(16), Ui.dp(10));
         row.addView(input, new LinearLayout.LayoutParams(0, -2, 1));
         FrameLayout send = new FrameLayout(act);
-        send.setBackground(Ui.circle(0xFF6A32DD, 1, 0xFFB99BFF));
+        send.setBackground(Ui.circle(0xFF565656, 1, 0xFFAFAFAF));
         send.addView(new IconView(act, IconView.SEND, Color.WHITE), new FrameLayout.LayoutParams(Ui.dp(22), Ui.dp(22), Gravity.CENTER));
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(Ui.dp(46), Ui.dp(46));
         sp.leftMargin = Ui.dp(8);
@@ -133,7 +133,7 @@ final class DmScreen extends Screen {
                 return;
             }
             boolean changed = ChatUi.sync(list, shown, all, m -> ChatUi.row(act, m, menu));
-            if (changed && (first || near)) scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
+            if (changed && (first || near)) { Runnable dn = () -> scroll.fullScroll(View.FOCUS_DOWN); scroll.post(dn); scroll.postDelayed(dn, 250); scroll.postDelayed(dn, 800); }
             first = false;
         });
     }

@@ -50,8 +50,8 @@ final class MissionsScreen extends Screen {
         LinearLayout c = new LinearLayout(act);
         c.setGravity(Gravity.CENTER_VERTICAL);
         c.setPadding(Ui.dp(14), Ui.dp(14), Ui.dp(14), Ui.dp(14));
-        c.setBackground(Ui.grad(new int[]{0xF0432080, 0xF01C1040}, GradientDrawable.Orientation.LEFT_RIGHT, 20, 1, Ui.STROKE));
-        c.addView(new IconView(act, IconView.GIFT, 0xFFFFD36B), new LinearLayout.LayoutParams(Ui.dp(30), Ui.dp(30)));
+        c.setBackground(Ui.grad(new int[]{0xF0353535, 0xF0191919}, GradientDrawable.Orientation.LEFT_RIGHT, 20, 1, Ui.STROKE));
+        c.addView(new IconView(act, IconView.GIFT, 0xFFD4D4D4), new LinearLayout.LayoutParams(Ui.dp(30), Ui.dp(30)));
         LinearLayout tx = new LinearLayout(act);
         tx.setOrientation(LinearLayout.VERTICAL);
         tx.setPadding(Ui.dp(12), 0, 0, 0);
@@ -60,7 +60,7 @@ final class MissionsScreen extends Screen {
         c.addView(tx, new LinearLayout.LayoutParams(0, -2, 1));
         TextView b = Ui.text(act, "Absen", 13, Color.WHITE, true);
         b.setPadding(Ui.dp(16), Ui.dp(9), Ui.dp(16), Ui.dp(9));
-        b.setBackground(Ui.round(0xFF6A32DD, 14, 1, 0xFFB99BFF));
+        b.setBackground(Ui.round(0xFF565656, 14, 1, 0xFFAFAFAF));
         b.setOnClickListener(v -> Net.post("/daily", null, (res, err) -> {
             if (err != null) { Ui.toast(act, err); return; }
             if (res.optJSONObject("user") != null) Session.apply(res.optJSONObject("user"), true);
@@ -89,7 +89,7 @@ final class MissionsScreen extends Screen {
             final boolean done = m.optLong("progress") >= m.optLong("goal"), claimed = m.optBoolean("claimed");
             TextView b = Ui.text(act, claimed ? "Diambil" : done ? "Klaim" : m.optLong("progress") + "/" + m.optLong("goal"), 12, Color.WHITE, true);
             b.setPadding(Ui.dp(12), Ui.dp(6), Ui.dp(12), Ui.dp(6));
-            b.setBackground(Ui.round(claimed ? 0x55304050 : done ? 0xFF2F9D6B : 0x66302447, 12, 1, 0x66FFFFFF));
+            b.setBackground(Ui.round(claimed ? 0x553D3D3D : done ? 0xFF767676 : 0x662C2C2C, 12, 1, 0x66FFFFFF));
             if (done && !claimed) b.setOnClickListener(v -> {
                 try {
                     Net.post("/missions/claim", new JSONObject().put("id", m.optString("id")), (res, err) -> {
@@ -107,13 +107,13 @@ final class MissionsScreen extends Screen {
             track.setBackground(Ui.round(0x33FFFFFF, 4, 0, 0));
             float pct = Math.max(0.02f, Math.min(1f, m.optLong("progress") / (float) Math.max(1, m.optLong("goal"))));
             View fill = new View(act);
-            fill.setBackground(Ui.grad(new int[]{0xFF7A3FE0, 0xFFFF6FB5, 0xFFFFD36B}, GradientDrawable.Orientation.LEFT_RIGHT, 4, 0, 0));
+            fill.setBackground(Ui.grad(new int[]{0xFF636363, 0xFFA2A2A2, 0xFFD4D4D4}, GradientDrawable.Orientation.LEFT_RIGHT, 4, 0, 0));
             track.addView(fill, new LinearLayout.LayoutParams(0, -1, pct));
             track.addView(new View(act), new LinearLayout.LayoutParams(0, -1, 1f - pct));
             LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-1, Ui.dp(7));
             tp.topMargin = Ui.dp(9);
             c.addView(track, tp);
-            TextView rw = Ui.text(act, "Hadiah: " + m.optLong("coins") + " Anicoin + " + m.optLong("exp") + " EXP", 11, 0xFFFFD36B, false);
+            TextView rw = Ui.text(act, "Hadiah: " + m.optLong("coins") + " Anicoin + " + m.optLong("exp") + " EXP", 11, 0xFFD4D4D4, false);
             rw.setPadding(0, Ui.dp(6), 0, 0);
             c.addView(rw);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);

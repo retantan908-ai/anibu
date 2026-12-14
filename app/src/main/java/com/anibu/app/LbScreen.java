@@ -44,7 +44,7 @@ final class LbScreen extends Screen {
                 r.setGravity(Gravity.CENTER_VERTICAL);
                 r.setPadding(Ui.dp(12), Ui.dp(9), Ui.dp(14), Ui.dp(9));
                 r.setBackground(Ui.glass(16, false));
-                TextView no = Ui.text(act, String.valueOf(i + 1), 16, i == 0 ? 0xFFFFD36B : i == 1 ? 0xFFD8DCE6 : i == 2 ? 0xFFE0A070 : 0xFFABA4BC, true);
+                TextView no = Ui.text(act, String.valueOf(i + 1), 16, i == 0 ? 0xFFD4D4D4 : i == 1 ? 0xFFDCDCDC : i == 2 ? 0xFFAEAEAE : 0xFFA9A9A9, true);
                 no.setGravity(Gravity.CENTER);
                 r.addView(no, new LinearLayout.LayoutParams(Ui.dp(28), -2));
                 r.addView(new AvatarView(act, 38).bind(u.optString("username"), u.optString("photo"), u.optString("border"), u.optString("bf")),
@@ -55,7 +55,7 @@ final class LbScreen extends Screen {
                 tx.addView(NameTag.make(act, u));
                 tx.addView(Ui.text(act, "Level " + u.optInt("level"), 11, Ui.MUTED, false));
                 r.addView(tx, new LinearLayout.LayoutParams(0, -2, 1));
-                r.addView(Ui.text(act, Ui.compact(u.optLong("exp")) + " EXP", 13, 0xFFB99BFF, true));
+                r.addView(Ui.text(act, Ui.compact(u.optLong("exp")) + " EXP", 13, 0xFFAFAFAF, true));
                 r.setOnClickListener(v -> act.push(new UserProfileScreen(act, u.optLong("numId"))));
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
                 lp.bottomMargin = Ui.dp(7);

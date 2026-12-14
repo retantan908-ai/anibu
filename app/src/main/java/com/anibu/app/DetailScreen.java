@@ -178,7 +178,7 @@ final class DetailScreen extends Screen {
         LinearLayout head = new LinearLayout(act);
         ImageView poster = new ImageView(act);
         poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        poster.setBackground(Ui.round(0xFF2A1A52, 14, 0, 0));
+        poster.setBackground(Ui.round(0xFF252525, 14, 0, 0));
         head.addView(poster, new LinearLayout.LayoutParams(Ui.dp(112), Ui.dp(158)));
         Ui.clip(poster, 14);
         Ui.poster(poster, anime, Ui.dp(180));
@@ -213,7 +213,7 @@ final class DetailScreen extends Screen {
         }
         b.addView(Ui.text(act, "Sinopsis", 17, Color.WHITE, true));
         Rows.gap(b, 6);
-        TextView syn = Ui.text(act, synopsis.isEmpty() ? "Sinopsis belum tersedia." : synopsis, 13, 0xFFD2C8E4, false);
+        TextView syn = Ui.text(act, synopsis.isEmpty() ? "Sinopsis belum tersedia." : synopsis, 13, 0xFFCECECE, false);
         syn.setLineSpacing(Ui.dp(3), 1f);
         b.addView(syn);
         Rows.gap(b, 18);
@@ -247,7 +247,7 @@ final class DetailScreen extends Screen {
             LinearLayout row = new LinearLayout(act);
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setPadding(Ui.dp(14), Ui.dp(12), Ui.dp(14), Ui.dp(12));
-            row.setBackground(Ui.round(0xCC1E1836, 14, 1, 0x553F3458));
+            row.setBackground(Ui.round(0xCC1D1D1D, 14, 1, 0x553B3B3B));
             row.addView(new IconView(act, IconView.PLAY, Ui.PURPLE), new LinearLayout.LayoutParams(Ui.dp(14), Ui.dp(14)));
             TextView et = Ui.text(act, epTitles.get(i), 13.5f, Color.WHITE, true);
             et.setPadding(Ui.dp(12), 0, 0, 0);

@@ -44,7 +44,7 @@ public class AdminActivity extends Activity {
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(Ui.dp(14), Ui.dp(10), Ui.dp(14), Ui.dp(8));
         FrameLayout back = new FrameLayout(this);
-        back.setBackground(Ui.circle(0xB0211A35, 1, 0x665F4B91));
+        back.setBackground(Ui.circle(0xB01F1F1F, 1, 0x66595959));
         back.addView(new IconView(this, IconView.BACK, Color.WHITE), new FrameLayout.LayoutParams(Ui.dp(22), Ui.dp(22), Gravity.CENTER));
         back.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { finish(); }
@@ -141,7 +141,7 @@ public class AdminActivity extends Activity {
     private void panel() {
         body.removeAllViews();
         TextView who = Ui.text(this, "Masuk sebagai " + (Session.me == null ? "" : Session.me.username)
-                + "  •  ID " + (Session.me == null ? 0 : Session.me.numId) + "  •  " + roleLabel(), 12.5f, 0xFFD2C2F0, false);
+                + "  •  ID " + (Session.me == null ? 0 : Session.me.numId) + "  •  " + roleLabel(), 12.5f, 0xFFCCCCCC, false);
         who.setPadding(0, 0, 0, Ui.dp(10));
         body.addView(who);
         HorizontalScrollView hs = new HorizontalScrollView(this);
@@ -189,7 +189,7 @@ public class AdminActivity extends Activity {
         for (int i = 0; i < tabRow.getChildCount(); i++) {
             TextView c = (TextView) tabRow.getChildAt(i);
             boolean on = c.getText().toString().equals(name);
-            c.setBackground(on ? Ui.round(0xFF6A32DD, 18, 1, 0xFFB99BFF) : Ui.round(0xCC2A2144, 18, 1, 0x665B4B78));
+            c.setBackground(on ? Ui.round(0xFF565656, 18, 1, 0xFFAFAFAF) : Ui.round(0xCC282828, 18, 1, 0x66555555));
         }
         content.removeAllViews();
         if (name.equals("Dashboard")) tabDashboard();
@@ -220,7 +220,7 @@ public class AdminActivity extends Activity {
         e.setTextColor(Color.WHITE);
         e.setTextSize(14);
         e.setInputType(type);
-        e.setBackground(Ui.round(0xCC1E1836, 14, 1, 0x665F4B91));
+        e.setBackground(Ui.round(0xCC1D1D1D, 14, 1, 0x66595959));
         e.setPadding(Ui.dp(14), Ui.dp(11), Ui.dp(14), Ui.dp(11));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.bottomMargin = Ui.dp(8);
@@ -231,7 +231,7 @@ public class AdminActivity extends Activity {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
         c.setPadding(Ui.dp(14), Ui.dp(12), Ui.dp(14), Ui.dp(12));
-        c.setBackground(Ui.round(0xCC1E1836, 16, 1, 0x553F3458));
+        c.setBackground(Ui.round(0xCC1D1D1D, 16, 1, 0x553B3B3B));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.bottomMargin = Ui.dp(8);
         c.setLayoutParams(lp);
@@ -240,7 +240,7 @@ public class AdminActivity extends Activity {
     private TextView mini(String label, final Runnable r) {
         TextView t = Ui.text(this, label, 12, Color.WHITE, true);
         t.setPadding(Ui.dp(12), Ui.dp(7), Ui.dp(12), Ui.dp(7));
-        t.setBackground(Ui.round(0xFF4A2A9A, 14, 1, 0xFF8F5BFF));
+        t.setBackground(Ui.round(0xFF404040, 14, 1, 0xFF7D7D7D));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
         lp.rightMargin = Ui.dp(8);
         lp.topMargin = Ui.dp(8);
@@ -274,7 +274,7 @@ public class AdminActivity extends Activity {
                 LinearLayout card = card();
                 card.setGravity(Gravity.CENTER);
                 card.addView(Ui.text(this, Ui.compact(c.optLong(k)), 24, Color.WHITE, true));
-                card.addView(Ui.text(this, k, 11.5f, 0xFFD2C2F0, false));
+                card.addView(Ui.text(this, k, 11.5f, 0xFFCCCCCC, false));
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
                 lp.setMargins(n % 2 == 0 ? 0 : Ui.dp(4), 0, n % 2 == 0 ? Ui.dp(4) : 0, Ui.dp(8));
                 row.addView(card, lp);
@@ -615,7 +615,7 @@ public class AdminActivity extends Activity {
             for (int i = a.length() - 1; i >= 0 && i >= a.length() - 40; i--) {
                 final JSONObject m = a.optJSONObject(i);
                 final LinearLayout c = card();
-                c.addView(Ui.text(this, m.optString("name"), 13, 0xFFB48CFF, true));
+                c.addView(Ui.text(this, m.optString("name"), 13, 0xFFA5A5A5, true));
                 c.addView(Ui.text(this, m.optString("text"), 13.5f, Color.WHITE, false));
                 LinearLayout r = new LinearLayout(this);
                 r.addView(mini("Hapus", new Runnable() {
@@ -655,10 +655,10 @@ public class AdminActivity extends Activity {
                 c.addView(Ui.text(this, (rep ? "[" + d.optString("type") + "] " : "") + d.optString("name")
                         + (done ? "  (selesai)" : ""), 13.5f, Color.WHITE, true));
                 if (rep) {
-                    c.addView(Ui.text(this, "Yang dilaporkan: " + d.optString("target"), 12.5f, 0xFFD2C8E4, false));
-                    c.addView(Ui.text(this, "Alasan: " + d.optString("reason"), 12.5f, 0xFFD2C8E4, false));
+                    c.addView(Ui.text(this, "Yang dilaporkan: " + d.optString("target"), 12.5f, 0xFFCECECE, false));
+                    c.addView(Ui.text(this, "Alasan: " + d.optString("reason"), 12.5f, 0xFFCECECE, false));
                 } else {
-                    c.addView(Ui.text(this, d.optString("text"), 12.5f, 0xFFD2C8E4, false));
+                    c.addView(Ui.text(this, d.optString("text"), 12.5f, 0xFFCECECE, false));
                 }
                 LinearLayout r = new LinearLayout(this);
                 r.addView(mini(done ? "Buka lagi" : "Tandai selesai", new Runnable() {
@@ -710,7 +710,7 @@ public class AdminActivity extends Activity {
                 11.5f, Ui.MUTED, false));
         final boolean verified = u.optBoolean("verified"), banned = u.optBoolean("banned");
         c.addView(Ui.text(this, "Centang: " + (verified ? "ya" : "tidak") + "  •  Diblokir: " + (banned ? "ya" : "tidak"),
-                12, 0xFFD2C2F0, false));
+                12, 0xFFCCCCCC, false));
         LinearLayout row = new LinearLayout(this);
         row.addView(mini(banned ? "Buka blokir" : "Blokir", new Runnable() {
             @Override public void run() { Net.put("/admin/users/" + id, j("banned", !banned), ok("Tersimpan. Cari lagi untuk memuat ulang.", null)); }
@@ -892,7 +892,7 @@ public class AdminActivity extends Activity {
                 final JSONObject d = a.optJSONObject(i);
                 LinearLayout c = card();
                 c.addView(Ui.text(this, d.optString("title"), 14, Color.WHITE, true));
-                c.addView(Ui.text(this, d.optString("body"), 12.5f, 0xFFD2C8E4, false));
+                c.addView(Ui.text(this, d.optString("body"), 12.5f, 0xFFCECECE, false));
                 LinearLayout r = new LinearLayout(this);
                 r.addView(mini("Hapus", new Runnable() {
                     @Override public void run() {
@@ -922,7 +922,7 @@ public class AdminActivity extends Activity {
                 @Override public void onClick(View v) {
                     sel[0] = roles[ix];
                     for (int k = 0; k < cs.length; k++) cs[k].setBackground(k == ix
-                            ? Ui.round(0xFF6A32DD, 18, 1, 0xFFB99BFF) : Ui.round(0xCC2A2144, 18, 1, 0x665B4B78));
+                            ? Ui.round(0xFF565656, 18, 1, 0xFFAFAFAF) : Ui.round(0xCC282828, 18, 1, 0x66555555));
                 }
             });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);

@@ -51,7 +51,7 @@ public class AuthActivity extends Activity {
         setContentView(frame);
         Ui.applyInsets(page, Ui.dp(24), Ui.dp(14), Ui.dp(24), Ui.dp(24), null);
 
-        TextView back = Ui.text(this, "‹   Kembali", 14, 0xFFD8C8F4, true);
+        TextView back = Ui.text(this, "‹   Kembali", 14, 0xFFD2D2D2, true);
         back.setPadding(0, Ui.dp(8), 0, Ui.dp(8));
         page.addView(back);
         back.setOnClickListener(new View.OnClickListener() {
@@ -64,7 +64,7 @@ public class AuthActivity extends Activity {
         brandBox.addView(new CrownMarkView(this), new LinearLayout.LayoutParams(Ui.dp(52), Ui.dp(43)));
         TextView brand = Ui.text(this, "ANIBU", 34, Color.WHITE, true);
         brand.setTypeface(android.graphics.Typeface.create("sans-serif-black", android.graphics.Typeface.ITALIC));
-        Ui.gradientText(brand, 130, 0xFFFFFFFF, 0xFFB38CFF);
+        Ui.gradientText(brand, 130, 0xFFFFFFFF, 0xFFA5A5A5);
         brandBox.addView(brand);
         LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, -2);
         bp.topMargin = Ui.dp(10);
@@ -74,12 +74,12 @@ public class AuthActivity extends Activity {
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(Ui.dp(20), Ui.dp(22), Ui.dp(20), Ui.dp(14));
-        panel.setBackground(Ui.round(0xE91C172B, 24, 1, 0x886D55A4));
+        panel.setBackground(Ui.round(0xE91B1B1B, 24, 1, 0x88656565));
         page.addView(panel, new LinearLayout.LayoutParams(-1, -2));
 
         modeTitle = Ui.text(this, "Selamat datang", 24, Color.WHITE, true);
         panel.addView(modeTitle);
-        modeHint = Ui.text(this, "Masuk atau daftar dengan akun Google kamu.", 13, 0xFFBDB1D0, false);
+        modeHint = Ui.text(this, "Masuk atau daftar dengan akun Google kamu.", 13, 0xFFB8B8B8, false);
         modeHint.setPadding(0, Ui.dp(7), 0, 0);
         panel.addView(modeHint);
 
@@ -92,7 +92,7 @@ public class AuthActivity extends Activity {
         googleBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { startGoogle(); }
         });
-        emailToggle = Ui.text(this, "Masuk dengan email (khusus akun lama)", 12.5f, 0xFFB9A4E8, false);
+        emailToggle = Ui.text(this, "Masuk dengan email (khusus akun lama)", 12.5f, 0xFFB2B2B2, false);
         emailToggle.setGravity(Gravity.CENTER);
         panel.addView(emailToggle, new LinearLayout.LayoutParams(-1, Ui.dp(44)));
         emailToggle.setOnClickListener(new View.OnClickListener() {
@@ -113,7 +113,7 @@ public class AuthActivity extends Activity {
 
         submit = Ui.text(this, "MASUK", 14, Color.WHITE, true);
         submit.setGravity(Gravity.CENTER);
-        submit.setBackground(Ui.grad(new int[]{0xFF8A4DF0, 0xFF5B2BC0}, GradientDrawable.Orientation.LEFT_RIGHT, 16, 1, 0xFFD7BCFF));
+        submit.setBackground(Ui.grad(new int[]{0xFF727272, 0xFF4A4A4A}, GradientDrawable.Orientation.LEFT_RIGHT, 16, 1, 0xFFCCCCCC));
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, Ui.dp(52));
         sp.topMargin = Ui.dp(14);
         panel.addView(submit, sp);
@@ -121,7 +121,7 @@ public class AuthActivity extends Activity {
             @Override public void onClick(View v) { submitAuth(); }
         });
 
-        TextView forgot = Ui.text(this, "Lupa kata sandi?", 12.5f, 0xFFB9A4E8, false);
+        TextView forgot = Ui.text(this, "Lupa kata sandi?", 12.5f, 0xFFB2B2B2, false);
         forgotView = forgot;
         fields.setVisibility(View.GONE);
         submit.setVisibility(View.GONE);
@@ -135,7 +135,7 @@ public class AuthActivity extends Activity {
         switchMode = Ui.text(this, "", 1, 0, false);
 
         TextView note = Ui.text(this, "Akunmu disimpan di server Anibu. Jangan bagikan kata sandimu.",
-                11, 0xFF9E93B1, false);
+                11, 0xFF9A9A9A, false);
         note.setGravity(Gravity.CENTER);
         note.setPadding(0, Ui.dp(16), 0, 0);
         page.addView(note);
@@ -165,11 +165,11 @@ public class AuthActivity extends Activity {
         e.setSingleLine(true);
         e.setTextSize(14);
         e.setTextColor(Color.WHITE);
-        e.setHintTextColor(0xFF9E93B1);
+        e.setHintTextColor(0xFF9A9A9A);
         e.setHint(hint);
         e.setInputType(type);
         e.setPadding(Ui.dp(15), 0, Ui.dp(15), 0);
-        e.setBackground(Ui.round(0xFF120E1E, 14, 1, 0x665F4A91));
+        e.setBackground(Ui.round(0xFF111111, 14, 1, 0x66585858));
         return e;
     }
 

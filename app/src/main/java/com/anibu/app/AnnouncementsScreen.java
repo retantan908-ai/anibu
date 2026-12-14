@@ -71,11 +71,11 @@ final class AnnouncementsScreen extends Screen {
                         LinearLayout card = new LinearLayout(act);
                         card.setOrientation(LinearLayout.VERTICAL);
                         card.setPadding(Ui.dp(14), Ui.dp(12), Ui.dp(14), Ui.dp(12));
-                        card.setBackground(Ui.round(t > s ? 0xDD2E2350 : 0xCC1E1836, 16, 1, t > s ? 0x889B65F5 : 0x553F3458));
+                        card.setBackground(Ui.round(t > s ? 0xDD2B2B2B : 0xCC1D1D1D, 16, 1, t > s ? 0x88868686 : 0x553B3B3B));
                         String title = d.optString("title", "Pengumuman");
                         card.addView(Ui.text(act, title, 14.5f, Color.WHITE, true));
                         android.widget.TextView body = Ui.text(act, d.optString("body"),
-                                13, 0xFFD2C8E4, false);
+                                13, 0xFFCECECE, false);
                         body.setPadding(0, Ui.dp(5), 0, 0);
                         card.addView(body);
                         android.widget.TextView when = Ui.text(act, f.format(new Date(t)), 10.5f, Ui.MUTED, false);

@@ -24,15 +24,15 @@ import java.util.Locale;
 
 /** Small shared helpers: colours, dp, text, rounded backgrounds, insets. */
 final class Ui {
-    static final int BG = 0xFF0A0613;
-    static final int PANEL = 0xFF1B1530;
-    static final int PANEL_2 = 0xFF261F37;
-    static final int PURPLE = 0xFFB99BFF;
-    static final int PURPLE_DEEP = 0xFF7A3FE0;
-    static final int LAVENDER = 0xFFE3D5FF;
-    static final int MUTED = 0xFFABA4BC;
-    static final int GOLD = 0xFFFFD36B;
-    static final int STROKE = 0x886E55A4;
+    static final int BG = 0xFF050505;
+    static final int PANEL = 0xFF101010;
+    static final int PANEL_2 = 0xFF1C1C1C;
+    static final int PURPLE = 0xFFFFFFFF;
+    static final int PURPLE_DEEP = 0xFF3A3A3A;
+    static final int LAVENDER = 0xFFEDEDED;
+    static final int MUTED = 0xFFA6A6A6;
+    static final int GOLD = 0xFFFFFFFF;
+    static final int STROKE = 0xFFFFFFFF;
 
     private Ui() {}
 
@@ -46,15 +46,15 @@ final class Ui {
         t.setTextSize(sp);
         t.setTextColor(color);
         t.setIncludeFontPadding(false);
-        if (bold) t.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        if (bold) t.setTypeface(Typeface.create("sans-serif-black", Typeface.NORMAL));
         return t;
     }
 
     static GradientDrawable round(int fill, float radiusDp, float strokeDp, int stroke) {
         GradientDrawable d = new GradientDrawable();
         d.setColor(fill);
-        d.setCornerRadius(dp(radiusDp));
-        if (strokeDp > 0) d.setStroke(Math.max(1, dp(strokeDp)), stroke);
+        d.setCornerRadius(dp(radiusDp * 0.5f));
+        if (strokeDp > 0) d.setStroke(Math.max(dp(1.6f), dp(strokeDp)), stroke);
         return d;
     }
 
@@ -68,17 +68,18 @@ final class Ui {
 
     /** "Liquid glass": translucent dark base, soft light sheen from the top-left and a bright rim. */
     static android.graphics.drawable.Drawable glass(float radiusDp, boolean circle) {
-        GradientDrawable base = new GradientDrawable();
-        GradientDrawable sheen = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{0x40FFFFFF, 0x0DFFFFFF, 0x1FB48CFF});
-        GradientDrawable rim = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{0x00000000, 0x00000000});
-        base.setColor(0xB3160F2C);
-        for (GradientDrawable g : new GradientDrawable[]{base, sheen, rim}) {
-            if (circle) g.setShape(GradientDrawable.OVAL); else g.setCornerRadius(dp(radiusDp));
+        GradientDrawable shadow = new GradientDrawable();
+        GradientDrawable panel = new GradientDrawable();
+        shadow.setColor(0xFF3C3C3C);
+        panel.setColor(0xFF0D0D0D);
+        for (GradientDrawable g : new GradientDrawable[]{shadow, panel}) {
+            if (circle) g.setShape(GradientDrawable.OVAL); else g.setCornerRadius(dp(Math.max(3, radiusDp * 0.4f)));
         }
-        rim.setStroke(Math.max(1, dp(1.2f)), 0x66FFFFFF);
-        return new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{base, sheen, rim});
+        panel.setStroke(Math.max(1, dp(2f)), 0xFFFFFFFF);
+        android.graphics.drawable.LayerDrawable ld = new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{shadow, panel});
+        ld.setLayerInset(0, dp(3), dp(3), 0, 0);
+        ld.setLayerInset(1, 0, 0, dp(3), dp(3));
+        return ld;
     }
 
     static String ago(long ms) {
@@ -133,9 +134,9 @@ final class Ui {
     static TextView avatar(Context c, String name, int sizeDp) {
         TextView t = text(c, initial(name), sizeDp * 0.42f, Color.WHITE, true);
         t.setGravity(Gravity.CENTER);
-        int[] palette = {0xFF7A3FE0, 0xFF3F6FE0, 0xFFC03FA0, 0xFF2FA58A, 0xFFE07A3F, 0xFF5B3FE0};
+        int[] palette = {0xFF636363, 0xFF6E6E6E, 0xFF717171, 0xFF7F7F7F, 0xFF929292, 0xFF5A5A5A};
         int idx = name == null ? 0 : Math.abs(name.hashCode()) % palette.length;
-        t.setBackground(grad(new int[]{palette[idx], 0xFF24123F}, GradientDrawable.Orientation.TL_BR, sizeDp, 1.5f, 0xAAD9BCFF));
+        t.setBackground(grad(new int[]{palette[idx], 0xFF1D1D1D}, GradientDrawable.Orientation.TL_BR, sizeDp, 1.5f, 0xAACCCCCC));
         return t;
     }
 

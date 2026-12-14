@@ -21,6 +21,7 @@ final class ClanDetailScreen extends Screen {
     private LinearLayout box;
     private long renamePrice = 300;
     private int myRank;
+    private boolean canBlacklist;
 
     ClanDetailScreen(MainActivity a, String tag) { super(a); this.tag = tag; }
 
@@ -61,6 +62,9 @@ final class ClanDetailScreen extends Screen {
         final boolean mine = Session.me != null && tag.equalsIgnoreCase(Session.me.clanTag);
         final boolean owner = mine && c.optString("ownerUid").equals(Session.uid());
         myRank = 0;
+        canBlacklist = false;
+        org.json.JSONArray mp = c.optJSONArray("myPerms");
+        for (int i = 0; mp != null && i < mp.length(); i++) if ("blacklist".equals(mp.optString(i))) canBlacklist = true;
         for (int i = 0; members != null && i < members.length(); i++) {
             JSONObject mm = members.optJSONObject(i);
             if (mm != null && mm.optString("id").equals(Session.uid())) myRank = mm.optInt("croleRank");
@@ -71,7 +75,7 @@ final class ClanDetailScreen extends Screen {
         hero.setOrientation(LinearLayout.VERTICAL);
         hero.setGravity(Gravity.CENTER_HORIZONTAL);
         hero.setPadding(Ui.dp(16), Ui.dp(18), Ui.dp(16), Ui.dp(16));
-        hero.setBackground(Ui.grad(new int[]{0xE62A1A55, 0xE6170F33, 0xE6301A5E},
+        hero.setBackground(Ui.grad(new int[]{0xE6262626, 0xE6151515, 0xE6282828},
                 GradientDrawable.Orientation.TL_BR, 22, 1, Ui.STROKE));
         hero.addView(new AvatarView(act, 84).bind(c.optString("name"), c.optString("photo"), ""),
                 new LinearLayout.LayoutParams(Ui.dp(84), Ui.dp(84)));
@@ -82,7 +86,7 @@ final class ClanDetailScreen extends Screen {
         hero.addView(tg);
         String desc = c.optString("desc");
         if (!desc.isEmpty()) {
-            TextView d = Ui.text(act, desc, 12.5f, 0xFFD2C8E4, false);
+            TextView d = Ui.text(act, desc, 12.5f, 0xFFCECECE, false);
             d.setGravity(Gravity.CENTER);
             d.setPadding(0, Ui.dp(6), 0, 0);
             hero.addView(d);
@@ -91,19 +95,26 @@ final class ClanDetailScreen extends Screen {
         LinearLayout row = new LinearLayout(act);
         row.setPadding(0, Ui.dp(12), 0, Ui.dp(4));
         row.addView(Ui.text(act, Ui.compact(points) + " poin", 12, Color.WHITE, true), new LinearLayout.LayoutParams(0, -2, 1));
-        row.addView(Ui.text(act, into + " / 1000 menuju Lv. " + (lvl + 1), 11.5f, 0xFFE3D5FF, false));
+        row.addView(Ui.text(act, into + " / 1000 menuju Lv. " + (lvl + 1), 11.5f, 0xFFDEDEDE, false));
         hero.addView(row, new LinearLayout.LayoutParams(-1, -2));
         LinearLayout track = new LinearLayout(act);
         track.setBackground(Ui.round(0x33FFFFFF, 5, 0, 0));
         float pct = Math.max(0.03f, into / 1000f);
         View fill = new View(act);
-        fill.setBackground(Ui.grad(new int[]{0xFF7A3FE0, 0xFFFF6FB5, 0xFFFFD36B},
+        fill.setBackground(Ui.grad(new int[]{0xFF636363, 0xFFA2A2A2, 0xFFD4D4D4},
                 GradientDrawable.Orientation.LEFT_RIGHT, 5, 0, 0));
         track.addView(fill, new LinearLayout.LayoutParams(0, -1, pct));
         track.addView(new View(act), new LinearLayout.LayoutParams(0, -1, 1f - pct));
         hero.addView(track, new LinearLayout.LayoutParams(-1, Ui.dp(9)));
         box.addView(hero);
         Rows.gap(box, 12);
+        if (!c.optString("announce").isEmpty()) {
+            TextView an = Ui.text(act, "📢  " + c.optString("announce"), 13, Color.WHITE, false);
+            an.setPadding(Ui.dp(12), Ui.dp(10), Ui.dp(12), Ui.dp(10));
+            an.setBackground(Ui.glass(14, false));
+            box.addView(an);
+            Rows.gap(box, 12);
+        }
 
         if (Session.loggedIn() && Session.me != null) {
             if (mine) {
@@ -130,11 +141,16 @@ final class ClanDetailScreen extends Screen {
                 if (owner) box.addView(Rows.softButton(act, "Ubah nama / tag clan (" + renamePrice + " Anicoin per ubahan)", new Runnable() {
                     @Override public void run() { rename(c.optString("name"), c.optString("tag")); }
                 }));
+                if ((mp != null && mp.length() > 0) || owner) box.addView(Rows.button(act, "Pengaturan clan", new Runnable() {
+                    @Override public void run() { act.push(new ClanSettingsScreen(act, tag)); }
+                }));
                 box.addView(Rows.softButton(act, "Keluar dari clan", new Runnable() {
                     @Override public void run() { leave(); }
                 }));
             } else if (Session.me.clanTag.isEmpty()) {
-                box.addView(Rows.button(act, "Gabung clan ini", new Runnable() {
+                if (c.optBoolean("pending")) box.addView(Rows.note(act, "Permintaan gabung terkirim. Menunggu persetujuan."));
+                else if ("closed".equals(c.optString("joinMode"))) box.addView(Rows.note(act, "Clan ini sedang ditutup."));
+                else box.addView(Rows.button(act, "closed".equals(c.optString("joinMode")) ? "Ditutup" : ("approval".equals(c.optString("joinMode")) ? "Minta bergabung" : "Gabung clan ini"), new Runnable() {
                     @Override public void run() { join(); }
                 }));
             }
@@ -158,7 +174,7 @@ final class ClanDetailScreen extends Screen {
         TextView t = Ui.text(act, label, 13, Color.WHITE, true);
         t.setGravity(Gravity.CENTER);
         t.setPadding(0, Ui.dp(11), 0, Ui.dp(11));
-        t.setBackground(Ui.round(0xFF6A32DD, 14, 1, 0xFFB99BFF));
+        t.setBackground(Ui.round(0xFF565656, 14, 1, 0xFFAFAFAF));
         t.setOnClickListener(v -> r.run());
         return t;
     }
@@ -188,9 +204,9 @@ final class ClanDetailScreen extends Screen {
         tx.addView(Ui.text(act, "Lv. " + m.optLong("level", 1) + "  •  donasi " + Ui.compact(m.optLong("donated")), 11.5f, Ui.MUTED, false));
         r.addView(tx, new LinearLayout.LayoutParams(0, -2, 1));
         if (!role.isEmpty()) {
-            TextView chip = Ui.text(act, roleLabel(role), 10.5f, role.equals("president") ? 0xFFFFD36B : 0xFFD2C2F0, true);
+            TextView chip = Ui.text(act, roleLabel(role), 10.5f, role.equals("president") ? 0xFFD4D4D4 : 0xFFCCCCCC, true);
             chip.setPadding(Ui.dp(9), Ui.dp(3), Ui.dp(9), Ui.dp(3));
-            chip.setBackground(Ui.round(0x663B2A7A, 10, 1, 0x887D5AB5));
+            chip.setBackground(Ui.round(0x66383838, 10, 1, 0x886F6F6F));
             r.addView(chip);
         }
         final String uid = m.optString("id");
@@ -220,6 +236,11 @@ final class ClanDetailScreen extends Screen {
         }
         if (!self && theirRank < 4 && ((myR >= 2 && theirRank < myR) || Session.isAdmin())) {
             labels.add("Keluarkan dari clan"); acts.add(() -> kick(m, uid));
+        }
+        if (!self && canBlacklist && theirRank < 4 && theirRank < myR) {
+            labels.add("Blokir dari clan"); acts.add(() -> {
+                try { Net.post("/clans/blacklist", new JSONObject().put("uid", uid).put("add", true), (res, err) -> { Ui.toast(act, err == null ? "Masuk daftar hitam." : "Gagal: " + err); load(); }); } catch (Exception ignored) { }
+            });
         }
         new AlertDialog.Builder(act).setTitle(m.optString("username")).setItems(labels.toArray(new String[0]), (d, i) -> acts.get(i).run()).show();
     }
@@ -314,7 +335,7 @@ final class ClanDetailScreen extends Screen {
             Net.post("/clans/join", new JSONObject().put("tag", tag), (res, err) -> {
                 if (err != null) { Ui.toast(act, "Gagal: " + err); return; }
                 Session.apply(res.optJSONObject("user"), true);
-                Ui.toast(act, "Kamu bergabung ke clan [" + tag + "].");
+                Ui.toast(act, res.optBoolean("pending") ? "Permintaan gabung terkirim, tunggu persetujuan." : "Kamu bergabung ke clan [" + tag + "].");
                 load();
             });
         } catch (Exception ignored) { }

@@ -74,7 +74,7 @@ final class ProfileScreen extends Screen {
         hero.setOrientation(LinearLayout.VERTICAL);
         hero.setGravity(Gravity.CENTER_HORIZONTAL);
         hero.setPadding(Ui.dp(16), Ui.dp(22), Ui.dp(16), Ui.dp(16));
-        hero.setBackground(Ui.grad(new int[]{0xF03A1D80, 0xF01A0F3A, 0xF0431F7A},
+        hero.setBackground(Ui.grad(new int[]{0xF0313131, 0xF0171717, 0xF0343434},
                 android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, 26, 1, Ui.STROKE));
 
         FrameLayout avWrap = new FrameLayout(act);
@@ -98,7 +98,7 @@ final class ProfileScreen extends Screen {
         if (p.verified || p.premium) {
             LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(Ui.dp(18), Ui.dp(18));
             vp.leftMargin = Ui.dp(6);
-            nameRow.addView(new IconView(act, IconView.CHECK, 0xFF3B9BFF).set(IconView.CHECK, 0xFF3B9BFF, true), vp);
+            nameRow.addView(new IconView(act, IconView.CHECK, 0xFF8A8A8A).set(IconView.CHECK, 0xFF8A8A8A, true), vp);
         }
         hero.addView(nameRow);
 
@@ -107,13 +107,13 @@ final class ProfileScreen extends Screen {
         chips.setPadding(0, Ui.dp(8), 0, 0);
         if (!Session.role.isEmpty()) chips.addView(NameTag.roleChip(act, Session.role, 11));
         else if (p.rank >= 0) chips.addView(new RankBadge(act, p.rank, 11));
-        chips.addView(chip(roleLabel(), 0xFF6A32DD));
-        if (p.premium) chips.addView(chip("Premium", 0xFF1F6FD0));
-        chips.addView(chip("ID " + (p.numId > 0 ? String.valueOf(p.numId) : "—"), 0x663B2A7A));
-        if (!p.clanTag.isEmpty()) chips.addView(chip("[" + p.clanTag + "]", 0x66B8860B));
+        chips.addView(chip(roleLabel(), 0xFF565656));
+        if (p.premium) chips.addView(chip("Premium", 0xFF626262));
+        chips.addView(chip("ID " + (p.numId > 0 ? String.valueOf(p.numId) : "—"), 0x66383838));
+        if (!p.clanTag.isEmpty()) chips.addView(chip("[" + p.clanTag + "]", 0x66878787));
         hero.addView(chips);
         if (!p.bio.isEmpty()) {
-            TextView bio = Ui.text(act, p.bio, 12.5f, 0xFFCBBBE4, false);
+            TextView bio = Ui.text(act, p.bio, 12.5f, 0xFFC4C4C4, false);
             bio.setGravity(Gravity.CENTER);
             bio.setPadding(Ui.dp(8), Ui.dp(10), Ui.dp(8), 0);
             hero.addView(bio);
@@ -133,17 +133,17 @@ final class ProfileScreen extends Screen {
         Rows.gap(box, 14);
 
         LinearLayout g1 = new LinearLayout(act);
-        g1.addView(tile(IconView.USER, "Edit profil", 0xFF7A3FE0, () -> act.push(new EditProfileScreen(act))), tileLp());
-        g1.addView(tile(IconView.TARGET, "Misi", 0xFFE0A030, () -> act.push(new MissionsScreen(act))), tileLp());
-        g1.addView(tile(IconView.TROPHY, "Clan saya", 0xFFD0507A, () -> {
+        g1.addView(tile(IconView.USER, "Edit profil", 0xFF636363, () -> act.push(new EditProfileScreen(act))), tileLp());
+        g1.addView(tile(IconView.TARGET, "Misi", 0xFFA6A6A6, () -> act.push(new MissionsScreen(act))), tileLp());
+        g1.addView(tile(IconView.TROPHY, "Clan saya", 0xFF7B7B7B, () -> {
             if (p.clanTag.isEmpty()) act.push(new ClansScreen(act));
             else act.push(new ClanDetailScreen(act, p.clanTag));
         }), tileLp());
         box.addView(g1);
         LinearLayout g2 = new LinearLayout(act);
-        g2.addView(tile(IconView.STAR, "Pangkat", 0xFF2E9CCB, () -> act.push(new RankScreen(act))), tileLp());
-        g2.addView(tile(IconView.BOOKMARK, "Tersimpan", 0xFF3FA66B, () -> act.push(new SavedScreen(act))), tileLp());
-        g2.addView(tile(IconView.TROPHY, "Peringkat", 0xFFE0508F, () -> act.push(new LeaderboardScreen(act))), tileLp());
+        g2.addView(tile(IconView.STAR, "Pangkat", 0xFF808080, () -> act.push(new RankScreen(act))), tileLp());
+        g2.addView(tile(IconView.BOOKMARK, "Tersimpan", 0xFF808080, () -> act.push(new SavedScreen(act))), tileLp());
+        g2.addView(tile(IconView.TROPHY, "Peringkat", 0xFF828282, () -> act.push(new LeaderboardScreen(act))), tileLp());
         box.addView(g2);
         Rows.gap(box, 8);
 
@@ -170,7 +170,7 @@ final class ProfileScreen extends Screen {
     private View chip(String t, int bg) {
         TextView v = Ui.text(act, t, 11.5f, Color.WHITE, true);
         v.setPadding(Ui.dp(10), Ui.dp(4), Ui.dp(10), Ui.dp(4));
-        v.setBackground(Ui.round(bg, 12, 1, 0x887D5AB5));
+        v.setBackground(Ui.round(bg, 12, 1, 0x886F6F6F));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
         lp.setMargins(Ui.dp(3), 0, Ui.dp(3), 0);
         v.setLayoutParams(lp);
@@ -238,7 +238,7 @@ final class ProfileScreen extends Screen {
         TextView valueView = Ui.text(act, value, 15, Color.WHITE, true);
         valueView.setMaxLines(1);
         b.addView(valueView);
-        TextView labelView = Ui.text(act, label, 10, 0xFFE3D5FF, false);
+        TextView labelView = Ui.text(act, label, 10, 0xFFDEDEDE, false);
         labelView.setMaxLines(1);
         b.addView(labelView);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);

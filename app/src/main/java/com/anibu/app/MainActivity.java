@@ -32,8 +32,8 @@ public class MainActivity extends Activity {
     private static final String[] KEYS = {"home", "explore", "more", "chat", "profile"};
     private static final String[] LABELS = {"Beranda", "Explore", "", "Chat", "Profil"};
     private static final int[] ICONS = {IconView.HOME, IconView.COMPASS, IconView.SPARKLE, IconView.CHAT, IconView.USER};
-    private static final int NAV_IDLE = 0xFFB8ADC9;
-    private static final int NAV_ACTIVE = 0xFFB48CFF;
+    private static final int NAV_IDLE = 0xFFB3B3B3;
+    private static final int NAV_ACTIVE = 0xFFA5A5A5;
 
     private FrameLayout rootFrame, stage, sheetLayer;
     private LinearLayout column;
@@ -256,7 +256,7 @@ public class MainActivity extends Activity {
                 chatBadge = Ui.text(this, "", 9, Color.WHITE, true);
                 chatBadge.setGravity(Gravity.CENTER);
                 chatBadge.setPadding(Ui.dp(4), 0, Ui.dp(4), 0);
-                chatBadge.setBackground(Ui.round(0xFFE5322D, 8, 0, 0));
+                chatBadge.setBackground(Ui.round(0xFF676767, 8, 0, 0));
                 chatBadge.setVisibility(View.GONE);
                 FrameLayout.LayoutParams bp = new FrameLayout.LayoutParams(-2, Ui.dp(16), Gravity.TOP | Gravity.END);
                 bp.setMargins(0, 0, Ui.dp(2), 0);
@@ -287,8 +287,8 @@ public class MainActivity extends Activity {
         g.setShape(GradientDrawable.OVAL);
         g.setGradientType(GradientDrawable.RADIAL_GRADIENT);
         g.setGradientRadius(Ui.dp(40));
-        g.setColors(new int[]{0xFFA573FF, 0xFF6A32DD, 0xFF3A1A8C});
-        g.setStroke(Ui.dp(2), 0xFFC7A9FF);
+        g.setColors(new int[]{0xFF929292, 0xFF565656, 0xFF313131});
+        g.setStroke(Ui.dp(2), 0xFFBCBCBC);
         button.setBackground(g);
         button.addView(new IconView(this, IconView.SPARKLE, Color.WHITE),
                 new FrameLayout.LayoutParams(Ui.dp(34), Ui.dp(34), Gravity.CENTER));
@@ -336,7 +336,7 @@ public class MainActivity extends Activity {
 
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setBackground(Ui.topSheet(new int[]{0xFF2A1A52, 0xFF130D26}, 28, 0x886E55A4));
+        panel.setBackground(Ui.topSheet(new int[]{0xFF252525, 0xFF121212}, 28, 0x88656565));
         panel.setPadding(Ui.dp(18), Ui.dp(12), Ui.dp(18), Ui.dp(18) + insetBottom);
         panel.setClickable(true);
 
@@ -360,7 +360,7 @@ public class MainActivity extends Activity {
         items.add(new Object[]{IconView.BAG, "Market", "Border, badge, stiker", "market"});
         items.add(new Object[]{IconView.TARGET, "Misi", "Harian & mingguan", "missions"});
         items.add(new Object[]{IconView.STAR, "Pangkat", "16 tingkatan rank", "rank"});
-        items.add(new Object[]{IconView.BOOKMARK, "Tersimpan", "Anime favoritmu", "saved"});
+        items.add(new Object[]{IconView.STAR, "Donate", "Dukung Anibu via QRIS", "donate"});
         items.add(new Object[]{IconView.TROPHY, "Papan Peringkat", "EXP, donatur, dan waktu nonton", "leaderboard"});
         items.add(new Object[]{IconView.CHAT, "Pesan", "Chat pribadi", "dm"});
         items.add(new Object[]{IconView.STAR, "Anibu Fish", "Mini game memancing", "fish"});
@@ -394,16 +394,16 @@ public class MainActivity extends Activity {
         t.setGravity(Gravity.CENTER_VERTICAL);
         t.setPadding(Ui.dp(12), 0, Ui.dp(10), 0);
         boolean soon = "soon".equals(action);
-        t.setBackground(Ui.round(soon ? 0x66261F37 : 0xCC2E2350, 18, 1, 0x665F4B91));
+        t.setBackground(Ui.round(soon ? 0x66242424 : 0xCC2B2B2B, 18, 1, 0x66595959));
         FrameLayout badge = new FrameLayout(this);
-        badge.setBackground(Ui.round(0x557A3FE0, 14, 0, 0));
-        badge.addView(new IconView(this, icon, soon ? 0xFF9C94B0 : Color.WHITE),
+        badge.setBackground(Ui.round(0x55636363, 14, 0, 0));
+        badge.addView(new IconView(this, icon, soon ? 0xFF9A9A9A : Color.WHITE),
                 new FrameLayout.LayoutParams(Ui.dp(24), Ui.dp(24), Gravity.CENTER));
         t.addView(badge, new LinearLayout.LayoutParams(Ui.dp(42), Ui.dp(42)));
         LinearLayout tx = new LinearLayout(this);
         tx.setOrientation(LinearLayout.VERTICAL);
         tx.setPadding(Ui.dp(10), 0, 0, 0);
-        tx.addView(Ui.text(this, title, 13, soon ? 0xFFB8ADC9 : Color.WHITE, true));
+        tx.addView(Ui.text(this, title, 13, soon ? 0xFFB3B3B3 : Color.WHITE, true));
         TextView s = Ui.text(this, sub, 10.5f, Ui.MUTED, false);
         s.setPadding(0, Ui.dp(2), 0, 0);
         tx.addView(s);
@@ -418,7 +418,7 @@ public class MainActivity extends Activity {
                 else if ("market".equals(action)) showTab("market");
                 else if ("missions".equals(action)) push(new MissionsScreen(MainActivity.this));
                 else if ("rank".equals(action)) push(new RankScreen(MainActivity.this));
-                else if ("saved".equals(action)) push(new SavedScreen(MainActivity.this));
+                else if ("donate".equals(action)) push(new DonorsScreen(MainActivity.this));
                 else if ("lb".equals(action)) push(new LbScreen(MainActivity.this));
                 else if ("dm".equals(action)) push(new DmListScreen(MainActivity.this));
                 else if ("donors".equals(action) || "leaderboard".equals(action)) push(new LeaderboardScreen(MainActivity.this));
@@ -464,13 +464,13 @@ public class MainActivity extends Activity {
 
         FrameLayout logo = new FrameLayout(this);
         final View glow = new View(this);
-        glow.setBackground(Ui.circle(0x44B38CFF, 0, 0));
+        glow.setBackground(Ui.circle(0x44A5A5A5, 0, 0));
         logo.addView(glow, new FrameLayout.LayoutParams(Ui.dp(150), Ui.dp(150), Gravity.CENTER));
         View ring = new View(this);
-        ring.setBackground(Ui.circle(0x00000000, 2, 0x88D9BCFF));
+        ring.setBackground(Ui.circle(0x00000000, 2, 0x88CCCCCC));
         logo.addView(ring, new FrameLayout.LayoutParams(Ui.dp(118), Ui.dp(118), Gravity.CENTER));
         FrameLayout disc = new FrameLayout(this);
-        disc.setBackground(Ui.grad(new int[]{0xFF4B2A9E, 0xFF2A1560}, GradientDrawable.Orientation.TL_BR, 40, 2, 0xAAE1C7FF));
+        disc.setBackground(Ui.grad(new int[]{0xFF414141, 0xFF242424}, GradientDrawable.Orientation.TL_BR, 40, 2, 0xAAD5D5D5));
         disc.addView(new CrownMarkView(this), new FrameLayout.LayoutParams(Ui.dp(52), Ui.dp(43), Gravity.CENTER));
         logo.addView(disc, new FrameLayout.LayoutParams(Ui.dp(92), Ui.dp(92), Gravity.CENTER));
         box.addView(logo, new LinearLayout.LayoutParams(Ui.dp(150), Ui.dp(150)));
@@ -481,16 +481,16 @@ public class MainActivity extends Activity {
         TextView brand = Ui.text(this, "ANIBU", 48, Color.WHITE, true);
         brand.setTypeface(Typeface.create("sans-serif-black", Typeface.ITALIC));
         brand.setLetterSpacing(0.06f);
-        Ui.gradientText(brand, 180, 0xFFFFFFFF, 0xFFB38CFF);
+        Ui.gradientText(brand, 180, 0xFFFFFFFF, 0xFFA5A5A5);
         box.addView(brand);
-        TextView tag = Ui.text(this, "Anime • Friends • More", 13, 0xFFD2C2F0, false);
+        TextView tag = Ui.text(this, "Anime • Friends • More", 13, 0xFFCCCCCC, false);
         tag.setPadding(0, Ui.dp(4), 0, Ui.dp(30));
         box.addView(tag);
 
         FrameLayout track = new FrameLayout(this);
         track.setBackground(Ui.round(0x33FFFFFF, 4, 0, 0));
         final View fill = new View(this);
-        fill.setBackground(Ui.grad(new int[]{0xFF7A3FE0, 0xFFFF6FB5, 0xFFFFD36B},
+        fill.setBackground(Ui.grad(new int[]{0xFF636363, 0xFFA2A2A2, 0xFFD4D4D4},
                 GradientDrawable.Orientation.LEFT_RIGHT, 4, 0, 0));
         final int trackW = Ui.dp(170);
         track.addView(fill, new FrameLayout.LayoutParams(Ui.dp(70), -1));
@@ -507,7 +507,7 @@ public class MainActivity extends Activity {
         });
         va.start();
         splashAnims.add(va);
-        TextView st = Ui.text(this, "Menyiapkan dunia anime…", 12, 0xFFB9A9D6, false);
+        TextView st = Ui.text(this, "Menyiapkan dunia anime…", 12, 0xFFB3B3B3, false);
         st.setPadding(0, Ui.dp(14), 0, 0);
         box.addView(st);
         s.addView(box, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));

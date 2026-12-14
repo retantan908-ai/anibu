@@ -70,7 +70,7 @@ final class ChatUi {
         LinearLayout b = new LinearLayout(act);
         b.setOrientation(LinearLayout.VERTICAL);
         b.setPadding(Ui.dp(12), Ui.dp(8), Ui.dp(12), Ui.dp(8));
-        b.setBackground(mine ? Ui.round(0xE04A2A9A, 16, 1, 0xFF8F5BFF) : Ui.glass(16, false));
+        b.setBackground(mine ? Ui.round(0xE0404040, 16, 1, 0xFF7D7D7D) : Ui.glass(16, false));
         b.setMinimumWidth(Ui.dp(128));
         row.setTag(m.optString("id"));
         b.addView(NameTag.make(act, m));
@@ -80,8 +80,8 @@ final class ChatUi {
             q.setOrientation(LinearLayout.VERTICAL);
             q.setPadding(Ui.dp(8), Ui.dp(4), Ui.dp(8), Ui.dp(4));
             q.setBackground(Ui.round(0x55000000, 8, 0, 0));
-            q.addView(Ui.text(act, rp.optString("name"), 11, 0xFFB99BFF, true));
-            TextView qt = Ui.text(act, rp.optString("text"), 11.5f, 0xFFD2C2F0, false);
+            q.addView(Ui.text(act, rp.optString("name"), 11, 0xFFAFAFAF, true));
+            TextView qt = Ui.text(act, rp.optString("text"), 11.5f, 0xFFCCCCCC, false);
             // Tampilkan seluruh isi pesan yang dikutip, tanpa pemotongan baris.
             qt.setMaxLines(20000);
             qt.setSingleLine(false);
@@ -112,7 +112,7 @@ final class ChatUi {
                         if (userNum > 0) act.push(new UserProfileScreen(act, userNum));
                     }
                     @Override public void updateDrawState(TextPaint paint) {
-                        paint.setColor(0xFF70C8FF);
+                        paint.setColor(0xFFB4B4B4);
                         paint.setUnderlineText(false);
                         paint.setFakeBoldText(true);
                     }
@@ -129,7 +129,7 @@ final class ChatUi {
                         act.push(new DetailScreen(act, tagged));
                     }
                     @Override public void updateDrawState(TextPaint paint) {
-                        paint.setColor(0xFFFFD36B);
+                        paint.setColor(0xFFD4D4D4);
                         paint.setUnderlineText(false);
                         paint.setFakeBoldText(true);
                     }
@@ -152,7 +152,7 @@ final class ChatUi {
             Remote.into(iv, st, 320);
             b.addView(iv, new LinearLayout.LayoutParams(Ui.dp(120), Ui.dp(120)));
         }
-        TextView tm = Ui.text(act, Ui.clock(m.optLong("time")), 9.5f, 0xFFB8ADC9, false);
+        TextView tm = Ui.text(act, Ui.clock(m.optLong("time")), 9.5f, 0xFFB3B3B3, false);
         tm.setGravity(Gravity.END);
         tm.setPadding(0, Ui.dp(3), 0, 0);
         b.addView(tm);
@@ -195,7 +195,7 @@ final class ChatUi {
         targetScroll.post(() -> {
             targetScroll.smoothScrollTo(0, Math.max(0, found.getTop() - Ui.dp(24)));
             Drawable original = found.getBackground();
-            found.setBackground(Ui.round(0x665F45A8, 14, 2, 0xFFFFD36B));
+            found.setBackground(Ui.round(0x66585858, 14, 2, 0xFFD4D4D4));
             new Handler(Looper.getMainLooper()).postDelayed(() -> found.setBackground(original), 1300);
         });
     }
@@ -206,9 +206,9 @@ final class ChatUi {
             final long id;
             try { id = Long.parseLong(m.group(1)); } catch (Exception e) { continue; }
             if (id <= 0) continue;
-            final TextView chip = Ui.text(act, "@"+id, 11.5f, 0xFF9BD7FF, true);
+            final TextView chip = Ui.text(act, "@"+id, 11.5f, 0xFFCACACA, true);
             chip.setPadding(Ui.dp(8), Ui.dp(4), Ui.dp(8), Ui.dp(4));
-            chip.setBackground(Ui.round(0x333A91C7, 10, 1, 0x665CA6D8));
+            chip.setBackground(Ui.round(0x337D7D7D, 10, 1, 0x66969696));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
             lp.topMargin = Ui.dp(4);
             parent.addView(chip, lp);
@@ -229,10 +229,10 @@ final class ChatUi {
             LinearLayout card = new LinearLayout(act);
             card.setGravity(Gravity.CENTER_VERTICAL);
             card.setPadding(Ui.dp(8), Ui.dp(7), Ui.dp(10), Ui.dp(7));
-            card.setBackground(Ui.round(0x66302745, 12, 1, 0x665F4B91));
+            card.setBackground(Ui.round(0x662D2D2D, 12, 1, 0x66595959));
             ImageView poster = new ImageView(act);
             poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            poster.setBackground(Ui.round(0xFF35224F, 8, 0, 0));
+            poster.setBackground(Ui.round(0xFF2D2D2D, 8, 0, 0));
             card.addView(poster, new LinearLayout.LayoutParams(Ui.dp(54), Ui.dp(72)));
             LinearLayout tx = new LinearLayout(act);
             tx.setOrientation(LinearLayout.VERTICAL);
@@ -240,7 +240,7 @@ final class ChatUi {
             TextView title = Ui.text(act, "Memuat anime…", 13, Color.WHITE, true);
             title.setMaxLines(2);
             tx.addView(title);
-            tx.addView(Ui.text(act, "Buka detail anime  ›", 10.5f, 0xFFFFD36B, false));
+            tx.addView(Ui.text(act, "Buka detail anime  ›", 10.5f, 0xFFD4D4D4, false));
             card.addView(tx, new LinearLayout.LayoutParams(0, -2, 1));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
             lp.topMargin = Ui.dp(6);
@@ -294,11 +294,11 @@ final class ChatUi {
             super(c);
             setGravity(Gravity.CENTER_VERTICAL);
             setPadding(Ui.dp(14), Ui.dp(6), Ui.dp(8), Ui.dp(6));
-            setBackgroundColor(0x663B2A7A);
-            label = Ui.text(c, "", 12, 0xFFE6DAFF, false);
+            setBackgroundColor(0x66383838);
+            label = Ui.text(c, "", 12, 0xFFE2E2E2, false);
             label.setMaxLines(1);
             addView(label, new LinearLayout.LayoutParams(0, -2, 1));
-            TextView x = Ui.text(c, "Batal", 12, 0xFFB99BFF, true);
+            TextView x = Ui.text(c, "Batal", 12, 0xFFAFAFAF, true);
             x.setPadding(Ui.dp(10), Ui.dp(4), Ui.dp(10), Ui.dp(4));
             x.setOnClickListener(v -> clear());
             addView(x);

@@ -101,12 +101,12 @@ final class ChatScreen extends Screen {
         input.setTextSize(14);
         input.setMaxLines(4);
         input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(MAX)});
-        input.setBackground(Ui.round(0xCC1E1836, 22, 1, 0x665F4B91));
+        input.setBackground(Ui.round(0xCC1D1D1D, 22, 1, 0x66595959));
         input.setPadding(Ui.dp(16), Ui.dp(10), Ui.dp(16), Ui.dp(10));
         row.addView(input, new LinearLayout.LayoutParams(0, -2, 1));
         FrameLayout stk = new FrameLayout(act);
-        stk.setBackground(Ui.circle(0xCC2A2144, 1, 0x665B4B78));
-        stk.addView(new IconView(act, IconView.STAR, 0xFFFFD36B), new FrameLayout.LayoutParams(Ui.dp(22), Ui.dp(22), Gravity.CENTER));
+        stk.setBackground(Ui.circle(0xCC282828, 1, 0x66555555));
+        stk.addView(new IconView(act, IconView.STAR, 0xFFD4D4D4), new FrameLayout.LayoutParams(Ui.dp(22), Ui.dp(22), Gravity.CENTER));
         LinearLayout.LayoutParams stp = new LinearLayout.LayoutParams(Ui.dp(44), Ui.dp(44));
         stp.leftMargin = Ui.dp(8);
         row.addView(stk, stp);
@@ -118,7 +118,7 @@ final class ChatScreen extends Screen {
             } catch (Exception ignored) { }
         }));
         FrameLayout send = new FrameLayout(act);
-        send.setBackground(Ui.circle(0xFF6A32DD, 1, 0xFFB99BFF));
+        send.setBackground(Ui.circle(0xFF565656, 1, 0xFFAFAFAF));
         send.addView(new IconView(act, IconView.SEND, Color.WHITE), new FrameLayout.LayoutParams(Ui.dp(22), Ui.dp(22), Gravity.CENTER));
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(Ui.dp(46), Ui.dp(46));
         sp.leftMargin = Ui.dp(8);
@@ -129,7 +129,7 @@ final class ChatScreen extends Screen {
         animeSuggestions = new LinearLayout(act);
         animeSuggestions.setOrientation(LinearLayout.VERTICAL);
         animeSuggestions.setPadding(Ui.dp(8), Ui.dp(4), Ui.dp(8), Ui.dp(4));
-        animeSuggestions.setBackground(Ui.round(0xEE211A35, 14, 1, 0x665F4B91));
+        animeSuggestions.setBackground(Ui.round(0xEE1F1F1F, 14, 1, 0x66595959));
         animeSuggestions.setVisibility(View.GONE);
         inputHost.addView(animeSuggestions, new LinearLayout.LayoutParams(-1, -2));
         inputHost.addView(row);
@@ -213,12 +213,12 @@ final class ChatScreen extends Screen {
         LinearLayout pill = new LinearLayout(act);
         pill.setGravity(Gravity.CENTER_VERTICAL);
         pill.setPadding(Ui.dp(12), Ui.dp(8), Ui.dp(12), Ui.dp(8));
-        pill.setBackground(Ui.round(0x663B2A7A, 16, 1, 0x887D5AB5));
-        pill.addView(new IconView(act, IconView.TROPHY, 0xFFFFD36B), new LinearLayout.LayoutParams(Ui.dp(20), Ui.dp(20)));
+        pill.setBackground(Ui.round(0x66383838, 16, 1, 0x886F6F6F));
+        pill.addView(new IconView(act, IconView.TROPHY, 0xFFD4D4D4), new LinearLayout.LayoutParams(Ui.dp(20), Ui.dp(20)));
         TextView t = Ui.text(act, tag.isEmpty() ? "Kamu belum punya clan — gabung yuk" : "Chat Clan [" + tag + "]", 13, Color.WHITE, true);
         t.setPadding(Ui.dp(8), 0, 0, 0);
         pill.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
-        pill.addView(new IconView(act, IconView.CHEVRON, 0xFFD2C2F0), new LinearLayout.LayoutParams(Ui.dp(18), Ui.dp(18)));
+        pill.addView(new IconView(act, IconView.CHEVRON, 0xFFCCCCCC), new LinearLayout.LayoutParams(Ui.dp(18), Ui.dp(18)));
         pill.setOnClickListener(v -> act.push(tag.isEmpty() ? new ClansScreen(act) : new ClanChatScreen(act)));
         clanBar.addView(pill, new LinearLayout.LayoutParams(-1, -2));
     }
@@ -259,7 +259,8 @@ final class ChatScreen extends Screen {
             });
         } else if (changed && (firstFill || nearBottom)) {
             firstFill = false;
-            scroll.post(new Runnable() { @Override public void run() { scroll.fullScroll(View.FOCUS_DOWN); } });
+            final Runnable down = new Runnable() { @Override public void run() { scroll.fullScroll(View.FOCUS_DOWN); } };
+            scroll.post(down); scroll.postDelayed(down, 250); scroll.postDelayed(down, 800);
         }
         if (act != null) ChatRepo.markSeen(act);
     }

@@ -22,7 +22,7 @@ import java.util.regex.Pattern;
 
 /** Extra Home sections: Genre/Katalog chips, Lanjutkan Nonton, Tayang hari ini, Anime Terbaru. */
 final class HomeExtras {
-    private static final int ACCENT = 0xFFFF6A1F;
+    private static final int ACCENT = 0xFF8E8E8E;
     private static final String[] DAYS = {"Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"};
 
     private final MainActivity act;
@@ -62,9 +62,9 @@ final class HomeExtras {
         if (!sub.isEmpty()) tx.addView(Ui.text(act, sub, 13, Ui.MUTED, false));
         row.addView(tx, new LinearLayout.LayoutParams(0, -2, 1));
         if (more != null) {
-            TextView all = Ui.text(act, "Lihat semua", 14, 0xFFD6C8F2, false);
+            TextView all = Ui.text(act, "Lihat semua", 14, 0xFFD1D1D1, false);
             row.addView(all);
-            row.addView(new IconView(act, IconView.CHEVRON, 0xFFD6C8F2), new LinearLayout.LayoutParams(dp(18), dp(18)));
+            row.addView(new IconView(act, IconView.CHEVRON, 0xFFD1D1D1), new LinearLayout.LayoutParams(dp(18), dp(18)));
             row.setOnClickListener(v -> more.run());
         }
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
@@ -86,7 +86,7 @@ final class HomeExtras {
     private ImageView posterView(Anime a, int widthPx) {
         ImageView iv = new ImageView(act);
         iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        iv.setBackground(Ui.grad(new int[]{0xFF3B1C78, 0xFF140C2A}, GradientDrawable.Orientation.TL_BR, 0, 0, 0));
+        iv.setBackground(Ui.grad(new int[]{0xFF303030, 0xFF121212}, GradientDrawable.Orientation.TL_BR, 0, 0, 0));
         Ui.poster(iv, a, widthPx);
         return iv;
     }
@@ -117,9 +117,9 @@ final class HomeExtras {
         row.addView(seg);
         View sp = new View(act);
         row.addView(sp, new LinearLayout.LayoutParams(0, 1, 1));
-        TextView all = Ui.text(act, "Lihat semua", 14, 0xFFD6C8F2, false);
+        TextView all = Ui.text(act, "Lihat semua", 14, 0xFFD1D1D1, false);
         row.addView(all);
-        row.addView(new IconView(act, IconView.CHEVRON, 0xFFD6C8F2), new LinearLayout.LayoutParams(dp(18), dp(18)));
+        row.addView(new IconView(act, IconView.CHEVRON, 0xFFD1D1D1), new LinearLayout.LayoutParams(dp(18), dp(18)));
         row.setOnClickListener(v -> act.showTab("explore"));
         LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
         rp.topMargin = dp(18);
@@ -156,7 +156,7 @@ final class HomeExtras {
     }
 
     private View segItem(String label, boolean on, final boolean genre) {
-        TextView t = Ui.text(act, label, 15, on ? ACCENT : 0xFFD6C8F2, on);
+        TextView t = Ui.text(act, label, 15, on ? ACCENT : 0xFFD1D1D1, on);
         t.setGravity(Gravity.CENTER);
         t.setPadding(dp(22), dp(9), dp(22), dp(9));
         if (on) t.setBackground(Ui.round(0x33FFFFFF, 19, 1, 0x66FFFFFF));
@@ -184,7 +184,7 @@ final class HomeExtras {
             t.setMaxLines(1);
             t.setEllipsize(TextUtils.TruncateAt.END);
             tx.addView(t);
-            tx.addView(Ui.text(act, Ui.ago(it.at), 12, 0xFFD2C8E4, false));
+            tx.addView(Ui.text(act, Ui.ago(it.at), 12, 0xFFCECECE, false));
             card.addView(tx, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
             String n = epNum(it.episode);
             if (!n.isEmpty()) {
@@ -235,8 +235,8 @@ final class HomeExtras {
             tx.addView(t);
             LinearLayout meta = new LinearLayout(act);
             meta.setPadding(0, dp(4), 0, 0);
-            meta.addView(Ui.text(act, a.type.isEmpty() ? "TV" : a.type, 12, 0xFFD2C8E4, false), new LinearLayout.LayoutParams(0, -2, 1));
-            if (a.eps > 0) meta.addView(Ui.text(act, "EP " + a.eps, 12, 0xFFD2C8E4, true));
+            meta.addView(Ui.text(act, a.type.isEmpty() ? "TV" : a.type, 12, 0xFFCECECE, false), new LinearLayout.LayoutParams(0, -2, 1));
+            if (a.eps > 0) meta.addView(Ui.text(act, "EP " + a.eps, 12, 0xFFCECECE, true));
             tx.addView(meta);
             card.addView(tx, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
             Ui.clip(card, 22);
@@ -273,7 +273,7 @@ final class HomeExtras {
             tx.setOrientation(LinearLayout.VERTICAL);
             tx.setPadding(dp(14), 0, 0, 0);
             if (a.eps > 0) {
-                TextView chip = Ui.text(act, a.eps + " Eps", 12, 0xFFD2C8E4, false);
+                TextView chip = Ui.text(act, a.eps + " Eps", 12, 0xFFCECECE, false);
                 chip.setPadding(dp(10), dp(4), dp(10), dp(4));
                 chip.setBackground(Ui.round(0x33FFFFFF, 10, 0, 0));
                 tx.addView(chip, new LinearLayout.LayoutParams(-2, -2));

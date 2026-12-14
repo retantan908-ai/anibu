@@ -27,7 +27,7 @@ final class Rows {
         bar.setPadding(Ui.dp(16), Ui.dp(10), Ui.dp(16), Ui.dp(8));
         if (back) {
             FrameLayout b = new FrameLayout(act);
-            b.setBackground(Ui.circle(0xB0211A35, 1, 0x665F4B91));
+            b.setBackground(Ui.circle(0xB01F1F1F, 1, 0x66595959));
             b.addView(new IconView(act, IconView.BACK, Color.WHITE), new FrameLayout.LayoutParams(Ui.dp(22), Ui.dp(22), Gravity.CENTER));
             b.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { act.onBackPressed(); }
@@ -49,7 +49,7 @@ final class Rows {
         card.setBackground(Ui.glass(18, false));
         ImageView poster = new ImageView(act);
         poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        poster.setBackground(Ui.grad(new int[]{0xFF3B1C78, 0xFF140C2A},
+        poster.setBackground(Ui.grad(new int[]{0xFF303030, 0xFF121212},
                 android.graphics.drawable.GradientDrawable.Orientation.TL_BR, 0, 0, 0));
         card.addView(poster, new LinearLayout.LayoutParams(Ui.dp(68), Ui.dp(94)));
         Ui.clip(poster, 12);
@@ -87,7 +87,7 @@ final class Rows {
         c.setOrientation(LinearLayout.VERTICAL);
         ImageView poster = new ImageView(act);
         poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        poster.setBackground(Ui.grad(new int[]{0xFF3B1C78, 0xFF140C2A},
+        poster.setBackground(Ui.grad(new int[]{0xFF303030, 0xFF121212},
                 android.graphics.drawable.GradientDrawable.Orientation.TL_BR, 0, 0, 0));
         c.addView(poster, new LinearLayout.LayoutParams(-1, 0, 1));
         Ui.clip(poster, 14);
@@ -107,8 +107,8 @@ final class Rows {
         TextView b = Ui.text(c, label, 13.5f, Color.WHITE, true);
         b.setGravity(Gravity.CENTER);
         b.setPadding(Ui.dp(16), Ui.dp(13), Ui.dp(16), Ui.dp(13));
-        b.setBackground(Ui.grad(new int[]{0xFF7B3FE4, 0xFF5B2BC0},
-                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, 16, 1, 0xFFB99BFF));
+        b.setBackground(Ui.grad(new int[]{0xFF646464, 0xFF4A4A4A},
+                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, 16, 1, 0xFFAFAFAF));
         b.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { click.run(); }
         });
@@ -139,7 +139,7 @@ final class Rows {
         LinearLayout bar = new LinearLayout(c);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(Ui.dp(14), 0, Ui.dp(14), 0);
-        bar.setBackground(Ui.round(0xCC1E1836, 24, 1, 0x665F4B91));
+        bar.setBackground(Ui.round(0xCC1D1D1D, 24, 1, 0x66595959));
         bar.addView(new IconView(c, IconView.SEARCH, Ui.MUTED), new LinearLayout.LayoutParams(Ui.dp(20), Ui.dp(20)));
         EditText e = new EditText(c);
         e.setSingleLine(true);
@@ -162,7 +162,7 @@ final class Rows {
     static TextView chip(Context c, String label, boolean active) {
         TextView t = Ui.text(c, label, 12.5f, Color.WHITE, active);
         t.setPadding(Ui.dp(13), Ui.dp(8), Ui.dp(13), Ui.dp(8));
-        t.setBackground(active ? Ui.round(0xFF6A32DD, 18, 1, 0xFFB99BFF) : Ui.round(0xCC2A2144, 18, 1, 0x665B4B78));
+        t.setBackground(active ? Ui.round(0xFF565656, 18, 1, 0xFFAFAFAF) : Ui.round(0xCC282828, 18, 1, 0x66555555));
         return t;
     }
 

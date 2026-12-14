@@ -26,20 +26,20 @@ final class RankScreen extends Screen {
 
         long lv = Session.me == null ? 1 : Session.me.level();
         int cur = RankBadge.index(lv);
-        TextView now = Ui.text(act, "Pangkat sekarang: " + (cur < 0 ? "belum ada" : RankBadge.NAMES[cur]) + "  •  Level " + lv, 13, 0xFFD2C2F0, false);
+        TextView now = Ui.text(act, "Pangkat sekarang: " + (cur < 0 ? "belum ada" : RankBadge.NAMES[cur]) + "  •  Level " + lv, 13, 0xFFCCCCCC, false);
         now.setPadding(0, 0, 0, Ui.dp(12));
         box.addView(now);
         for (int i = 0; i < RankBadge.NAMES.length; i++) {
             LinearLayout row = new LinearLayout(act);
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setPadding(Ui.dp(6), Ui.dp(6), Ui.dp(10), Ui.dp(6));
-            if (i == cur) row.setBackground(Ui.round(0x443B2A7A, 14, 1, 0x887D5AB5));
+            if (i == cur) row.setBackground(Ui.round(0x44383838, 14, 1, 0x886F6F6F));
             LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-2, -2);
             row.addView(new RankBadge(act, i, 12), bp);
             View sp = new View(act);
             row.addView(sp, new LinearLayout.LayoutParams(0, 1, 1));
             long need = RankBadge.LEVELS[i] - lv;
-            TextView t = Ui.text(act, need <= 0 ? "Tercapai" : need + " level lagi", 12.5f, need <= 0 ? 0xFF6BE3A0 : 0xFFA99AD6, false);
+            TextView t = Ui.text(act, need <= 0 ? "Tercapai" : need + " level lagi", 12.5f, need <= 0 ? 0xFFB7B7B7 : 0xFFA5A5A5, false);
             row.addView(t);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
             lp.bottomMargin = Ui.dp(6);

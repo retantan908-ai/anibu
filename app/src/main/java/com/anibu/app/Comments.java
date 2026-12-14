@@ -30,7 +30,7 @@ final class Comments {
         box = new LinearLayout(act);
         box.setOrientation(LinearLayout.VERTICAL);
         parent.addView(box, new LinearLayout.LayoutParams(-1, -2));
-        box.addView(Ui.text(act, "KOMENTAR", 12, 0xFFDCC7FF, true));
+        box.addView(Ui.text(act, "KOMENTAR", 12, 0xFFD4D4D4, true));
         Rows.gap(box, 8);
         list = new LinearLayout(act);
         list.setOrientation(LinearLayout.VERTICAL);
@@ -54,11 +54,11 @@ final class Comments {
             in.setTextSize(14);
             in.setMaxLines(3);
             in.setFilters(new InputFilter[]{new InputFilter.LengthFilter(300)});
-            in.setBackground(Ui.round(0xCC1E1836, 20, 1, 0x665F4B91));
+            in.setBackground(Ui.round(0xCC1D1D1D, 20, 1, 0x66595959));
             in.setPadding(Ui.dp(14), Ui.dp(10), Ui.dp(14), Ui.dp(10));
             row.addView(in, new LinearLayout.LayoutParams(0, -2, 1));
             FrameLayout send = new FrameLayout(act);
-            send.setBackground(Ui.circle(0xFF6A32DD, 1, 0xFFB99BFF));
+            send.setBackground(Ui.circle(0xFF565656, 1, 0xFFAFAFAF));
             send.addView(new IconView(act, IconView.SEND, Color.WHITE), new FrameLayout.LayoutParams(Ui.dp(20), Ui.dp(20), Gravity.CENTER));
             LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(Ui.dp(44), Ui.dp(44));
             sp.leftMargin = Ui.dp(8);
@@ -136,7 +136,7 @@ final class Comments {
         col.setOrientation(LinearLayout.VERTICAL);
         long ts = d.optLong("time");
         String when = ts == 0 ? "" : "  " + Ui.clock(ts);
-        col.addView(Ui.text(act, name + when, 12, 0xFFB48CFF, true));
+        col.addView(Ui.text(act, name + when, 12, 0xFFA5A5A5, true));
         col.addView(Ui.text(act, text, 14, Color.WHITE, false));
         row.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
         row.setOnLongClickListener(v -> {

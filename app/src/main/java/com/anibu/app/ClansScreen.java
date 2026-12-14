@@ -71,7 +71,7 @@ final class ClansScreen extends Screen {
             Net.post(tag.isEmpty() ? "/clans/leave" : "/clans/join", new JSONObject().put("tag", tag), (res, err) -> {
                 if (err != null) { Ui.toast(act, "Gagal: " + err); return; }
                 Session.apply(res.optJSONObject("user"), true);
-                Ui.toast(act, tag.isEmpty() ? "Kamu keluar dari clan." : "Kamu bergabung ke clan [" + tag + "].");
+                Ui.toast(act, tag.isEmpty() ? "Kamu keluar dari clan." : res.optBoolean("pending") ? "Permintaan gabung terkirim, tunggu persetujuan." : "Kamu bergabung ke clan [" + tag + "].");
                 act.pop();
                 act.push(new ClansScreen(act));
             });
@@ -83,9 +83,9 @@ final class ClansScreen extends Screen {
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setPadding(Ui.dp(12), Ui.dp(12), Ui.dp(14), Ui.dp(12));
         r.setBackground(Ui.glass(18, false));
-        int[] medal = rank == 1 ? new int[]{0xFFFFD36B, 0xFFD58A10} : rank == 2 ? new int[]{0xFFE6E6F0, 0xFF9AA0B5}
-                : rank == 3 ? new int[]{0xFFE8A06A, 0xFF9C5A2E} : new int[]{0xFF3B2C66, 0xFF241A44};
-        TextView m = Ui.text(act, String.valueOf(rank), 13, rank <= 3 ? 0xFF2A1840 : Color.WHITE, true);
+        int[] medal = rank == 1 ? new int[]{0xFFD4D4D4, 0xFF939393} : rank == 2 ? new int[]{0xFFE6E6F0, 0xFFA1A1A1}
+                : rank == 3 ? new int[]{0xFFAFAFAF, 0xFF696969} : new int[]{0xFF373737, 0xFF222222};
+        TextView m = Ui.text(act, String.valueOf(rank), 13, rank <= 3 ? 0xFF222222 : Color.WHITE, true);
         m.setGravity(Gravity.CENTER);
         m.setBackground(Ui.grad(medal, android.graphics.drawable.GradientDrawable.Orientation.TL_BR, 16, 1.5f, 0x88FFFFFF));
         r.addView(m, new LinearLayout.LayoutParams(Ui.dp(32), Ui.dp(32)));
@@ -106,7 +106,7 @@ final class ClansScreen extends Screen {
                 12, Ui.MUTED, false));
         String desc = d.optString("desc");
         if (!desc.isEmpty()) {
-            TextView dt = Ui.text(act, desc, 11.5f, 0xFFD2C8E4, false);
+            TextView dt = Ui.text(act, desc, 11.5f, 0xFFCECECE, false);
             dt.setMaxLines(2);
             tx.addView(dt);
         }
@@ -115,7 +115,7 @@ final class ClansScreen extends Screen {
         if (Session.loggedIn() && Session.me != null && Session.me.clanTag.isEmpty() && !clanTag.isEmpty()) {
             TextView join = Ui.text(act, "Gabung", 12, Color.WHITE, true);
             join.setPadding(Ui.dp(12), Ui.dp(7), Ui.dp(12), Ui.dp(7));
-            join.setBackground(Ui.round(0xFF6A32DD, 14, 1, 0xFFB99BFF));
+            join.setBackground(Ui.round(0xFF565656, 14, 1, 0xFFAFAFAF));
             join.setOnClickListener(v -> setClan(clanTag));
             r.addView(join);
         }
