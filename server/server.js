@@ -212,18 +212,28 @@ route('POST', '/fish/islands/:code/leave', (req, p) => {
 });
 route('POST', '/fish/catch', (req, p, b) => {
   const u = auth(req); notBanned(u);
+  throttle('fishcatch:' + u.id, 1, 2200);
   const tiers = [
-    { name: 'Ikan Teri', rarity: 'Common', coins: 8, exp: 5, chance: 0.48 },
-    { name: 'Ikan Mas', rarity: 'Common', coins: 12, exp: 7, chance: 0.26 },
-    { name: 'Ikan Koi', rarity: 'Uncommon', coins: 22, exp: 13, chance: 0.15 },
-    { name: 'Ikan Tuna', rarity: 'Rare', coins: 45, exp: 25, chance: 0.08 },
-    { name: 'Ikan Pedang', rarity: 'Epic', coins: 90, exp: 48, chance: 0.025 },
-    { name: 'Ikan Naga Laut', rarity: 'Legendary', coins: 220, exp: 100, chance: 0.005 }
+    { name: 'Ikan Teri', rarity: 'Common', sprite: 4, coins: 8, exp: 5, chance: 0.34, min: 10, max: 90 },
+    { name: 'Kepiting Pantai', rarity: 'Common', sprite: 5, coins: 10, exp: 6, chance: 0.13, min: 20, max: 180 },
+    { name: 'Ikan Mas', rarity: 'Common', sprite: 4, coins: 12, exp: 7, chance: 0.20, min: 80, max: 850 },
+    { name: 'Ubur-ubur', rarity: 'Uncommon', sprite: 6, coins: 22, exp: 13, chance: 0.13, min: 100, max: 650 },
+    { name: 'Ikan Koi Dewa', rarity: 'Rare', sprite: 15, coins: 45, exp: 25, chance: 0.08, min: 600, max: 3200 },
+    { name: 'Tuna Sirip Biru', rarity: 'Rare', sprite: 7, coins: 55, exp: 30, chance: 0.065, min: 1200, max: 9000 },
+    { name: 'Marlin', rarity: 'Epic', sprite: 8, coins: 90, exp: 48, chance: 0.035, min: 2400, max: 12000 },
+    { name: 'Kuda Laut Emas', rarity: 'Legendary', sprite: 9, coins: 220, exp: 100, chance: 0.025, min: 50, max: 500 }
   ];
   let roll = Math.random(), fish = tiers[0];
   for (const item of tiers) { roll -= item.chance; if (roll <= 0) { fish = item; break; } }
+  const caught = { id: nid(), name: fish.name, rarity: fish.rarity, sprite: fish.sprite,
+    weight: Math.round((fish.min + Math.random() * (fish.max - fish.min)) * 10) / 10,
+    coins: fish.coins, exp: fish.exp, time: now() };
   u.anicoin = (u.anicoin || 0) + fish.coins; u.exp = (u.exp || 0) + fish.exp;
-  save(); return { ok: true, fish, user: priv(u) };
+  u.fishCollection = u.fishCollection || [];
+  u.fishCollection.push(caught);
+  if (u.fishCollection.length > 300) u.fishCollection.splice(0, u.fishCollection.length - 300);
+  save();
+  return { ok: true, fish: caught, user: priv(u), collectionCount: u.fishCollection.length };
 });
 
 
