@@ -48,6 +48,15 @@ final class ChatScreen extends Screen {
         col.addView(clanBar, new LinearLayout.LayoutParams(-1, -2));
         scroll = new ScrollView(act);
         scroll.setVerticalScrollBarEnabled(false);
+        scroll.setOnScrollChangeListener((View v, int x, int y, int oldX, int oldY) -> {
+            if (y <= Ui.dp(36) && oldY > y) {
+                int oldHeight = scroll.getChildAt(0) == null ? 0 : scroll.getChildAt(0).getHeight();
+                preserveScrollAfterOlder = true;
+                previousScrollY = scroll.getScrollY();
+                previousContentHeight = oldHeight;
+                ChatRepo.loadOlder();
+            }
+        });
         list = new LinearLayout(act);
         list.setOrientation(LinearLayout.VERTICAL);
         list.setPadding(Ui.dp(14), Ui.dp(4), Ui.dp(14), Ui.dp(8));
@@ -213,6 +222,9 @@ final class ChatScreen extends Screen {
     }
 
     private final java.util.ArrayList<String> shown = new java.util.ArrayList<>();
+    private boolean preserveScrollAfterOlder;
+    private int previousScrollY;
+    private int previousContentHeight;
     private final ChatUi.Menu menu = new ChatUi.Menu() {
         @Override public void reply(org.json.JSONObject m) { replyBar.set(m); if (input != null) input.requestFocus(); }
         @Override public void delete(org.json.JSONObject m) { confirmDelete(m); }
@@ -237,7 +249,13 @@ final class ChatScreen extends Screen {
             return;
         }
         boolean changed = ChatUi.sync(list, shown, ChatRepo.raws, m -> ChatUi.row(act, m, menu));
-        if (changed && (firstFill || nearBottom)) {
+        if (changed && preserveScrollAfterOlder) {
+            preserveScrollAfterOlder = false;
+            scroll.post(() -> {
+                int newHeight = scroll.getChildAt(0) == null ? 0 : scroll.getChildAt(0).getHeight();
+                scroll.scrollTo(0, Math.max(0, previousScrollY + newHeight - previousContentHeight));
+            });
+        } else if (changed && (firstFill || nearBottom)) {
             firstFill = false;
             scroll.post(new Runnable() { @Override public void run() { scroll.fullScroll(View.FOCUS_DOWN); } });
         }
