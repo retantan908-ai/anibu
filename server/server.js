@@ -210,8 +210,14 @@ route('POST', '/fish/islands/:code/leave', (req, p) => {
   if (!Object.keys(island.players || {}).length) delete db.fishIslands[island.code];
   save(); return { ok: true };
 });
+route('GET', '/fish/profile', (req) => {
+  const u = auth(req);
+  return { ok: true, user: priv(u), fish: (u.fishCollection || []).slice(-300) };
+});
 route('POST', '/fish/catch', (req, p, b) => {
   const u = auth(req); notBanned(u);
+  const room = str(b.room, 8).toUpperCase();
+  if (room) fishMember(db.fishIslands[room], u);
   throttle('fishcatch:' + u.id, 1, 2200);
   const tiers = [
     { name: 'Ikan Teri', rarity: 'Common', sprite: 4, coins: 8, exp: 5, chance: 0.34, min: 10, max: 90 },
