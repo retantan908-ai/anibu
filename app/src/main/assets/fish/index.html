@@ -79,7 +79,7 @@ function updateMove(){if(!state.move.x&&!state.move.y)return;FX.touch();const P=
 setInterval(updateMove,16);
 const stick=$('stick'),knob=$('knob');let pointer=null;function joy(e){const r=stick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=e.clientX-cx,dy=e.clientY-cy,max=r.width*.31,len=Math.hypot(dx,dy);if(len>max){dx=dx/len*max;dy=dy/len*max;}knob.style.left='calc(50% + '+dx+'px)';knob.style.top='calc(50% + '+dy+'px)';state.move={x:dx/max,y:dy/max};}
 stick.addEventListener('pointerdown',e=>{pointer=e.pointerId;stick.setPointerCapture(pointer);joy(e);});stick.addEventListener('pointermove',e=>{if(pointer===e.pointerId)joy(e);});function joyEnd(){pointer=null;state.move={x:0,y:0};knob.style.left='50%';knob.style.top='50%';}stick.addEventListener('pointerup',joyEnd);stick.addEventListener('pointercancel',joyEnd);
-$('cast').addEventListener('pointerdown',e=>{e.preventDefault();if(state.biting)FX.tug();else FX.cast();});
+$('cast').addEventListener('pointerdown',e=>{e.preventDefault();if(state.biting)FX.tug();else FX.chargeStart();});['pointerup','pointercancel','pointerleave'].forEach(ev=>$('cast').addEventListener(ev,()=>FX.chargeEnd()));
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&state.cast)FX.cancel();});
 window.G={state,api,toast,save,ui,syncUser,bridge};
 ui();requestAnimationFrame(draw);

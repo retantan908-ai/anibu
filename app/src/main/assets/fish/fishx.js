@@ -20,7 +20,7 @@ const colOf=f=>COL[f.rarity]||COL.Common;
 function fmtKg(kg){if(kg<1)return Math.max(1,Math.round(kg*1000))+' g';if(kg<1000)return (kg<10?kg.toFixed(1):Math.round(kg))+' kg';const t=kg/1000;return (t<10?t.toFixed(2):t.toFixed(1)).replace('.',',')+' ton';}
 const num=n=>Math.floor(n).toLocaleString('id-ID');
 function sprite(c,atlas,meta,key,cx,cy,w){const r=meta[key];if(!r||!atlas.complete||!atlas.naturalWidth)return 0;const h=w*r[3]/r[2];c.drawImage(atlas,r[0],r[1],r[2],r[3],cx-w/2,cy-h/2,w,h);return h;}
-const fishW=kg=>{const t=Math.max(0,Math.min(1,(Math.log10(Math.max(kg,.05))+1.3)/6.7));return 50+330*Math.pow(t,1.5);};
+const fishW=kg=>{const t=Math.max(0,Math.min(1,(Math.log10(Math.max(kg,.05))+1.3)/6.7));return 38+270*Math.pow(t,1.5);};
 function drawIcon(cv,kind,key){const c=cv.getContext('2d');c.clearRect(0,0,cv.width,cv.height);const r=(kind==='rod'?M.rods:M.fish)[key];if(!r)return;const s=Math.min((cv.width-4)/r[2],(cv.height-4)/r[3]);const atlas=kind==='rod'?rodImg:fishImg;const go=()=>c.drawImage(atlas,r[0],r[1],r[2],r[3],(cv.width-r[2]*s)/2,(cv.height-r[3]*s)/2,r[2]*s,r[3]*s);if(atlas.complete&&atlas.naturalWidth)go();else atlas.addEventListener('load',go,{once:true});}
 function icon(kind,key,w,h,extra){const cv=document.createElement('canvas');cv.width=w;cv.height=h;if(extra)cv.className=extra;drawIcon(cv,kind,key);return cv;}
 const st=()=>G().state;
@@ -28,9 +28,9 @@ const rodNow=()=>RODS.find(r=>r.id===st().rod)||RODS[0];
 const poseT={p:'',until:0};
 function setPose(p,ms){poseT.p=p;poseT.until=Date.now()+ms;}
 function touch(){st().lastAct=Date.now();}
-function pose(){const s=st();if(poseT.until>Date.now())return poseT.p;if(s.cast)return 'rod';const idle=Date.now()-(s.lastAct||0);if(idle>45000)return 'sleep';if(idle>20000)return 'sit';return '';}
-function heldDraw(c,x,y,tick){const f=st().heldFish;if(!f)return;const w=fishW(kgOf(f)),cy=y-52-w*.14+Math.sin(tick*3)*2;sprite(c,fishImg,M.fish,keyOf(f),x,cy,w);
-  c.font='bold 12px system-ui';c.textAlign='center';c.lineWidth=4;c.strokeStyle='#17344e';const t=f.name+' · '+fmtKg(kgOf(f));c.strokeText(t,x,y+22);c.fillStyle=colOf(f);c.fillText(t,x,y+22);}
+function pose(){const s=st();if(poseT.until>Date.now())return poseT.p;if(s.cast)return 'rod';if(s.heldFish)return 'hold';const idle=Date.now()-(s.lastAct||0);if(idle>45000)return 'sleep';if(idle>20000)return 'sit';return '';}
+function heldDraw(c,x,y,tick){const f=st().heldFish;if(!f)return;const sc=M.sc||.62,up=(M.hero.up0||[0,0,100,130]),top=y-up[3]*sc+10,w=fishW(kgOf(f)),h=w*(M.fish[keyOf(f)]||[0,0,1,.6])[3]/(M.fish[keyOf(f)]||[0,0,1,.6])[2];sprite(c,fishImg,M.fish,keyOf(f),x,top-h/2+Math.sin(tick*3)*2,w);
+  c.font='bold 12px system-ui';c.textAlign='center';c.lineWidth=4;c.strokeStyle='#17344e';const t=f.name+' · '+fmtKg(kgOf(f));c.strokeText(t,x,y+20);c.fillStyle=colOf(f);c.fillText(t,x,y+20);}
 function syncFx(fx){if(!fx)return;const s=st();s.gems=fx.gems||0;s.rod=fx.rod||'wood';s.rods=fx.rods||['wood'];s.rate=fx.rate||2;G().save();}
 function found(){try{return JSON.parse(localStorage.getItem('anibu_fish_found')||'[]');}catch(e){return [];}}
 function markFound(f){const a=found(),k=keyOf(f);if(!a.includes(k)){a.push(k);try{localStorage.setItem('anibu_fish_found',JSON.stringify(a));}catch(e){}}}
@@ -48,8 +48,14 @@ async function equip(id){const s=st();if(s.rod===id){s.heldFish=null;hotbar();re
 // ---------- memancing ----------
 let timers={bite:0,fight:0};
 function resetCastUi(){const s=st();clearTimeout(timers.bite);clearInterval(timers.fight);s.cast=false;s.biting=false;s.fight=null;s.busy=false;$('meter').style.display='none';$('fishingStatus').style.display='none';$('castLabel').textContent='LEMPAR';$('cast').classList.remove('hold');$('hint').textContent='Joystick untuk bergerak · tekan LEMPAR untuk memancing';}
-function cast(){const s=st();if(s.busy||s.cast)return;touch();s.heldFish=null;const W=World.W,H=World.H,pt=World.waterAhead(s.player.x*W,s.player.y*H,s.facing);
- if(!pt){G().toast('Hadapkan karakter ke air (sungai atau kolam) untuk memancing.');return;}
+let charge={on:0,t0:0,raf:0};
+function pw(){const t=(Date.now()-charge.t0)/1300;return Math.min(1,t);}
+function chargeStart(){const s=st();if(s.busy||s.cast||charge.on)return;touch();charge.on=1;charge.t0=Date.now();let bar=$('chargeBar');if(!bar){bar=document.createElement('div');bar.id='chargeBar';bar.innerHTML='<i></i><b>Lepas untuk melempar</b>';document.body.appendChild(bar);}bar.style.display='block';
+ const tick=()=>{if(!charge.on)return;bar.firstChild.style.width=(pw()*100)+'%';charge.raf=requestAnimationFrame(tick);};tick();}
+function chargeEnd(){if(!charge.on)return;charge.on=0;cancelAnimationFrame(charge.raf);const bar=$('chargeBar');if(bar)bar.style.display='none';cast(pw());}
+function waterAt(x,y,face,dist){const d={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[face]||[0,1];for(const off of [0,20,-20,40,-40,70,-70,110]){const s=dist+off;if(s<30)continue;const px=x+d[0]*s,py=y+d[1]*s;if(World.isWater(px,py))return {x:px,y:py};}return null;}
+function cast(power){const s=st();if(s.busy||s.cast)return;touch();s.heldFish=null;const W=World.W,H=World.H,dist=70+(power==null?.3:power)*340,pt=waterAt(s.player.x*W,s.player.y*H,s.facing,dist);
+ if(!pt){G().toast('Tidak ada air di jarak itu. Tahan tombol lebih lama atau sebentar, lalu lepas.');return;}
  s.bobber=pt;s.cast=true;s.biting=false;setPose('cast',650);$('castLabel').textContent='MENUNGGU';$('hint').textContent='Kail sudah dilempar · tunggu getaran pelampung';$('fishingStatus').style.display='block';$('fishingStatus').textContent='Pelampung mengambang...';
  const delay=(2200+Math.random()*4000)/(1+rodNow().speed)/Math.max(1,s.luck||1);timers.bite=setTimeout(bite,delay);hotbar();}
 async function bite(){const s=st();if(!s.cast)return;let f;try{const r=await G().api('/fish/bite','POST',{room:s.room});f=r.fish;syncFx(r.fx);}catch(e){resetCastUi();G().toast(e.message||'Gagal memancing');return;}
@@ -62,7 +68,7 @@ async function bite(){const s=st();if(!s.cast)return;let f;try{const r=await G()
   if(Date.now()-t0>limit){escape();return;}
   $('meterFill').style.width=s.pull+'%';},70);}
 function tug(){const s=st();if(!s.biting)return;touch();s.pull=Math.min(100,s.pull+Math.max(4,8-s.pull/25)*rodNow().power);$('meterFill').style.width=s.pull+'%';if(s.pull>=100){clearInterval(timers.fight);s.biting=false;reel();}}
-function escape(){const s=st();clearInterval(timers.fight);if(!s.biting)return;resetCastUi();setPose('sad',1500);G().toast('Ikan lepas! Tap lebih cepat atau pakai rod lebih kuat.');}
+function escape(){const s=st();clearInterval(timers.fight);if(!s.biting)return;resetCastUi();setPose('sit',1500);G().toast('Ikan lepas! Tap lebih cepat atau pakai rod lebih kuat.');}
 async function reel(){const s=st();$('meter').style.display='none';$('fishingStatus').style.display='none';$('castLabel').textContent='LEMPAR';$('cast').classList.remove('hold');
  s.cast=false;s.busy=true;try{const r=await G().api('/fish/catch','POST',{room:s.room});const f=r.fish;s.fish.push(f);markFound(f);G().syncUser(r.user);syncFx(r.fx);s.heldFish=f;setPose('cheer',4200);clearTimeout(timers.held);timers.held=setTimeout(()=>{if(s.heldFish&&s.heldFish.id===f.id&&!s.userHold){s.heldFish=null;hotbar();}},4600);
   G().toast('Dapat '+f.name+'!');$('missionText').textContent='Ikan berhasil ditangkap ✓';}catch(e){G().toast(e.message||'Gagal menyimpan tangkapan');}
@@ -88,6 +94,7 @@ const css=document.createElement('style');css.textContent=`
 #shopModal .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}#shopModal .cell{background:#fff9e8;border:2px solid #e0c98e;border-radius:12px;text-align:center;padding:6px;font-size:12px;font-weight:800}
 #shopModal input{width:120px;padding:8px;border-radius:10px;border:2px solid #d9bf82;font-size:15px;font-weight:800;-webkit-user-select:text;user-select:text}
 
+#wheelBtn{display:none!important}#chargeBar{position:fixed;right:34px;bottom:250px;width:170px;height:22px;border:3px solid #fff;border-radius:12px;background:#0b3c86aa;display:none;z-index:30;overflow:hidden}#chargeBar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#4fd47a,#ffd84d,#ff5a5a)}#chargeBar b{position:absolute;inset:0;text-align:center;font:800 11px/16px system-ui;color:#fff;text-shadow:0 1px 2px #000}
 .meter{top:74px!important;transform:translateX(-50%)!important;width:min(360px,62vw)!important;padding:8px 12px!important}.meter #meterText{font-size:12px}.centerToast{top:auto!important;bottom:150px;transform:translateX(-50%)!important;padding:8px 16px!important;font-size:13px}
 `;document.head.appendChild(css);
 const host=document.createElement('div');host.id='shopModal';host.innerHTML='<div class="win"><div class="bar"><span class="ttl" id="shopTtl"></span><span class="pill">💎 <span id="shopGems">0</span></span><span class="pill">🪙 <span id="shopCoins">0</span></span><button class="x" id="shopX">✕</button></div><div class="tabs" id="shopTabs"></div><div class="body" id="shopBody"></div></div>';document.body.appendChild(host);
@@ -134,5 +141,5 @@ function openShop(t){sel.clear();open(t||'jual');}
 function inventory(){open('tas',[['tas','🎒 Tas'],['jual','🐟 Jual']]);}
 function fishIndex(){open('idx',[['idx','📖 Indeks']]);}
 function cancel(){resetCastUi();}
-return {cast,tug,cancel,reel,hotbar,pose,heldDraw,syncFx,openShop,inventory,fishIndex,touch,fmtKg,keyOf,kgOf,hero,rodNow,BASE,RODS};
+return {cast,chargeStart,chargeEnd,tug,cancel,reel,hotbar,pose,heldDraw,syncFx,openShop,inventory,fishIndex,touch,fmtKg,keyOf,kgOf,hero,rodNow,BASE,RODS};
 })();

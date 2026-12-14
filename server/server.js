@@ -569,7 +569,7 @@ route('DELETE', '/clans/:tag', (req, p) => {
 route('GET', '/clanchat', (req, p, b, q) => {
   const u = auth(req);
   if (!u.clanTag) throw bad('Kamu belum punya clan.');
-  return { ok: true, tag: u.clanTag, messages: after(db.clanChat[u.clanTag] || [], q).slice(-1000).map(decoMsg) };
+  return { ok: true, tag: u.clanTag, messages: chatPage(db.clanChat[u.clanTag] || [], q).map(decoMsg) };
 });
 route('POST', '/clanchat', (req, p, b) => {
   const u = auth(req); notBanned(u);

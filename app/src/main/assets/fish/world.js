@@ -128,9 +128,9 @@ function render(c,VW,VH,cam,tick,o){
  for(const ob of objs)if(ob.x>x0-m&&ob.x<x0+VW+m&&ob.y>y0-40&&ob.y<y0+VH+ob.h+m)list.push({y:ob.y,f:()=>{sprite(c,ob.kind,ob.x,ob.y,ob.w,ob.h);}});
  for(const a of animals)if(a.x>x0-60&&a.x<x0+VW+60&&a.y>y0-60&&a.y<y0+VH+60)list.push({y:a.y,f:()=>{const bob=a.k==='duck'?Math.sin(tick*3+a.x)*1.5:0;
   if(a.k==='duck'){c.fillStyle='rgba(255,255,255,.35)';c.beginPath();c.ellipse(a.x,a.y,20,7,0,0,6.3);c.fill();}
-  sprite(c,a.k,a.x,a.y+bob,a.k==='duck'?40:38,a.k==='duck'?40:38,a.f<0);}});
- const heroImg=o.player.hero,HM=(window.META||{}).hero||{},SC=.95;
- const frameOf=(face,moving,pose)=>{if(['cast','rod','cheer','sad','sit','sleep','jump','point'].includes(pose))return pose;if(face==='up')return 'idle_up';if(face==='down')return 'idle_down';return moving?['walk1','walk2','walk3','walk4'][Math.floor(tick*9)%4]:'idle_r';};
+  sprite(c,a.k,a.x,a.y+bob,a.k==='duck'?40:38,a.k==='duck'?40:38,a.f>0);}});
+ const heroImg=o.player.hero,HM=(window.META||{}).hero||{},SC=(window.META&&window.META.sc)||.62;
+ const frameOf=(face,moving,pose)=>{if(pose==='hold'||pose==='cheer')return 'up'+(moving||pose==='cheer'?Math.floor(tick*8)%8:0);if(['cast','rod','sit','sleep'].includes(pose))return pose;if(face==='up')return moving?'runB'+(Math.floor(tick*12)%8):'idle_up';if(face==='down')return moving?'runF'+(Math.floor(tick*12)%8):'idle_down';return moving?['walk1','walk2','walk3','walk4'][Math.floor(tick*9)%4]:'idle_r';};
  const person=(px,py,name,face,moving,isMe,pose)=>({y:py,f:()=>{
   const k=frameOf(face,moving,pose),r=HM[k];
   c.fillStyle='rgba(0,0,0,.28)';c.beginPath();c.ellipse(px,py+2,(r?r[2]*SC*.36:20),7,0,0,6.3);c.fill();
