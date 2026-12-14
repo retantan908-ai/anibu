@@ -1,2 +1,2 @@
-# Isi alamat server Anibu (satu baris), contoh: http://123.45.67.89:25565
-# Kalau diisi, pengguna TIDAK akan diminta mengisi alamat server lagi.
+# Alamat server pusat Anibu. Anggota tidak perlu mengisi alamat server secara manual.
+http://node-free-sgp-2.hostkita.xyz:20026
