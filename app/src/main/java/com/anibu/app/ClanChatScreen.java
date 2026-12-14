@@ -65,7 +65,7 @@ final class ClanChatScreen extends Screen {
         input.setTextColor(Color.WHITE);
         input.setTextSize(14);
         input.setMaxLines(4);
-        input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(300)});
+        input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(20000)});
         input.setBackground(Ui.round(0xCC1E1836, 22, 1, 0x665F4B91));
         input.setPadding(Ui.dp(16), Ui.dp(10), Ui.dp(16), Ui.dp(10));
         row.addView(input, new LinearLayout.LayoutParams(0, -2, 1));
@@ -87,10 +87,11 @@ final class ClanChatScreen extends Screen {
         long now = System.currentTimeMillis();
         if (now - lastSend < 1200) { Ui.toast(act, "Pelan-pelan ya."); return; }
         lastSend = now;
+        String replyTo = replyBar.id();
         input.setText("");
         replyBar.clear();
         try {
-            Net.post("/clanchat", new JSONObject().put("text", text).put("replyTo", replyBar.id()), (res, err) -> {
+            Net.post("/clanchat", new JSONObject().put("text", text).put("replyTo", replyTo), (res, err) -> {
                 if (err != null) Ui.toast(act, "Gagal kirim: " + err); else fetch();
             });
         } catch (Exception ignored) { }
