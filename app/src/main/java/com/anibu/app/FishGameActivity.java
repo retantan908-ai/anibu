@@ -39,6 +39,7 @@ public final class FishGameActivity extends Activity {
         @JavascriptInterface public String base() { return Net.base == null ? "" : Net.base; }
         @JavascriptInterface public String token() { return Net.token == null ? "" : Net.token; }
         @JavascriptInterface public String username() { return Session.me == null ? "Pemancing" : Session.me.username; }
+        @JavascriptInterface public String uid() { return Session.uid(); }
     }
 
     @Override public void onBackPressed() {
