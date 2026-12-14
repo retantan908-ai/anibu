@@ -200,13 +200,14 @@ route('GET', '/profiles', (req, p, b, q) => {
 // chat
 const decoMsg = (m) => { const u = userById(m.uid); return u ? Object.assign({}, m, { numId: u.numId, verified: !!u.verified, clan: u.clanTag || m.clan || '', name: u.username }, deco(u)) : m; };
 const chatOut = () => db.chat.slice(-60).map(decoMsg);
+const chatText = (v) => (typeof v === 'string' ? v.trim().slice(0, 20000) : '');
 const replyOf = (list, id) => { const m = id && list.find((x) => x.id === Number(id)); return m ? { id: m.id, name: (userById(m.uid) || {}).username || m.name, text: m.sticker ? '[stiker]' : String(m.text || '').slice(0, 60) } : undefined; };
-const after = (list, q) => { const a = Number(q && q.get('after')) || 0; return a ? list.filter((m) => m.id > a) : list.slice(-60); };
-route('GET', '/chat', (req, p, b, q) => { auth(req); return { ok: true, messages: after(db.chat, q).slice(-60).map(decoMsg) }; });
+const after = (list, q) => { const a = Number(q && q.get('after')) || 0; return a ? list.filter((m) => m.id > a) : list.slice(-2000); };
+route('GET', '/chat', (req, p, b, q) => { auth(req); return { ok: true, messages: after(db.chat, q).slice(-2000).map(decoMsg) }; });
 route('POST', '/chat', (req, p, b) => {
   const u = auth(req); notBanned(u);
   if (!db.settings.chatOpen && !u.role) throw deny('Chat sedang ditutup.');
-  const text = str(b.text, 300);
+  const text = chatText(b.text);
   let sticker = '';
   if (b.sticker) {
     const it = itemById(b.sticker);
@@ -219,7 +220,7 @@ route('POST', '/chat', (req, p, b) => {
   throttle('chat:' + u.id, 3, 4000);
   addMission(u, 'chat', 1);
   const m = { id: nid(), uid: u.id, name: u.username, clan: u.clanTag || '', text, sticker, time: now(), reply: replyOf(db.chat, b.replyTo) };
-  db.chat.push(m); if (db.chat.length > 500) db.chat.splice(0, db.chat.length - 500);
+  db.chat.push(m); if (db.chat.length > 2000) db.chat.splice(0, db.chat.length - 2000);
   save();
   return { ok: true, message: m };
 });
@@ -383,18 +384,18 @@ route('DELETE', '/clans/:tag', (req, p) => {
 route('GET', '/clanchat', (req, p, b, q) => {
   const u = auth(req);
   if (!u.clanTag) throw bad('Kamu belum punya clan.');
-  return { ok: true, tag: u.clanTag, messages: after(db.clanChat[u.clanTag] || [], q).slice(-60).map(decoMsg) };
+  return { ok: true, tag: u.clanTag, messages: after(db.clanChat[u.clanTag] || [], q).slice(-1000).map(decoMsg) };
 });
 route('POST', '/clanchat', (req, p, b) => {
   const u = auth(req); notBanned(u);
   if (!u.clanTag) throw bad('Kamu belum punya clan.');
-  const text = str(b.text, 300);
+  const text = chatText(b.text);
   if (!text) throw bad('Pesan kosong.');
   throttle('cchat:' + u.id, 3, 4000);
   const list = (db.clanChat[u.clanTag] = db.clanChat[u.clanTag] || []);
   addMission(u, 'chat', 0);
   list.push({ id: nid(), uid: u.id, name: u.username, clan: u.clanTag, text, time: now(), reply: replyOf(list, b.replyTo) });
-  if (list.length > 300) list.splice(0, list.length - 300);
+  if (list.length > 1000) list.splice(0, list.length - 1000);
   save();
   return { ok: true };
 });
