@@ -201,7 +201,7 @@ route('GET', '/profiles', (req, p, b, q) => {
 const decoMsg = (m) => { const u = userById(m.uid); return u ? Object.assign({}, m, { numId: u.numId, verified: !!u.verified, clan: u.clanTag || m.clan || '', name: u.username }, deco(u)) : m; };
 const chatOut = () => db.chat.slice(-60).map(decoMsg);
 const chatText = (v) => (typeof v === 'string' ? v.trim().slice(0, 20000) : '');
-const replyOf = (list, id) => { const m = id && list.find((x) => x.id === Number(id)); return m ? { id: m.id, name: (userById(m.uid) || {}).username || m.name, text: m.sticker ? '[stiker]' : String(m.text || '').slice(0, 60) } : undefined; };
+const replyOf = (list, id) => { const m = id && list.find((x) => x.id === Number(id)); return m ? { id: m.id, name: (userById(m.uid) || {}).username || m.name, text: m.sticker ? '[stiker]' : String(m.text || '') } : undefined; };
 const after = (list, q) => { const a = Number(q && q.get('after')) || 0; return a ? list.filter((m) => m.id > a) : list.slice(-2000); };
 route('GET', '/chat', (req, p, b, q) => { auth(req); return { ok: true, messages: after(db.chat, q).slice(-2000).map(decoMsg) }; });
 route('POST', '/chat', (req, p, b) => {
