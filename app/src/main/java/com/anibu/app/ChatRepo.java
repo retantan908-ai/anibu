@@ -120,8 +120,8 @@ final class ChatRepo {
     }
 
     /** Loads one older page when the user scrolls to the top of Global Chat. */
-    static void loadOlder() {
-        if (loadingOlder || !hasOlder || messages.isEmpty()) return;
+    static boolean loadOlder() {
+        if (loadingOlder || !hasOlder || messages.isEmpty()) return false;
         loadingOlder = true;
         long firstId = idOf(messages.get(0));
         Net.get("/chat?before=" + firstId + "&limit=" + PAGE_SIZE, (res, err) -> {
@@ -145,6 +145,7 @@ final class ChatRepo {
             rebuildRaw();
             fire();
         });
+        return true;
     }
 
     private static SharedPreferences prefs(Context c) {
