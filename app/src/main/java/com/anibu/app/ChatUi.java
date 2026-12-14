@@ -51,7 +51,6 @@ final class ChatUi {
             shown.add(ids.get(i));
             changed = true;
         }
-        while (shown.size() > 80 && list.getChildCount() > 0) { list.removeViewAt(0); shown.remove(0); }
         return changed;
     }
 
@@ -97,6 +96,8 @@ final class ChatUi {
         if (!text.isEmpty()) {
             TextView body = Ui.text(act, text, 14, Color.WHITE, false);
             body.setMaxWidth(Ui.dp(250));
+            body.setMaxLines(20000);
+            body.setSingleLine(false);
             SpannableString styled = new SpannableString(text);
             boolean hasLinks = false;
             java.util.regex.Matcher tags = java.util.regex.Pattern
