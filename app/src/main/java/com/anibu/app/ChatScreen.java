@@ -51,10 +51,12 @@ final class ChatScreen extends Screen {
         scroll.setOnScrollChangeListener((View v, int x, int y, int oldX, int oldY) -> {
             if (y <= Ui.dp(36) && oldY > y) {
                 int oldHeight = scroll.getChildAt(0) == null ? 0 : scroll.getChildAt(0).getHeight();
-                preserveScrollAfterOlder = true;
-                previousScrollY = scroll.getScrollY();
-                previousContentHeight = oldHeight;
-                ChatRepo.loadOlder();
+                int oldScrollY = scroll.getScrollY();
+                if (ChatRepo.loadOlder()) {
+                    preserveScrollAfterOlder = true;
+                    previousScrollY = oldScrollY;
+                    previousContentHeight = oldHeight;
+                }
             }
         });
         list = new LinearLayout(act);
