@@ -82,7 +82,9 @@ final class ChatUi {
             q.setBackground(Ui.round(0x55000000, 8, 0, 0));
             q.addView(Ui.text(act, rp.optString("name"), 11, 0xFFB99BFF, true));
             TextView qt = Ui.text(act, rp.optString("text"), 11.5f, 0xFFD2C2F0, false);
-            qt.setMaxLines(2);
+            // Tampilkan seluruh isi pesan yang dikutip, tanpa pemotongan baris.
+            qt.setMaxLines(20000);
+            qt.setSingleLine(false);
             qt.setMaxWidth(Ui.dp(250));
             q.addView(qt);
             LinearLayout.LayoutParams qp = new LinearLayout.LayoutParams(-2, -2);
