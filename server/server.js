@@ -128,6 +128,105 @@ const route = (method, pattern, fn) => routes.push({ method, re: new RegExp('^' 
 
 route('GET', '/health', () => ({ ok: true, name: 'anibu', users: db.users.length, time: now() }));
 
+/* ------------------------------- Anibu Fish multiplayer */
+db.fishIslands = db.fishIslands || {};
+function fishCode() {
+  let code;
+  do { code = crypto.randomBytes(3).toString('hex').toUpperCase(); }
+  while (db.fishIslands[code]);
+  return code;
+}
+function fishIslandOut(island) {
+  const cutoff = now() - 45000;
+  const players = Object.values(island.players || {}).filter((p) => p.lastSeen > cutoff)
+    .map((p) => ({ uid: p.uid, name: p.name, x: p.x, y: p.y, level: p.level || 1 }));
+  return { code: island.code, name: island.name, owner: island.ownerName, players,
+    count: players.length, capacity: 24, messages: (island.messages || []).slice(-40) };
+}
+function fishMember(island, u) {
+  if (!island || !island.players || !island.players[u.id]) throw deny('Kamu belum bergabung di pulau ini.');
+  return island.players[u.id];
+}
+route('GET', '/fish/islands', (req) => {
+  const u = auth(req);
+  const cutoff = now() - 45000;
+  const items = Object.values(db.fishIslands).filter((island) => {
+    Object.keys(island.players || {}).forEach((uid) => { if (island.players[uid].lastSeen < cutoff) delete island.players[uid]; });
+    return Object.keys(island.players || {}).length > 0;
+  }).map(fishIslandOut).sort((a, b) => b.count - a.count).slice(0, 30);
+  return { ok: true, islands: items, username: u.username };
+});
+route('POST', '/fish/islands', (req, p, b) => {
+  const u = auth(req); notBanned(u);
+  const code = fishCode(), name = str(b.name, 24) || ('Pulau ' + u.username);
+  const island = { code, name, owner: u.id, ownerName: u.username, createdAt: now(), players: {}, messages: [] };
+  island.players[u.id] = { uid: u.id, name: u.username, x: 0.5, y: 0.58, level: levelOf(u), lastSeen: now() };
+  db.fishIslands[code] = island; save();
+  return { ok: true, island: fishIslandOut(island) };
+});
+route('POST', '/fish/islands/join', (req, p, b) => {
+  const u = auth(req); notBanned(u);
+  const code = str(b.code, 8).toUpperCase(), island = db.fishIslands[code];
+  if (!island) throw nf('Kode pulau tidak ditemukan.');
+  const cutoff = now() - 45000;
+  Object.keys(island.players || {}).forEach((uid) => { if (island.players[uid].lastSeen < cutoff) delete island.players[uid]; });
+  if (!island.players[u.id] && Object.keys(island.players).length >= 24) throw bad('Pulau sudah penuh.');
+  island.players[u.id] = island.players[u.id] || { uid: u.id, name: u.username, x: 0.5, y: 0.58, level: levelOf(u), lastSeen: now() };
+  island.players[u.id].lastSeen = now(); save();
+  return { ok: true, island: fishIslandOut(island) };
+});
+route('GET', '/fish/islands/:code', (req, p) => {
+  const u = auth(req), island = db.fishIslands[str(p.code, 8).toUpperCase()];
+  if (!island) throw nf('Pulau sudah tidak tersedia.');
+  const me = fishMember(island, u); me.lastSeen = now();
+  Object.keys(island.players || {}).forEach((uid) => { if (island.players[uid].lastSeen < now() - 45000) delete island.players[uid]; });
+  save(); return { ok: true, island: fishIslandOut(island) };
+});
+route('POST', '/fish/islands/:code/state', (req, p, b) => {
+  const u = auth(req), island = db.fishIslands[str(p.code, 8).toUpperCase()];
+  if (!island) throw nf('Pulau sudah tidak tersedia.');
+  const me = fishMember(island, u);
+  me.x = Math.max(0.04, Math.min(0.96, Number(b.x) || 0.5));
+  me.y = Math.max(0.35, Math.min(0.94, Number(b.y) || 0.58));
+  me.lastSeen = now(); me.level = levelOf(u); save();
+  return { ok: true };
+});
+route('POST', '/fish/islands/:code/chat', (req, p, b) => {
+  const u = auth(req); notBanned(u);
+  const island = db.fishIslands[str(p.code, 8).toUpperCase()];
+  if (!island) throw nf('Pulau sudah tidak tersedia.');
+  fishMember(island, u);
+  const message = str(b.text, 240);
+  if (!message) throw bad('Pesan kosong.');
+  island.messages = island.messages || [];
+  island.messages.push({ uid: u.id, name: u.username, text: message, time: now() });
+  if (island.messages.length > 100) island.messages.splice(0, island.messages.length - 100);
+  save(); return { ok: true };
+});
+route('POST', '/fish/islands/:code/leave', (req, p) => {
+  const u = auth(req), island = db.fishIslands[str(p.code, 8).toUpperCase()];
+  if (!island) return { ok: true };
+  if (island.players) delete island.players[u.id];
+  if (!Object.keys(island.players || {}).length) delete db.fishIslands[island.code];
+  save(); return { ok: true };
+});
+route('POST', '/fish/catch', (req, p, b) => {
+  const u = auth(req); notBanned(u);
+  const tiers = [
+    { name: 'Ikan Teri', rarity: 'Common', coins: 8, exp: 5, chance: 0.48 },
+    { name: 'Ikan Mas', rarity: 'Common', coins: 12, exp: 7, chance: 0.26 },
+    { name: 'Ikan Koi', rarity: 'Uncommon', coins: 22, exp: 13, chance: 0.15 },
+    { name: 'Ikan Tuna', rarity: 'Rare', coins: 45, exp: 25, chance: 0.08 },
+    { name: 'Ikan Pedang', rarity: 'Epic', coins: 90, exp: 48, chance: 0.025 },
+    { name: 'Ikan Naga Laut', rarity: 'Legendary', coins: 220, exp: 100, chance: 0.005 }
+  ];
+  let roll = Math.random(), fish = tiers[0];
+  for (const item of tiers) { roll -= item.chance; if (roll <= 0) { fish = item; break; } }
+  u.anicoin = (u.anicoin || 0) + fish.coins; u.exp = (u.exp || 0) + fish.exp;
+  save(); return { ok: true, fish, user: priv(u) };
+});
+
+
 route('POST', '/auth/register', (req, p, b) => {
   hwCheck(req);
   throttle('reg:' + req.ip, 8, 3600000);
