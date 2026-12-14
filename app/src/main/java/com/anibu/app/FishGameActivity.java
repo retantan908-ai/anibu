@@ -9,6 +9,8 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.webkit.JavascriptInterface;
 
+import org.json.JSONObject;
+
 public final class FishGameActivity extends Activity {
     private WebView web;
     @Override protected void onCreate(Bundle state) {
@@ -29,10 +31,19 @@ public final class FishGameActivity extends Activity {
         settings.setUseWideViewPort(true);
         settings.setMediaPlaybackRequiresUserGesture(true);
         web.addJavascriptInterface(new GameBridge(), "AnibuBridge");
+        web.setLongClickable(false);
+        web.setHapticFeedbackEnabled(false);
+        web.setOnLongClickListener(v -> true);
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient());
         setContentView(web);
         web.loadUrl("file:///android_asset/fish/index.html");
+    }
+
+    private void done(final int id, final boolean ok, final String payload) {
+        runOnUiThread(() -> {
+            if (web != null) web.evaluateJavascript("window.__apiDone(" + id + "," + ok + "," + JSONObject.quote(payload) + ")", null);
+        });
     }
 
     private final class GameBridge {
@@ -40,6 +51,18 @@ public final class FishGameActivity extends Activity {
         @JavascriptInterface public String token() { return Net.token == null ? "" : Net.token; }
         @JavascriptInterface public String username() { return Session.me == null ? "Pemancing" : Session.me.username; }
         @JavascriptInterface public String uid() { return Session.uid(); }
+        /** All game traffic goes through the app's own network layer (same server, same login, timeouts) instead of WebView fetch. */
+        @JavascriptInterface public void request(final int id, String method, String path, String body) {
+            if (path == null || !path.startsWith("/fish/")) { done(id, false, "Alamat tidak diizinkan."); return; }
+            Net.Cb cb = (res, err) -> done(id, err == null, err == null ? String.valueOf(res) : err);
+            try {
+                JSONObject b = body == null || body.isEmpty() ? null : new JSONObject(body);
+                if ("POST".equals(method)) Net.post(path, b, cb);
+                else if ("PUT".equals(method)) Net.put(path, b, cb);
+                else if ("DELETE".equals(method)) Net.delete(path, cb);
+                else Net.get(path, cb);
+            } catch (Exception e) { done(id, false, "Permintaan tidak valid."); }
+        }
         @JavascriptInterface public String role() { return Session.role == null ? "" : Session.role; }
     }
 
