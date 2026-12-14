@@ -21,6 +21,8 @@ final class DetailScreen extends Screen {
     private LinearLayout col;
     private final ArrayList<String> epSlugs = new ArrayList<>();
     private final ArrayList<String> epTitles = new ArrayList<>();
+    private LinearLayout episodeListBox;
+    private int episodeShown = 60;
     private String detailSlug;
     private boolean slugFallbackTried;
 
@@ -230,22 +232,37 @@ final class DetailScreen extends Screen {
         b.addView(Rows.button(act, "▶  Mulai nonton", new Runnable() {
             @Override public void run() { play(firstEpisode()); }
         }));
-        for (int i = 0; i < epSlugs.size(); i++) {
+        episodeListBox = new LinearLayout(act);
+        episodeListBox.setOrientation(LinearLayout.VERTICAL);
+        b.addView(episodeListBox);
+        renderEpisodeRows();
+    }
+
+    private void renderEpisodeRows() {
+        if (episodeListBox == null) return;
+        episodeListBox.removeAllViews();
+        int end = Math.min(epSlugs.size(), episodeShown);
+        for (int i = 0; i < end; i++) {
             final int idx = i;
             LinearLayout row = new LinearLayout(act);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(Ui.dp(14), Ui.dp(13), Ui.dp(14), Ui.dp(13));
+            row.setPadding(Ui.dp(14), Ui.dp(12), Ui.dp(14), Ui.dp(12));
             row.setBackground(Ui.round(0xCC1E1836, 14, 1, 0x553F3458));
             row.addView(new IconView(act, IconView.PLAY, Ui.PURPLE), new LinearLayout.LayoutParams(Ui.dp(14), Ui.dp(14)));
             TextView et = Ui.text(act, epTitles.get(i), 13.5f, Color.WHITE, true);
             et.setPadding(Ui.dp(12), 0, 0, 0);
             row.addView(et, new LinearLayout.LayoutParams(0, -2, 1));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-            lp.bottomMargin = Ui.dp(7);
-            b.addView(row, lp);
-            row.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { play(idx); }
+            lp.bottomMargin = Ui.dp(6);
+            episodeListBox.addView(row, lp);
+            row.setOnClickListener(v -> play(idx));
+        }
+        if (end < epSlugs.size()) {
+            TextView more = Rows.softButton(act, "Muat lebih banyak  •  " + end + "/" + epSlugs.size(), () -> {
+                episodeShown = Math.min(epSlugs.size(), episodeShown + 60);
+                renderEpisodeRows();
             });
+            episodeListBox.addView(more, new LinearLayout.LayoutParams(-1, -2));
         }
     }
 
