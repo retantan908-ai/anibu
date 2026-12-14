@@ -7,6 +7,7 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.JavascriptInterface;
 
 public final class FishGameActivity extends Activity {
     private WebView web;
@@ -27,11 +28,19 @@ public final class FishGameActivity extends Activity {
         settings.setLoadWithOverviewMode(true);
         settings.setUseWideViewPort(true);
         settings.setMediaPlaybackRequiresUserGesture(true);
+        web.addJavascriptInterface(new GameBridge(), "AnibuBridge");
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient());
         setContentView(web);
         web.loadUrl("file:///android_asset/fish/index.html");
     }
+
+    private final class GameBridge {
+        @JavascriptInterface public String base() { return Net.base == null ? "" : Net.base; }
+        @JavascriptInterface public String token() { return Net.token == null ? "" : Net.token; }
+        @JavascriptInterface public String username() { return Session.me == null ? "Pemancing" : Session.me.username; }
+    }
+
     @Override public void onBackPressed() {
         if (web != null) web.evaluateJavascript(
                 "document.getElementById('game').classList.contains('active') ? (document.getElementById('leave').click(),'handled') : 'exit'",
