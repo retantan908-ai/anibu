@@ -171,7 +171,7 @@ route('POST', '/fish/islands/join', (req, p, b) => {
   const cutoff = now() - 45000;
   Object.keys(island.players || {}).forEach((uid) => { if (island.players[uid].lastSeen < cutoff) delete island.players[uid]; });
   if (!island.players[u.id] && Object.keys(island.players).length >= 24) throw bad('Pulau sudah penuh.');
-  island.players[u.id] = island.players[u.id] || { uid: u.id, name: u.username, x: 0.5, y: 0.58, level: levelOf(u), lastSeen: now() };
+  island.players[u.id] = island.players[u.id] || { uid: u.id, name: u.username, x: 0.5, y: 0.72, level: levelOf(u), lastSeen: now() };
   island.players[u.id].lastSeen = now(); save();
   return { ok: true, island: fishIslandOut(island) };
 });
@@ -222,7 +222,7 @@ route('POST', '/fish/catch', (req, p, b) => {
   const adjusted=weights.map((v,i)=>i===0?v:v*luck);let roll=Math.random()*adjusted.reduce((a,b)=>a+b,0),tier=0;
   for(let i=0;i<adjusted.length;i++){roll-=adjusted[i];if(roll<=0){tier=i;break;}}
   const list=fishNames[tier],idx=Math.floor(Math.random()*list.length),fish={name:list[idx],rarity:rarities[tier],tier,index:tier*20+idx,sprite:4+(tier*20+idx)%12,coins:coinValues[tier],exp:expValues[tier]};
-  const weight=Math.round((minWeights[tier]+Math.random()*(maxWeights[tier]-minWeights[tier]))*10)/10;
+  const sizeBuff=isStaff&&Number(u.fishLuckUntil||0)>now()&&luck>=1.5?Math.min(1.6,luck):1;const weight=Math.round((minWeights[tier]+Math.random()*(maxWeights[tier]-minWeights[tier]))*sizeBuff*10)/10;
   const caught={id:nid(),name:fish.name,rarity:fish.rarity,tier:fish.tier,index:fish.index,sprite:fish.sprite,weight,length:Math.round((weight/18+Math.random()*12)*10)/10,coins:fish.coins,exp:fish.exp,time:now()};
   u.anicoin=(u.anicoin||0)+fish.coins;u.exp=(u.exp||0)+fish.exp;u.fishCollection=u.fishCollection||[];u.fishCollection.push(caught);
   if(u.fishCollection.length>500)u.fishCollection.splice(0,u.fishCollection.length-500);save();
