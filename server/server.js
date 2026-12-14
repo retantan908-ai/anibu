@@ -212,23 +212,98 @@ route('POST', '/fish/islands/:code/leave', (req, p) => {
 });
 route('GET', '/fish/profile', (req) => {
   const u = auth(req);
-  return { ok: true, user: priv(u), fish: (u.fishCollection || []).slice(-300) };
+  return { ok: true, user: priv(u), fish: (u.fishCollection || []).slice(-300), fx: fishState(u) };
+});
+// ---- Anibu Fish: spesies, rarity, rod, diamond ----
+const FISH_TIERS = ['Common', 'Uncommon', 'Epic', 'Legendary', 'Mythic', 'Secret', 'Divine'];
+const FISH_TW = [52, 28, 11, 5.5, 2.5, 0.9, 0.1];            // peluang dasar (%) — Divine 0.1%
+const FISH_EXP = [4, 9, 30, 70, 140, 260, 500];
+const FISH_GEM = [2, 6, 22, 80, 280, 900, 4500];              // diamond dasar per tier
+const FISH_SP = [
+  ['c0', 'Ikan Tongkol', 0, 1, 8], ['c1', 'Ikan Bendera', 0, 0.5, 4], ['c2', 'Ikan Lele Laut', 0, 2, 12], ['c3', 'Ikan Kembung', 0, 1, 6], ['c4', 'Udang Merah', 0, 0.05, 0.5],
+  ['u0', 'Ikan Badut', 1, 0.1, 1.5], ['u1', 'Ikan Mas Emas', 1, 0.5, 3], ['u2', 'Koi Merah', 1, 3, 20], ['u3', 'Ikan Malaikat', 1, 0.5, 4], ['u4', 'Ikan Buntal', 1, 1, 8],
+  ['e0', 'Hiu Putih', 2, 150, 900], ['e1', 'Marlin Biru', 2, 100, 600], ['e2', 'Ubur-ubur Kristal', 2, 5, 60],
+  ['l0', 'Naga Laut Emas', 3, 200, 2000], ['l1', 'Koi Api', 3, 300, 1500], ['l2', 'Gurita Raksasa', 3, 800, 6000],
+  ['m0', 'Naga Magma', 4, 2000, 20000], ['m1', 'Naga Kristal', 4, 1500, 12000],
+  ['s0', 'Leviathan Bayangan', 5, 10000, 90000],
+  ['d0', 'Paus Surgawi', 6, 40000, 200000]
+];
+const FISH_RODS = [
+  { id: 'wood', name: 'Kayu', price: 0, power: 1, luck: 0, speed: 0 },
+  { id: 'carbon', name: 'Carbon', price: 500, power: 1.3, luck: 0.15, speed: 0.1 },
+  { id: 'gold', name: 'Emas', price: 1500, power: 1.7, luck: 0.4, speed: 0.2 },
+  { id: 'void', name: 'Void', price: 6000, power: 2.3, luck: 0.9, speed: 0.35 },
+  { id: 'god', name: 'Dewa', price: 15000, power: 3.2, luck: 2, speed: 0.5 }
+];
+const rodOf = (id) => FISH_RODS.find((r) => r.id === id) || FISH_RODS[0];
+function fishState(u) {
+  u.fishRods = Array.isArray(u.fishRods) && u.fishRods.length ? u.fishRods : ['wood'];
+  if (!u.fishRods.includes(u.fishRod)) u.fishRod = 'wood';
+  u.fishGems = Math.max(0, Math.floor(Number(u.fishGems) || 0));
+  return { gems: u.fishGems, rod: u.fishRod, rods: u.fishRods, rate: db.settings.fishGemRate || 2 };
+}
+function fishRoll(u) {
+  const staff = ['moderator', 'admin', 'superadmin'].includes(String(u.role || '').toLowerCase());
+  const buff = staff && Number(u.fishLuckUntil || 0) > now() ? Math.max(1, Number(u.fishLuck || 1)) : 1;
+  fishState(u);
+  const luck = (1 + rodOf(u.fishRod).luck) * buff;
+  const w = FISH_TW.map((v, i) => (i < 2 ? v : v * luck));
+  let roll = Math.random() * w.reduce((a, b) => a + b, 0), tier = 0;
+  for (let i = 0; i < w.length; i++) { roll -= w[i]; if (roll <= 0) { tier = i; break; } }
+  const list = FISH_SP.filter((s) => s[2] === tier), sp = list[Math.floor(Math.random() * list.length)];
+  const fr = Math.pow(Math.random(), 1.6), kg = Math.round((sp[3] + fr * (sp[4] - sp[3])) * 100) / 100;
+  const gem = Math.max(1, Math.round(FISH_GEM[tier] * (0.7 + fr * 0.9)));
+  return { name: sp[1], spr: sp[0], rarity: FISH_TIERS[tier], tier, kg, fr: Math.round(fr * 100) / 100, gem, exp: FISH_EXP[tier] };
+}
+route('POST', '/fish/bite', (req, p, b) => {
+  const u = auth(req); notBanned(u); throttle('fishbite:' + u.id, 1, 1200);
+  const f = fishRoll(u); u.fishPending = Object.assign({ t: now() }, f); save();
+  return { ok: true, fish: f, fx: fishState(u) };
 });
 route('POST', '/fish/catch', (req, p, b) => {
-  const u=auth(req);notBanned(u);const room=str(b.room,8).toUpperCase();if(room)fishMember(db.fishIslands[room],u);throttle('fishcatch:'+u.id,1,2200);
-  const fishNames=[["Ikan Teri","Ikan Mas","Ikan Nila","Ikan Lele","Ikan Gabus","Ikan Patin","Ikan Mujair","Ikan Bandeng","Ikan Gurame","Ikan Bawal","Ikan Wader","Ikan Sepat","Ikan Betok","Ikan Belanak","Ikan Kembung","Ikan Selar","Ikan Tongkol","Ikan Layang","Ikan Baronang","Ikan Sarden"],["Ikan Koi","Ikan Cupang","Ikan Discus","Ikan Arwana","Ikan Kerapu","Ikan Kakap","Ikan Buntal","Ikan Pari","Belut Listrik","Ikan Kakatua","Ikan Napoleon","Ikan Kepe-Kepe","Ikan Badut","Ikan Mandarinfish","Ikan Lionfish","Moorish Idol","Ikan Angelfish","Triggerfish","Surgeonfish","Ubur-ubur"],["Tuna Sirip Biru","Ikan Salmon","Trout Pelangi","Hiu Kucing","Ikan Todak","Mahi-Mahi","Ikan Cakalang","Ikan Tenggiri","Hiu Martil","Koi Emas","Kakap Merah","Kerapu Macan","Grouper","Halibut","Cod","Haddock","Makarel Raja","Wahoo","Tarpon","Barracuda"],["Marlin Biru","Hiu Karang","Oarfish","Coelacanth","Giant Trevally","Goliath Grouper","Sturgeon","Paddlefish","Sunfish","Hiu Goblin","Hiu Perontok","Tuna Mata Besar","Koi Naga","Pari Elang","Moray Raksasa","Napoleon Raksasa","Arapaima","Alligator Gar","Mekong Catfish","Bluefin Raksasa"],["Kuda Laut Emas","Ikan Phoenix","Naga Laut","Koi Kaisar","Paus Hantu","Megalodon Muda","Leviathan","Pari Kristal","Angler Emas","Beluga Mutiara","Ikan Sakura","Ikan Komet","Ikan Aurora","Bintang Laut Raja","Pedang Emas","Kraken Kecil","Gurita Rubi","Ubur-Ubur Mahkota","Kerapu Zamrud","Tuna Emas"],["Naga Langit","Hiu Abyss","Leviathan Biru","Phoenix Api","Koi Surgawi","Paus Kosmik","Manta Bulan","Angler Abyssal","Hydra","Seraph","Ikan Prismatik","Bintang Nebula","Ular Laut Purba","Raja Samudra","Hiu Bayangan","Kraken Agung","Naga Es","Pari Dimensi","Komet Ungu","Ikan Matahari"],["Ikan Void","Hantu Laut","Shadowfin","Abyss Walker","Spectral Koi","Phantom Ray","Nightscale","Ghost Marlin","Blackwater","Forgotten One","Silent Current","Wraithfish","Deepcaller","Lost Leviathan","Darkstar","Moonless","Rift Eel","Soulfin","Eclipse","Forgotten King"],["Dewa Laut","Celestial Koi","Seraphim","Genesis","World Eater","Eternal Leviathan","Divine Phoenix","Ocean Emperor","Primordial","Creator Fish","Starborn","Infinity Ray","Godscale","Sacred Dragon","Heavenfin","Eternal Tide","Omnifish","Mythos","Origin","Anibu Supreme"]],rarities=['Common','Uncommon','Rare','Epic','Legendary','Mythic','Secret','Divine'],weights=[.36,.25,.16,.10,.065,.035,.02,.01],coinValues=[5,12,28,65,160,420,1100,3500],expValues=[4,8,15,28,55,100,180,300],minWeights=[5,20,80,250,800,2000,5000,12000],maxWeights=[250,900,2500,9000,25000,80000,250000,1000000];
-  const isStaff=['moderator','admin','superadmin'].includes(String(u.role||'').toLowerCase());
-  const luck=isStaff&&Number(u.fishLuckUntil||0)>now()?Math.max(1,Number(u.fishLuck||1)):1;
-  const adjusted=weights.map((v,i)=>i===0?v:v*luck);let roll=Math.random()*adjusted.reduce((a,b)=>a+b,0),tier=0;
-  for(let i=0;i<adjusted.length;i++){roll-=adjusted[i];if(roll<=0){tier=i;break;}}
-  const list=fishNames[tier],idx=Math.floor(Math.random()*list.length),fish={name:list[idx],rarity:rarities[tier],tier,index:tier*20+idx,sprite:4+(tier*20+idx)%12,coins:coinValues[tier],exp:expValues[tier]};
-  const sizeBuff=isStaff&&Number(u.fishLuckUntil||0)>now()&&luck>=1.5?Math.min(1.6,luck):1;const weight=Math.round((minWeights[tier]+Math.random()*(maxWeights[tier]-minWeights[tier]))*sizeBuff*10)/10;
-  const caught={id:nid(),name:fish.name,rarity:fish.rarity,tier:fish.tier,index:fish.index,sprite:fish.sprite,weight,length:Math.round((weight/18+Math.random()*12)*10)/10,coins:fish.coins,exp:fish.exp,time:now()};
-  u.anicoin=(u.anicoin||0)+fish.coins;u.exp=(u.exp||0)+fish.exp;u.fishCollection=u.fishCollection||[];u.fishCollection.push(caught);
-  if(u.fishCollection.length>500)u.fishCollection.splice(0,u.fishCollection.length-500);save();
-  return {ok:true,fish:caught,user:priv(u),collectionCount:u.fishCollection.length};
+  const u = auth(req); notBanned(u); const room = str(b.room, 8).toUpperCase(); if (room && db.fishIslands[room]) fishMember(db.fishIslands[room], u);
+  throttle('fishcatch:' + u.id, 1, 900);
+  let f = u.fishPending;
+  if (f) { if (now() - f.t > 180000) f = null; else if (now() - f.t < 1200 + f.tier * 400) throw bad('Terlalu cepat — ikan masih melawan.'); }
+  if (!f) f = fishRoll(u);
+  u.fishPending = null;
+  const caught = { id: nid(), name: f.name, spr: f.spr, rarity: f.rarity, tier: f.tier, kg: f.kg, gem: f.gem, exp: f.exp, time: now() };
+  u.exp = (u.exp || 0) + f.exp; u.fishCollection = u.fishCollection || []; u.fishCollection.push(caught);
+  if (u.fishCollection.length > 500) u.fishCollection.splice(0, u.fishCollection.length - 500);
+  save();
+  return { ok: true, fish: caught, user: priv(u), fx: fishState(u), collectionCount: u.fishCollection.length };
 });
-route('POST','/fish/sell',(req)=>{const u=auth(req);notBanned(u);const items=u.fishCollection||[];if(!items.length)throw bad('Belum ada ikan untuk dijual.');const total=items.reduce((n,f)=>n+Math.max(1,Number(f.coins)||12),0);u.anicoin=(u.anicoin||0)+total;u.fishCollection=[];save();return {ok:true,sold:items.length,coins:total,user:priv(u)};});
+route('POST', '/fish/sell', (req, p, b) => {
+  const u = auth(req); notBanned(u); const items = u.fishCollection || [];
+  const ids = Array.isArray(b.ids) ? b.ids.map(String) : null;
+  if (!ids && !b.all) throw bad('Pilih ikan yang mau dijual.');
+  const sel = ids ? items.filter((f) => ids.includes(String(f.id))) : items.slice();
+  if (!sel.length) throw bad('Belum ada ikan yang dipilih.');
+  const total = sel.reduce((n, f) => n + Math.max(1, Number(f.gem) || Math.round((Number(f.coins) || 10) / 4)), 0);
+  fishState(u); u.fishGems += total;
+  const gone = new Set(sel.map((f) => f.id)); u.fishCollection = items.filter((f) => !gone.has(f.id)); save();
+  return { ok: true, sold: sel.length, gems: total, user: priv(u), fx: fishState(u), fish: u.fishCollection.slice(-300) };
+});
+route('GET', '/fish/shop', (req) => {
+  const u = auth(req); return { ok: true, rods: FISH_RODS, fx: fishState(u) };
+});
+route('POST', '/fish/shop/buy', (req, p, b) => {
+  const u = auth(req); notBanned(u); fishState(u); const r = FISH_RODS.find((x) => x.id === str(b.rod, 12));
+  if (!r) throw bad('Rod tidak ada.'); if (u.fishRods.includes(r.id)) throw bad('Rod ini sudah kamu punya.');
+  if (u.fishGems < r.price) throw bad('Diamond kurang. Butuh ' + r.price + ', punya ' + u.fishGems + '.');
+  u.fishGems -= r.price; u.fishRods.push(r.id); u.fishRod = r.id; save();
+  return { ok: true, fx: fishState(u) };
+});
+route('POST', '/fish/equip', (req, p, b) => {
+  const u = auth(req); notBanned(u); fishState(u); const id = str(b.rod, 12);
+  if (!u.fishRods.includes(id)) throw bad('Rod belum dimiliki.'); u.fishRod = id; save(); return { ok: true, fx: fishState(u) };
+});
+route('POST', '/fish/exchange', (req, p, b) => {
+  const u = auth(req); notBanned(u); fishState(u); const n = Math.floor(Number(b.gems) || 0), rate = db.settings.fishGemRate || 2;
+  if (n < 10) throw bad('Minimal tukar 10 diamond.'); if (n > u.fishGems) throw bad('Diamond kamu tidak cukup.');
+  u.fishGems -= n; u.anicoin = (u.anicoin || 0) + n * rate; save();
+  return { ok: true, coins: n * rate, user: priv(u), fx: fishState(u) };
+});
 route('POST','/fish/wheel',(req)=>{const u=auth(req);notBanned(u);if(!['moderator','admin','superadmin'].includes(String(u.role||'').toLowerCase()))throw deny('Roda hanya untuk role staff.');throttle('fishwheel:'+u.id,1,60000);const buffs=[{label:'Luck +25%',luck:1.25},{label:'Luck +50%',luck:1.5},{label:'Luck +100%',luck:2},{label:'Gigitan lebih cepat',luck:1.35},{label:'Ikan lebih besar',luck:1.2},{label:'Luck +200%',luck:3}],b=buffs[Math.floor(Math.random()*buffs.length)];u.fishLuck=b.luck;u.fishLuckUntil=now()+3600000;save();return {ok:true,buff:b,expiresAt:u.fishLuckUntil};});
 
 route('POST', '/auth/register', (req, p, b) => {

@@ -129,22 +129,26 @@ function render(c,VW,VH,cam,tick,o){
  for(const a of animals)if(a.x>x0-60&&a.x<x0+VW+60&&a.y>y0-60&&a.y<y0+VH+60)list.push({y:a.y,f:()=>{const bob=a.k==='duck'?Math.sin(tick*3+a.x)*1.5:0;
   if(a.k==='duck'){c.fillStyle='rgba(255,255,255,.35)';c.beginPath();c.ellipse(a.x,a.y,20,7,0,0,6.3);c.fill();}
   sprite(c,a.k,a.x,a.y+bob,a.k==='duck'?40:38,a.k==='duck'?40:38,a.f<0);}});
- const person=(px,py,name,face,moving,isMe)=>({y:py,f:()=>{
-  c.fillStyle='rgba(0,0,0,.25)';c.beginPath();c.ellipse(px,py,18,7,0,0,6.3);c.fill();
-  const bob=moving?Math.abs(Math.sin(tick*12))*-3:0;
-  if(atlasP.complete&&atlasP.naturalWidth){c.save();c.translate(px,py+bob);if(face==='left')c.scale(-1,1);c.drawImage(atlasP,0,0,64,64,-32,-66,64,64);c.restore();}
-  c.font='bold 12px system-ui';c.textAlign='center';c.lineWidth=4;c.strokeStyle='#17344e';c.strokeText(name,px,py-72);c.fillStyle=isMe?'#fff5d8':'#dff3ff';c.fillText(name,px,py-72);}});
+ const heroImg=o.player.hero,HM=(window.META||{}).hero||{},SC=.95;
+ const frameOf=(face,moving,pose)=>{if(['cast','rod','cheer','sad','sit','sleep','jump','point'].includes(pose))return pose;if(face==='up')return 'idle_up';if(face==='down')return 'idle_down';return moving?['walk1','walk2','walk3','walk4'][Math.floor(tick*9)%4]:'idle_r';};
+ const person=(px,py,name,face,moving,isMe,pose)=>({y:py,f:()=>{
+  const k=frameOf(face,moving,pose),r=HM[k];
+  c.fillStyle='rgba(0,0,0,.28)';c.beginPath();c.ellipse(px,py+2,(r?r[2]*SC*.36:20),7,0,0,6.3);c.fill();
+  const bob=moving&&(face==='up'||face==='down')?Math.abs(Math.sin(tick*11))*-4:0;
+  if(heroImg&&heroImg.complete&&heroImg.naturalWidth&&r){c.save();c.translate(px,py+3+bob);if(face==='left')c.scale(-1,1);c.drawImage(heroImg,r[0],r[1],r[2],r[3],-r[2]*SC/2,-r[3]*SC,r[2]*SC,r[3]*SC);c.restore();}
+  const top=(r?r[3]*SC:110)+14;
+  c.font='bold 12px system-ui';c.textAlign='center';c.lineWidth=4;c.strokeStyle='#17344e';c.strokeText(name,px,py-top);c.fillStyle=isMe?'#fff5d8':'#dff3ff';c.fillText(name,px,py-top);}});
  for(const q of (o.others||[])){const px=q.x*W,py=q.y*H;if(px<x0-80||px>x0+VW+80||py<y0-100||py>y0+VH+80)continue;
   const lp=lastPos.get(q.uid)||{x:px,y:py,face:'down',mv:0};let face=lp.face,mv=lp.mv;if(Math.abs(px-lp.x)>1||Math.abs(py-lp.y)>1){face=px<lp.x?'left':'right';mv=tick+.4;}lastPos.set(q.uid,{x:px,y:py,face,mv});
-  list.push(person(px,py,q.name||'Pemancing',face,mv>tick,false));}
- const me=o.player;list.push(person(me.x,me.y,me.name,me.facing,me.moving,true));
+  list.push(person(px,py,q.name||'Pemancing',face,mv>tick,false,''));}
+ const me=o.player;list.push(person(me.x,me.y,me.name,me.facing,me.moving,true,me.pose));
  list.sort((a,b)=>a.y-b.y);list.forEach(d=>d.f());
  // fishing line + bobber (drawn above everything)
  if(me.cast&&me.bobber){const hx=me.bobber.x,hy=me.bobber.y,bob=me.bite?Math.sin(tick*30)*3:Math.sin(tick*2.4)*1.5;
-  c.strokeStyle='#f3e7bb';c.lineWidth=1.5;c.beginPath();c.moveTo(me.x+(me.facing==='left'?-16:16),me.y-44);c.quadraticCurveTo((me.x+hx)/2,Math.min(me.y,hy)-50,hx,hy+bob);c.stroke();
+  c.strokeStyle='#f3e7bb';c.lineWidth=1.5;c.beginPath();{const rr=HM.rod||[0,0,133,149],tp=HM.tip||[133,18],tx=(-rr[2]/2+tp[0])*SC,ty=-(rr[3]-tp[1])*SC;c.moveTo(me.x+(me.facing==='left'?-tx:tx),me.y+ty);}c.quadraticCurveTo((me.x+hx)/2,Math.min(me.y,hy)-50,hx,hy+bob);c.stroke();
   c.strokeStyle='rgba(255,255,255,.7)';c.lineWidth=2;c.beginPath();c.ellipse(hx,hy+4,12+(tick*20%10),5+(tick*10%5),0,0,6.3);c.stroke();
   c.fillStyle='#fff';c.beginPath();c.arc(hx,hy+bob-2,5,0,6.3);c.fill();c.fillStyle='#ff4a5e';c.beginPath();c.arc(hx,hy+bob-4,5,Math.PI,6.3);c.fill();}
- if(me.held&&o.drawFish){o.drawFish(c,me.x+35,me.y-70,62,42,me.held.index||0);}
+ if(me.held&&me.heldDraw)me.heldDraw(c,me.x,me.y,tick);
  c.restore();
  // evening tint is not used; keep colours bright
 }
