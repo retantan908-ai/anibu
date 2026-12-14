@@ -24,6 +24,7 @@ import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.Switch;
 import android.widget.TextView;
 
 import androidx.media3.common.MediaItem;
@@ -62,7 +63,10 @@ public class PlayerActivity extends Activity {
     private PlayerView playerView;
     private WebView webView;
     private FrameLayout stage;
-    private LinearLayout root, topBar, serverRow, episodeBox;
+    private LinearLayout root, topBar, serverRow, episodeBox, optionsRow;
+    private Switch autoNextSwitch, autoSkipSwitch;
+    private int episodeShown = 60;
+    private boolean introSkipped, outroSkipped;
     private ScrollView panel;
     private TextView status, heading;
     private View customView;
@@ -145,6 +149,29 @@ public class PlayerActivity extends Activity {
         status.setPadding(Ui.dp(16), Ui.dp(8), Ui.dp(16), Ui.dp(8));
         root.addView(status);
 
+        optionsRow = new LinearLayout(this);
+        optionsRow.setGravity(Gravity.CENTER_VERTICAL);
+        optionsRow.setPadding(Ui.dp(14), Ui.dp(4), Ui.dp(14), Ui.dp(8));
+        android.content.SharedPreferences playbackPrefs = getSharedPreferences("anibu_playback", MODE_PRIVATE);
+        autoNextSwitch = new Switch(this);
+        autoNextSwitch.setText("Auto skip episode");
+        autoNextSwitch.setTextColor(Color.WHITE);
+        autoNextSwitch.setTextSize(12);
+        autoNextSwitch.setChecked(playbackPrefs.getBoolean("autoNext", true));
+        autoNextSwitch.setOnCheckedChangeListener((button, checked) -> playbackPrefs.edit().putBoolean("autoNext", checked).apply());
+        optionsRow.addView(autoNextSwitch, new LinearLayout.LayoutParams(0, -2, 1));
+        autoSkipSwitch = new Switch(this);
+        autoSkipSwitch.setText("Intro/outro (Beta)");
+        autoSkipSwitch.setTextColor(0xFFDCC7FF);
+        autoSkipSwitch.setTextSize(12);
+        autoSkipSwitch.setChecked(playbackPrefs.getBoolean("autoSkip", false));
+        autoSkipSwitch.setOnCheckedChangeListener((button, checked) -> {
+            playbackPrefs.edit().putBoolean("autoSkip", checked).apply();
+            if (checked) startSkipTicker(); else handler.removeCallbacks(skipTicker);
+        });
+        optionsRow.addView(autoSkipSwitch, new LinearLayout.LayoutParams(0, -2, 1));
+        root.addView(optionsRow, new LinearLayout.LayoutParams(-1, -2));
+
         panel = new ScrollView(this);
         panel.setVerticalScrollBarEnabled(false);
         LinearLayout pc = new LinearLayout(this);
@@ -161,16 +188,6 @@ public class PlayerActivity extends Activity {
         hs.addView(serverRow);
         pc.addView(hs);
         Rows.gap(pc, 12);
-
-        LinearLayout actions = new LinearLayout(this);
-        actions.addView(Rows.softButton(this, "Muat ulang", new Runnable() {
-            @Override public void run() { loadEpisode(index); }
-        }), new LinearLayout.LayoutParams(0, -2, 1));
-        actions.addView(Rows.softButton(this, "Buka di browser", new Runnable() {
-            @Override public void run() { openExternal(); }
-        }), new LinearLayout.LayoutParams(0, -2, 1));
-        pc.addView(actions);
-        Rows.gap(pc, 10);
 
         pc.addView(Ui.text(this, "EPISODE", 12, 0xFFDCC7FF, true));
         Rows.gap(pc, 8);
@@ -190,6 +207,7 @@ public class PlayerActivity extends Activity {
         boolean land = getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
         topBar.setVisibility(land ? View.GONE : View.VISIBLE);
         status.setVisibility(land ? View.GONE : View.VISIBLE);
+        optionsRow.setVisibility(land ? View.GONE : View.VISIBLE);
         panel.setVisibility(land ? View.GONE : View.VISIBLE);
         LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) stage.getLayoutParams();
         if (land) {
@@ -228,7 +246,9 @@ public class PlayerActivity extends Activity {
     private void renderEpisodes() {
         episodeBox.removeAllViews();
         FlowLayout flow = new FlowLayout(this);
-        for (int i = 0; i < slugs.length; i++) {
+        episodeShown = Math.max(episodeShown, Math.min(slugs.length, index + 30));
+        int end = Math.min(slugs.length, episodeShown);
+        for (int i = 0; i < end; i++) {
             final int ix = i;
             TextView c = Rows.chip(this, i < titles.length ? titles[i] : "Episode " + (i + 1), i == index);
             c.setMaxWidth(Ui.dp(260));
@@ -240,6 +260,12 @@ public class PlayerActivity extends Activity {
             });
         }
         episodeBox.addView(flow, new LinearLayout.LayoutParams(-1, -2));
+        if (end < slugs.length) {
+            episodeBox.addView(Rows.softButton(this, "Muat lebih banyak episode  •  " + end + "/" + slugs.length, () -> {
+                episodeShown = Math.min(slugs.length, episodeShown + 60);
+                renderEpisodes();
+            }), new LinearLayout.LayoutParams(-1, -2));
+        }
     }
 
     private void openExternal() {
@@ -257,6 +283,8 @@ public class PlayerActivity extends Activity {
         index = idx;
         final int token = ++loadToken;
         viewed = false;
+        introSkipped = false;
+        outroSkipped = false;
         embedOpen = false;
         stopTicker();
         active = -1;
@@ -405,8 +433,7 @@ public class PlayerActivity extends Activity {
 
     private void playNext(int ix) {
         if (ix >= links.size()) {
-            setStatus("Semua server untuk episode ini sedang bermasalah di sisi penyedia video (halaman 404 / ditolak). "
-                    + "Coba episode lain, tekan Muat ulang nanti, atau pilih server manual.");
+            setStatus("Semua server untuk episode ini sedang bermasalah. Pilih server lain atau episode lain.");
             return;
         }
         playSource(ix);
@@ -433,7 +460,16 @@ public class PlayerActivity extends Activity {
                         if (watchdog != null) handler.removeCallbacks(watchdog);
                         setStatus("Memutar • " + name);
                         recordView();
-                    } else if (st == Player.STATE_ENDED) setStatus("Episode selesai.");
+                        if (autoSkipSwitch.isChecked()) {
+                            handler.postDelayed(() -> { if (player != null && active == ix) applyIntroSkip(); }, 1200);
+                            startSkipTicker();
+                        }
+                    } else if (st == Player.STATE_ENDED) {
+                        setStatus("Episode selesai.");
+                        if (autoNextSwitch != null && autoNextSwitch.isChecked() && index + 1 < slugs.length) {
+                            handler.postDelayed(() -> { if (player != null && player.getPlaybackState() == Player.STATE_ENDED) loadEpisode(index + 1); }, 900);
+                        }
+                    }
                 }
 
                 @Override public void onPlayerError(final PlaybackException e) {
@@ -645,6 +681,35 @@ public class PlayerActivity extends Activity {
         }
     };
     private boolean tickerOn, embedOpen;
+
+    private final Runnable skipTicker = new Runnable() {
+        @Override public void run() {
+            if (autoSkipSwitch != null && autoSkipSwitch.isChecked() && player != null && player.isPlaying()) {
+                long duration = player.getDuration();
+                long position = player.getCurrentPosition();
+                if (!outroSkipped && duration > 240000 && duration - position <= 90000) {
+                    outroSkipped = true;
+                    player.seekTo(duration);
+                }
+            }
+            if (autoSkipSwitch != null && autoSkipSwitch.isChecked()) handler.postDelayed(this, 1000);
+        }
+    };
+
+    private void applyIntroSkip() {
+        if (introSkipped || player == null || !player.isPlaying()) return;
+        long duration = player.getDuration();
+        if (duration > 240000 && player.getCurrentPosition() < 5000) {
+            introSkipped = true;
+            player.seekTo(90000);
+            setStatus("Intro dilewati (Beta • 01:30)");
+        }
+    }
+
+    private void startSkipTicker() {
+        handler.removeCallbacks(skipTicker);
+        if (autoSkipSwitch != null && autoSkipSwitch.isChecked()) handler.postDelayed(skipTicker, 1000);
+    }
 
     private void startTicker() {
         if (tickerOn) return;
