@@ -20,7 +20,7 @@ import java.util.Map;
 
 /** Global Chat: live Firestore messages, send box, staff can long-press to delete. */
 final class ChatScreen extends Screen {
-    private static final int MAX = 300;
+    private static final int MAX = 20000;
 
     private ScrollView scroll;
     private LinearLayout list, inputHost;
