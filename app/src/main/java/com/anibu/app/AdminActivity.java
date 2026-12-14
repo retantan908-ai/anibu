@@ -569,9 +569,30 @@ public class AdminActivity extends Activity {
                 }));
                 tg.addView(tgRow);
                 content.addView(tg);
-                content.addView(Rows.softButton(this, "Ubah alamat server (perangkat ini)", new Runnable() {
-                    @Override public void run() { ServerDialog.show(AdminActivity.this, null); }
-                }));
+                Net.centralGet("/public/server-config", (cfg, cfgErr) -> {
+                    if (cfgErr != null) {
+                        content.addView(Rows.note(this, "Konfigurasi server pusat tidak dapat dimuat: " + cfgErr));
+                        return;
+                    }
+                    LinearLayout serverCard = card();
+                    serverCard.addView(Ui.text(this, "Alamat server aktif untuk semua anggota", 13, Color.WHITE, true));
+                    serverCard.addView(Ui.text(this, "Anggota baru akan otomatis memakai alamat ini. Kamu bisa menggantinya kapan saja; anggota tidak perlu mengisi alamat server.", 11, Ui.MUTED, false));
+                    final EditText serverAddress = field("https://domain:port atau http://domain:port", InputType.TYPE_CLASS_TEXT);
+                    serverAddress.setText(cfg.optString("activeServer"));
+                    serverCard.addView(serverAddress);
+                    serverCard.addView(mini("Simpan untuk semua anggota", new Runnable() {
+                        @Override public void run() {
+                            String value = serverAddress.getText().toString().trim();
+                            if (value.isEmpty()) { toast("Alamat server tidak boleh kosong."); return; }
+                            Net.centralPut("/admin/server-config", j("activeServer", value), (saved, saveErr) -> {
+                                if (saveErr != null) { toast("Gagal menyimpan: " + saveErr); return; }
+                                Net.applyCentralServer(saved.optString("activeServer", value));
+                                toast("Alamat server pusat berhasil diperbarui.");
+                            });
+                        }
+                    }));
+                    content.addView(serverCard, 0);
+                });
             }
         });
     }
