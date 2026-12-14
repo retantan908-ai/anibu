@@ -49,6 +49,8 @@ final class ChatRepo {
         raws.clear();
         error = "";
         lastSig = "";
+        loadingOlder = false;
+        hasOlder = true;
         main.removeCallbacks(tick);
         polling = false;
         if (uid.isEmpty()) { fire(); return; }
@@ -56,9 +58,38 @@ final class ChatRepo {
         main.post(tick);
     }
 
-    /** Fetch right now (used after sending). */
+    private static final int PAGE_SIZE = 40;
+    private static boolean loadingOlder;
+    private static boolean hasOlder = true;
+
+    private static Msg parse(JSONObject o) {
+        Msg m = new Msg();
+        m.id = o.optString("id");
+        m.uid = o.optString("uid");
+        m.name = o.optString("name");
+        m.text = o.optString("text");
+        m.clan = o.optString("clan");
+        m.time = o.optLong("time");
+        m.sticker = o.optString("sticker");
+        m.raw = o;
+        return m;
+    }
+
+    private static long idOf(Msg m) {
+        try { return Long.parseLong(m.id); } catch (Exception ignored) { return 0; }
+    }
+
+    private static void rebuildRaw() {
+        raws.clear();
+        for (Msg m : messages) raws.add(m.raw);
+    }
+
+    /** Initial load gets only the latest page; later calls fetch only messages newer than the latest ID. */
     static void fetch() {
-        Net.get("/chat", (res, err) -> {
+        final boolean initial = messages.isEmpty();
+        String path = initial ? "/chat?limit=" + PAGE_SIZE
+                : "/chat?after=" + idOf(messages.get(messages.size() - 1)) + "&limit=" + PAGE_SIZE;
+        Net.get(path, (res, err) -> {
             if (err != null || res == null) {
                 error = "Chat tidak bisa dimuat: " + err;
                 fire();
@@ -67,29 +98,51 @@ final class ChatRepo {
             boolean hadError = !error.isEmpty();
             error = "";
             JSONArray a = res.optJSONArray("messages");
-            ArrayList<Msg> list = new ArrayList<>();
-            StringBuilder sig = new StringBuilder();
+            ArrayList<Msg> incoming = new ArrayList<>();
             if (a != null) for (int i = 0; i < a.length(); i++) {
                 JSONObject o = a.optJSONObject(i);
-                if (o == null) continue;
-                Msg m = new Msg();
-                m.id = o.optString("id");
-                m.uid = o.optString("uid");
-                m.name = o.optString("name");
-                m.text = o.optString("text");
-                m.clan = o.optString("clan");
-                m.time = o.optLong("time");
-                m.sticker = o.optString("sticker");
-                m.raw = o;
-                list.add(m);
-                sig.append(m.id).append(',');
+                if (o != null) incoming.add(parse(o));
             }
-            if (sig.toString().equals(lastSig) && !hadError) return; // nothing new: no redraw
-            lastSig = sig.toString();
+            if (initial) {
+                messages.clear();
+                messages.addAll(incoming);
+                hasOlder = incoming.size() >= PAGE_SIZE;
+            } else if (!incoming.isEmpty()) {
+                java.util.HashSet<String> ids = new java.util.HashSet<>();
+                for (Msg m : messages) ids.add(m.id);
+                for (Msg m : incoming) if (ids.add(m.id)) messages.add(m);
+            } else if (!hadError) {
+                return;
+            }
+            rebuildRaw();
+            fire();
+        });
+    }
+
+    /** Loads one older page when the user scrolls to the top of Global Chat. */
+    static void loadOlder() {
+        if (loadingOlder || !hasOlder || messages.isEmpty()) return;
+        loadingOlder = true;
+        long firstId = idOf(messages.get(0));
+        Net.get("/chat?before=" + firstId + "&limit=" + PAGE_SIZE, (res, err) -> {
+            loadingOlder = false;
+            if (err != null || res == null) return;
+            JSONArray a = res.optJSONArray("messages");
+            ArrayList<Msg> older = new ArrayList<>();
+            if (a != null) for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.optJSONObject(i);
+                if (o != null) older.add(parse(o));
+            }
+            if (older.isEmpty()) { hasOlder = false; return; }
+            java.util.HashSet<String> ids = new java.util.HashSet<>();
+            for (Msg m : messages) ids.add(m.id);
+            ArrayList<Msg> merged = new ArrayList<>();
+            for (Msg m : older) if (ids.add(m.id)) merged.add(m);
+            merged.addAll(messages);
             messages.clear();
-            messages.addAll(list);
-            raws.clear();
-            for (Msg mm : list) raws.add(mm.raw);
+            messages.addAll(merged);
+            hasOlder = older.size() >= PAGE_SIZE;
+            rebuildRaw();
             fire();
         });
     }
