@@ -18,7 +18,7 @@ let db = { seq: 0, nextUser: 1, users: [], sessions: {}, chat: [], comments: {},
   settings: {} };
 try { db = Object.assign(db, JSON.parse(fs.readFileSync(DB_FILE, 'utf8'))); } catch (e) { /* first run */ }
 const DEFAULTS = { registerOpen: true, chatOpen: true, commentsOpen: true, dailyCoins: 20, minCoins: 1, minExp: 2, dayCoinCap: 60, dayExpCap: 240,
-  tgToken: '', tgChatId: '', tgUser: '', backupHours: 6, clanPrice: 500, clanRenamePrice: 300, premiumPrice: 10000, trakteerToken: '', update: null };
+  tgToken: '', tgChatId: '', tgUser: '', activeServer: 'http://node-free-sgp-2.hostkita.xyz:20026', backupHours: 6, clanPrice: 500, clanRenamePrice: 300, premiumPrice: 10000, trakteerToken: '', update: null };
 db.settings = Object.assign({}, DEFAULTS, db.settings || {});
 delete db.settings.watchCoins; delete db.settings.watchExp;
 db.market = db.market || []; db.donations = db.donations || [];
@@ -468,6 +468,22 @@ route('GET', '/admin/counts', (req) => { staff(req, 'moderator');
     'Saran terbuka': db.suggestions.filter((r) => r.status === 'open').length, 'Diblokir': db.users.filter((u) => u.banned).length } }; });
 route('GET', '/admin/recent', (req) => { staff(req, 'moderator'); return { ok: true, users: db.users.slice(-15).reverse().map(priv) }; });
 route('GET', '/admin/audit', (req) => { staff(req, 'admin'); return { ok: true, items: db.audit.slice(-100).reverse() }; });
+route('GET', '/public/server-config', () => ({ ok: true, activeServer: db.settings.activeServer || 'http://node-free-sgp-2.hostkita.xyz:20026' }));
+route('PUT', '/admin/server-config', (req, p, b) => {
+  const me = staff(req, 'superadmin');
+  let value = str(b.activeServer, 300);
+  if (value && !/^https?:\/\//i.test(value)) value = 'http://' + value;
+  let parsed;
+  try { parsed = new URL(value); } catch (e) { throw bad('Format alamat server tidak valid.'); }
+  if (!['http:', 'https:'].includes(parsed.protocol) || !parsed.hostname || parsed.username || parsed.password ||
+      (parsed.pathname && parsed.pathname !== '/') || parsed.search || parsed.hash) throw bad('Masukkan alamat server saja, tanpa path atau parameter.');
+  value = parsed.protocol + '//' + parsed.host;
+  db.settings.activeServer = value;
+  logA(me, 'ubah alamat server pusat menjadi ' + value);
+  save();
+  return { ok: true, activeServer: value };
+});
+
 route('GET', '/admin/settings', (req) => { const me = staff(req, 'moderator'); const st = Object.assign({}, db.settings); st.trakteerToken = me.role === 'superadmin' ? st.trakteerToken : (st.trakteerToken ? '***' : ''); st.tgToken = st.tgToken ? '***' : ''; return { ok: true, settings: st }; });
 route('PUT', '/admin/settings', (req, p, b) => {
   const me = staff(req, 'superadmin');
