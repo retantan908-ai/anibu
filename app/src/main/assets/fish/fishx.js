@@ -78,9 +78,8 @@ async function bite(){const s=st();if(!s.cast)return;let f;try{const r=await G()
  $('meterText').textContent='⚖ '+fmtKg(kgOf(f))+' · tap TARIK berkali-kali!';$('castLabel').textContent='TARIK!';$('cast').classList.add('hold');$('fishingStatus').textContent='Ada ikan di kail!';
  const strength=BASE[f.tier]*(0.85+0.3*(f.fr||0)),power=0.45+Math.random()*0.35,t0=Date.now(),limit=14000+f.tier*2500;
  clearInterval(timers.fight);timers.fight=setInterval(()=>{if(!s.biting){clearInterval(timers.fight);return;}
-  s.pull-=(power+Math.random()*0.3)*strength*(1+s.pull/110);
+  s.pull-=(power+Math.random()*0.3)*strength*(1+s.pull/90)*(1+Math.min(1.2,(Date.now()-t0)/25000));
   if(s.pull<=0){s.pull=0;escape();return;}
-  if(Date.now()-t0>limit){escape();return;}
   $('meterFill').style.width=s.pull+'%';},70);}
 function tug(e){const s=st();if(!s.biting)return;if(noteTap(e,taps,16)){autoFlag();return;}touch();s.pull=Math.min(100,s.pull+Math.max(4,8-s.pull/25)*rodNow().power);$('meterFill').style.width=s.pull+'%';if(s.pull>=100){clearInterval(timers.fight);s.biting=false;reel();}}
 function escape(){const s=st();clearInterval(timers.fight);if(!s.biting)return;resetCastUi();setPose('sit',1500);G().toast('Ikan lepas! Tap lebih cepat atau pakai rod lebih kuat.');}
