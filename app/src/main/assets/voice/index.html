@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Anibu Room</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{margin:0;height:100%;background:#050505;color:#fff;font-family:system-ui,sans-serif;overflow:hidden}
+body{background-image:radial-gradient(#ffffff22 1.2px,transparent 1.4px);background-size:14px 14px;display:flex;flex-direction:column}
+.top{display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 12px) 14px 10px}
+.top h1{flex:1;margin:0;font:900 20px Impact,'Arial Black',sans-serif;letter-spacing:.5px;line-height:1.1}
+.top small{display:block;font:700 11px system-ui;opacity:.7;letter-spacing:0;margin-top:2px}
+.pill{border:3px solid #fff;border-radius:10px;padding:6px 12px;font:900 13px system-ui;background:#000;box-shadow:3px 3px 0 #fff;color:#fff}
+.pill:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #fff}
+.pill.red{background:#fff;color:#000}
+#grid{flex:1;overflow:auto;padding:8px 14px 8px;display:grid;grid-template-columns:1fr 1fr;gap:14px;align-content:start}
+.tile{position:relative;border:3px solid #fff;border-radius:14px;background:#0c0c0c;box-shadow:4px 4px 0 #fff;padding:14px 8px 10px;text-align:center;min-height:132px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
+.tile.talk{background:#fff;color:#000}
+.tile.bot{grid-column:1/-1;flex-direction:row;text-align:left;gap:12px;padding:12px;min-height:0;align-items:center}
+.av{width:62px;height:62px;border-radius:50%;border:3px solid #fff;background:#222;display:flex;align-items:center;justify-content:center;font:900 26px Impact,sans-serif;flex:none}
+.tile.talk .av{border-color:#000;background:#000;color:#fff;animation:pulse .5s infinite alternate}
+@keyframes pulse{to{transform:scale(1.08)}}
+.nm{font:900 13px system-ui;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tag{position:absolute;top:-10px;left:10px;background:#fff;color:#000;border:2px solid #000;font:900 10px system-ui;padding:1px 7px;border-radius:6px;transform:rotate(-4deg)}
+.mute{position:absolute;top:6px;right:8px;font-size:15px}
+.bot .info{flex:1;min-width:0}
+.bot .t{font:900 14px system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bot .s{font:700 11px system-ui;opacity:.7;margin-top:2px}
+.bot input[type=range]{width:100%;margin-top:6px;accent-color:#fff}
+#yt{width:100%;height:0;overflow:hidden;border-radius:8px}
+.bar{display:flex;justify-content:center;gap:12px;padding:10px 14px calc(env(safe-area-inset-bottom) + 14px)}
+.btn{width:58px;height:58px;border-radius:50%;border:3px solid #fff;background:#000;font-size:24px;color:#fff;box-shadow:3px 3px 0 #fff;display:flex;align-items:center;justify-content:center}
+.btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #fff}
+.btn.off{background:#fff;color:#000}.btn.end{background:#fff;color:#000;width:84px;border-radius:30px;font:900 15px Impact,sans-serif}
+.nobar{margin:0 14px 6px;border:3px solid #fff;border-radius:14px;background:#0c0c0c;box-shadow:4px 4px 0 #fff;padding:10px;display:none;align-items:center;gap:12px}
+.nobar img{width:48px;height:66px;object-fit:cover;border-radius:6px;border:2px solid #fff;background:#222}
+.nobar .t{font:900 14px system-ui}.nobar .s{font:700 11px system-ui;opacity:.7}
+#toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:#fff;color:#000;border:3px solid #000;border-radius:10px;padding:8px 14px;font:900 13px system-ui;display:none;z-index:9;max-width:90%;text-align:center}
+.sheet{position:fixed;inset:0;background:#000b;display:none;align-items:flex-end;z-index:8}
+.sheet .box{width:100%;background:#0c0c0c;border:3px solid #fff;border-radius:18px 18px 0 0;padding:16px 16px calc(env(safe-area-inset-bottom) + 18px)}
+.sheet h2{margin:0 0 10px;font:900 18px Impact,sans-serif}
+.sheet input{width:100%;padding:12px;border-radius:10px;border:3px solid #fff;background:#000;color:#fff;font:700 14px system-ui;margin-bottom:10px;user-select:text}
+.row{display:flex;gap:10px}.row .pill{flex:1;text-align:center}
+</style></head><body>
+<div class="top"><h1 id="title">Room<small id="sub">menyambung…</small></h1><button class="pill" id="vbtn" style="display:none">🍿 TONTON</button></div>
+<div class="nobar" id="nobar"><img id="nbimg"><div style="flex:1;min-width:0"><div class="t" id="nbt"></div><div class="s" id="nbs"></div></div></div>
+<div id="grid"></div>
+<div class="bar"><button class="btn" id="mic" title="Mic">🎙</button><button class="btn" id="mus" title="Musik">🎵</button><button class="btn" id="spk" title="Speaker">🔊</button><button class="btn end" id="end">KELUAR</button></div>
+<div id="toast"></div>
+<div class="sheet" id="sheet"><div class="box"><h2>🎵 Bot Musik</h2><input id="murl" placeholder="Tempel link YouTube atau Spotify"><div class="row"><button class="pill" id="mgo">PUTAR</button><button class="pill red" id="mstop">STOP</button><button class="pill" id="mcancel">BATAL</button></div></div></div>
+<script>
+const B=window.AnibuBridge||null,ROOM=B.roomId(),ME=B.uid(),MYNAME=B.username();
+let seq=0;const pend={};
+window.__apiDone=(id,ok,p)=>{const f=pend[id];if(!f)return;delete pend[id];let d=p;try{d=JSON.parse(p)}catch(e){}ok?f.res(d):f.rej(new Error(typeof d==='string'?d:(d&&d.error)||'Gagal'));};
+const api=(m,path,body)=>new Promise((res,rej)=>{const id=++seq;pend[id]={res,rej};setTimeout(()=>{if(pend[id]){delete pend[id];rej(new Error('Server lambat'))}},12000);B.request(id,m,path,body?JSON.stringify(body):'');});
+const $=id=>document.getElementById(id);
+const toast=t=>{const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2600)};
+let room=null,ice=[],isHost=false,muted=false,spkOn=true,stream=null,skew=0,outbox=[];
+const peers={},talking={};
+function showErr(e){toast(e.message||String(e))}
+// ---------- audio / webrtc
+async function mic(){try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});watch(ME,stream);}catch(e){toast('Mic tidak bisa dipakai: izinkan mikrofon di pengaturan HP.');stream=null;}}
+function watch(uid,st){try{const ac=new (window.AudioContext||window.webkitAudioContext)(),an=ac.createAnalyser();an.fftSize=256;ac.createMediaStreamSource(st).connect(an);const d=new Uint8Array(an.frequencyBinCount);setInterval(()=>{an.getByteFrequencyData(d);let s=0;for(const v of d)s+=v;const on=s/d.length>14&&(uid!==ME||!muted);if(talking[uid]!==on){talking[uid]=on;paint();}},180);}catch(e){}}
+function mkPeer(uid){
+ const pc=new RTCPeerConnection({iceServers:ice});const p={pc,audio:null,queue:[],ready:false};peers[uid]=p;
+ if(stream)stream.getTracks().forEach(t=>pc.addTrack(t,stream));else pc.addTransceiver('audio',{direction:'recvonly'});
+ pc.onicecandidate=e=>{if(e.candidate)outbox.push({to:uid,type:'ice',data:e.candidate})};
+ pc.ontrack=e=>{if(!p.audio){p.audio=new Audio();p.audio.autoplay=true;p.audio.muted=!spkOn;document.body.appendChild(p.audio);watch(uid,e.streams[0]);}p.audio.srcObject=e.streams[0];p.audio.play().catch(()=>{});};
+ pc.onconnectionstatechange=()=>{if(pc.connectionState==='failed'){closePeer(uid);}};
+ return p;}
+function closePeer(uid){const p=peers[uid];if(!p)return;try{p.pc.close()}catch(e){}if(p.audio)p.audio.remove();delete peers[uid];}
+async function offerTo(uid){const p=peers[uid]||mkPeer(uid);const o=await p.pc.createOffer();await p.pc.setLocalDescription(o);outbox.push({to:uid,type:'offer',data:o});}
+async function onSignal(s){
+ let p=peers[s.from];
+ if(s.type==='offer'){if(p)closePeer(s.from);p=mkPeer(s.from);await p.pc.setRemoteDescription(s.data);p.ready=true;const a=await p.pc.createAnswer();await p.pc.setLocalDescription(a);outbox.push({to:s.from,type:'answer',data:a});for(const c of p.queue)try{await p.pc.addIceCandidate(c)}catch(e){}p.queue=[];}
+ else if(s.type==='answer'&&p){await p.pc.setRemoteDescription(s.data);p.ready=true;for(const c of p.queue)try{await p.pc.addIceCandidate(c)}catch(e){}p.queue=[];}
+ else if(s.type==='ice'&&p){if(p.ready)try{await p.pc.addIceCandidate(s.data)}catch(e){}else p.queue.push(s.data);}}
+// ---------- ui
+function paint(){
+ if(!room)return;const g=$('grid');let h='';
+ if(room.music)h+=botTile();
+ for(const m of room.members){const me=m.uid===ME,on=talking[m.uid]&&!m.muted;
+  h+=`<div class="tile ${on?'talk':''}">${m.uid===room.host?'<span class="tag">HOST</span>':''}${m.muted?'<span class="mute">🔇</span>':''}<div class="av">${esc((m.name||'?')[0].toUpperCase())}</div><div class="nm">${esc(m.name)}${me?' (kamu)':''}</div></div>`;}
+ g.innerHTML=h;const v=$('vol');if(v&&yp&&yp.setVolume)v.oninput=()=>{yp.setVolume(+v.value);vol=+v.value;};
+ $('title').firstChild.textContent=room.name;$('sub').textContent=(room.kind==='nobar'?'NOBAR':'VOICE')+' · '+room.members.length+' orang · host '+room.hostName;
+ $('mus').style.display=(isHost||role==='superadmin')?'flex':'none';}
+const role=B.role();let vol=80;
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function botTile(){const m=room.music;return `<div class="tile bot talk"><div class="av" style="background:#000;color:#fff;border-color:#000">♪</div><div class="info"><div class="nm" style="font-size:11px;opacity:.7">MUSEPLAY BOT · ${m.kind.toUpperCase()}</div><div class="t" id="mt">${esc(mtitle||'Memuat lagu…')}</div><div class="s">diminta ${esc(m.by)}</div>${m.kind==='youtube'?`<input type="range" id="vol" min="0" max="100" value="${vol}">`:''}<div id="ytbox"></div></div></div>`;}
+// ---------- music bot
+let yp=null,ycur='',mtitle='',yready=false,spcur='';
+function loadYT(){if(window.YT&&YT.Player){yready=true;return}const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';document.head.appendChild(s);window.onYouTubeIframeAPIReady=()=>{yready=true;};}
+function syncMusic(){
+ const m=room.music;
+ if(!m){if(yp&&ycur){try{yp.stopVideo()}catch(e){}}ycur='';spcur='';mtitle='';return}
+ if(m.kind==='youtube'){
+  if(ycur===m.startedAt+m.id||!yready)return;ycur=m.startedAt+m.id;mtitle='';
+  const start=Math.max(0,Math.floor((Date.now()+skew-m.startedAt)/1000));
+  setTimeout(()=>{const box=$('ytbox');if(!box)return;box.innerHTML='<div id="ytp"></div>';
+   yp=new YT.Player('ytp',{width:'100%',height:'90',videoId:m.id,playerVars:{autoplay:1,start,playsinline:1,controls:0},events:{onReady:e=>{e.target.setVolume(vol);e.target.playVideo();},onStateChange:e=>{try{mtitle=e.target.getVideoData().title;const t=$('mt');if(t)t.textContent=mtitle;}catch(x){}},onError:()=>toast('Lagu tidak bisa diputar (dibatasi pemilik video).')}});},50);}
+ else if(m.kind==='spotify'){if(spcur===m.startedAt+m.id)return;spcur=m.startedAt+m.id;mtitle='Spotify';setTimeout(()=>{const box=$('ytbox');if(box)box.innerHTML='<iframe src="https://open.spotify.com/embed/'+m.id+'" width="100%" height="80" frameborder="0" allow="autoplay; encrypted-media" style="border-radius:8px;margin-top:6px"></iframe>';},50);}}
+// ---------- loop
+let busy=false,left=false;
+async function tick(){
+ if(busy||left)return;busy=true;
+ try{
+  const body={muted,signals:outbox.splice(0,40)};
+  if(isHost&&B.playState){try{const ps=JSON.parse(B.playState());if(ps&&ps.ep)body.play=ps;}catch(e){}}
+  const r=await api('POST','/rooms/'+ROOM+'/sync',body);
+  skew=r.now-Date.now();ice=r.ice||ice;isHost=r.isHost;
+  if(!r.room){toast('Room ditutup.');setTimeout(leave,900);return}
+  room=r.room;
+  for(const s of r.signals)await onSignal(s);
+  const ids=room.members.map(m=>m.uid);
+  for(const uid of Object.keys(peers))if(!ids.includes(uid))closePeer(uid);
+  for(const m of room.members){if(m.uid===ME||peers[m.uid])continue;if(ME<m.uid)offerTo(m.uid).catch(showErr);}
+  paint();syncMusic();nobarUi();
+ }catch(e){if(/Room|ditutup|tidak ada/i.test(e.message)){toast(e.message);setTimeout(leave,1200);left=true;}}
+ busy=false;}
+function nobarUi(){const a=room.anime,nb=$('nobar'),v=$('vbtn');if(room.kind!=='nobar'||!a){nb.style.display='none';v.style.display='none';return}
+ nb.style.display='flex';v.style.display='block';$('nbimg').src=a.poster||'';$('nbt').textContent=a.title;$('nbs').textContent=(a.epTitle||a.ep||'')+(room.play&&room.play.playing?' · ▶ sedang diputar':'');}
+function leave(){left=true;try{api('POST','/rooms/'+ROOM+'/leave')}catch(e){}Object.keys(peers).forEach(closePeer);try{B.close()}catch(e){}}
+// ---------- buttons
+$('mic').onclick=()=>{if(!stream){mic().then(()=>{if(stream)Object.values(peers).forEach(p=>stream.getTracks().forEach(t=>p.pc.addTrack(t,stream)));});return}muted=!muted;stream.getAudioTracks().forEach(t=>t.enabled=!muted);$('mic').classList.toggle('off',muted);$('mic').textContent=muted?'🔇':'🎙';paint();};
+$('spk').onclick=()=>{spkOn=!spkOn;Object.values(peers).forEach(p=>{if(p.audio)p.audio.muted=!spkOn});$('spk').classList.toggle('off',!spkOn);$('spk').textContent=spkOn?'🔊':'🔈';};
+$('end').onclick=()=>{if(isHost&&room&&room.members.length>1){if(!confirm('Tutup room untuk semua?')){leave();return}api('DELETE','/rooms/'+ROOM).catch(()=>{});}leave();};
+$('mus').onclick=()=>{$('sheet').style.display='flex'};$('mcancel').onclick=()=>{$('sheet').style.display='none'};
+$('mgo').onclick=async()=>{try{await api('POST','/rooms/'+ROOM+'/music',{url:$('murl').value.trim()});$('sheet').style.display='none';$('murl').value='';tick();}catch(e){showErr(e)}};
+$('mstop').onclick=async()=>{try{await api('POST','/rooms/'+ROOM+'/music',{url:''});$('sheet').style.display='none';tick();}catch(e){showErr(e)}};
+$('vbtn').onclick=()=>{if(room&&room.anime)B.openPlayer(JSON.stringify(room.anime));};
+window.addEventListener('beforeunload',()=>{});
+(async()=>{loadYT();await mic();tick();setInterval(tick,1000);})();
+</script></body></html>

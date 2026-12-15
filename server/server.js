@@ -17,7 +17,7 @@ let db = { seq: 0, nextUser: 1, users: [], sessions: {}, chat: [], comments: {},
   stats: {}, reports: [], suggestions: [], devices: [], clanChat: {}, audit: [],
   settings: {} };
 try { db = Object.assign(db, JSON.parse(fs.readFileSync(DB_FILE, 'utf8'))); } catch (e) { /* first run */ }
-const DEFAULTS = { gaOpen: true, gaTax: 25, gaPremiumDayPrice: 100, gaMaxWinners: 50, gaMinutes: 10, registerOpen: true, chatOpen: true, commentsOpen: true, dailyCoins: 20, minCoins: 1, minExp: 2, dayCoinCap: 60, dayExpCap: 240,
+const DEFAULTS = { voiceOpen: true, nobarOpen: true, ytOpen: true, spotifyOpen: false, voiceMax: 6, turnUrl: '', turnUser: '', turnPass: '', gaOpen: true, gaTax: 25, gaPremiumDayPrice: 100, gaMaxWinners: 50, gaMinutes: 10, registerOpen: true, chatOpen: true, commentsOpen: true, dailyCoins: 20, minCoins: 1, minExp: 2, dayCoinCap: 60, dayExpCap: 240,
   tgToken: '', tgChatId: '', tgUser: '', activeServer: 'http://node-free-sgp-2.hostkita.xyz:20026', backupHours: 6, clanPrice: 500, clanRenamePrice: 300, premiumPrice: 10000, trakteerToken: '', update: null };
 db.settings = Object.assign({}, DEFAULTS, db.settings || {});
 delete db.settings.watchCoins; delete db.settings.watchExp;
@@ -523,6 +523,61 @@ route('POST', '/giveaways/:id/claim', (req, p) => {
   gaSweep(); save();
   return { ok: true, giveaway: gaOut(g, u.id) };
 });
+// ---- voice rooms + nobar (WebRTC mesh; this server only relays signalling)
+db.rooms = db.rooms || {};
+const ytId = (u) => { const m = String(u || '').match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([A-Za-z0-9_-]{11})/); return m ? m[1] : ''; };
+const spId = (u) => { const m = String(u || '').match(/open\.spotify\.com\/(?:intl-[a-z]+\/)?(track|playlist|album|episode)\/([A-Za-z0-9]+)/); return m ? m[1] + '/' + m[2] : ''; };
+function roomSweep() {
+  const t = now();
+  for (const id of Object.keys(db.rooms)) {
+    const r = db.rooms[id];
+    for (const uid of Object.keys(r.members)) if (t - r.members[uid].last > 15000) { delete r.members[uid]; delete r.sig[uid]; }
+    const ids = Object.keys(r.members);
+    if (!ids.length) { if (t - r.created > 60000) delete db.rooms[id]; continue; }
+    if (!r.members[r.host]) { r.host = ids.sort((a, b) => r.members[a].joined - r.members[b].joined)[0]; r.hostName = r.members[r.host].name; }
+  }
+}
+const roomOut = (r) => ({ id: r.id, name: r.name, kind: r.kind, host: r.host, hostName: r.hostName, anime: r.anime || null, play: r.play || null, music: r.music || null,
+  members: Object.keys(r.members).map((k) => ({ uid: k, name: r.members[k].name, photo: r.members[k].photo || '', muted: !!r.members[k].muted, role: r.members[k].role || '' })) });
+function iceOf() { const S = db.settings, ice = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }]; if (S.turnUrl) ice.push({ urls: S.turnUrl.split(',').map((x) => x.trim()).filter(Boolean), username: S.turnUser, credential: S.turnPass }); return ice; }
+route('GET', '/rooms', (req) => { auth(req); roomSweep(); return { ok: true, items: Object.values(db.rooms).filter((r) => Object.keys(r.members).length).map((r) => ({ id: r.id, name: r.name, kind: r.kind, hostName: r.hostName, count: Object.keys(r.members).length, anime: r.anime ? r.anime.title : '', music: !!r.music })) }; });
+route('POST', '/rooms', (req, p, b) => {
+  const u = auth(req); notBanned(u); roomSweep(); const S = db.settings, kind = b.kind === 'nobar' ? 'nobar' : 'voice';
+  if (kind === 'voice' && !S.voiceOpen && !u.role) throw deny('Voice room sedang ditutup admin.');
+  if (kind === 'nobar' && !S.nobarOpen && !u.role) throw deny('Nobar sedang ditutup admin.');
+  if (Object.values(db.rooms).some((r) => r.host === u.id)) throw bad('Kamu sudah punya room aktif. Tutup dulu.');
+  const r = { id: String(nid()), name: str(b.name, 40) || ('Room ' + u.username), kind, host: u.id, hostName: u.username, created: now(), members: {}, sig: {}, anime: null, play: null, music: null };
+  if (kind === 'nobar' && b.anime) r.anime = { slug: str(b.anime.slug, 150), title: str(b.anime.title, 120), poster: str(b.anime.poster, 300), ep: str(b.anime.ep, 150), epTitle: str(b.anime.epTitle, 80) };
+  db.rooms[r.id] = r; logA(u, 'buat ' + kind + ' room'); return { ok: true, id: r.id };
+});
+route('POST', '/rooms/:id/sync', (req, p, b) => {
+  const u = auth(req); notBanned(u); const r = db.rooms[p.id]; if (!r) throw nf('Room sudah ditutup.');
+  const S = db.settings, t = now();
+  if (!r.members[u.id]) {
+    if (Object.keys(r.members).length >= (S.voiceMax || 6)) throw bad('Room penuh (maks ' + (S.voiceMax || 6) + ').');
+    r.members[u.id] = { name: u.username, photo: '', role: u.role || '', joined: t, last: t, muted: false };
+  }
+  const me = r.members[u.id]; me.last = t; if (b.muted !== undefined) me.muted = !!b.muted;
+  if (Array.isArray(b.signals)) for (const sg of b.signals.slice(0, 40)) { const to = String(sg.to); if (r.members[to] && to !== u.id) { (r.sig[to] = r.sig[to] || []).push({ from: u.id, type: str(sg.type, 12), data: sg.data, id: nid() }); if (r.sig[to].length > 200) r.sig[to].splice(0, 100); } }
+  if (r.host === u.id && b.play && typeof b.play === 'object') r.play = { pos: Math.max(0, Number(b.play.pos) || 0), playing: !!b.play.playing, at: t, ep: str(b.play.ep, 150), epTitle: str(b.play.epTitle, 80) };
+  if (r.host === u.id && r.kind === 'nobar' && r.anime && b.play && b.play.ep) { r.anime.ep = str(b.play.ep, 150); r.anime.epTitle = str(b.play.epTitle, 80); }
+  const mine = r.sig[u.id] || []; r.sig[u.id] = [];
+  roomSweep();
+  return { ok: true, now: t, me: u.id, room: db.rooms[p.id] ? roomOut(db.rooms[p.id]) : null, signals: mine, ice: iceOf(), isHost: r.host === u.id };
+});
+route('POST', '/rooms/:id/music', (req, p, b) => {
+  const u = auth(req); const r = db.rooms[p.id]; if (!r) throw nf('Room sudah ditutup.');
+  if (r.host !== u.id && rank(u.role) < 2) throw deny('Hanya host yang mengatur musik.');
+  if (!b.url) { r.music = null; return { ok: true }; }
+  const S = db.settings, yt = ytId(b.url), sp = spId(b.url);
+  if (yt) { if (!S.ytOpen) throw deny('Musik YouTube dimatikan admin.'); r.music = { kind: 'youtube', id: yt, by: u.username, startedAt: now() }; }
+  else if (sp) { if (!S.spotifyOpen) throw deny('Spotify dimatikan admin.'); r.music = { kind: 'spotify', id: sp, by: u.username, startedAt: now() }; }
+  else throw bad('Tempel link YouTube atau Spotify yang valid.');
+  return { ok: true, music: r.music };
+});
+route('POST', '/rooms/:id/leave', (req, p) => { const u = auth(req), r = db.rooms[p.id]; if (r) { delete r.members[u.id]; delete r.sig[u.id]; roomSweep(); } return { ok: true }; });
+route('DELETE', '/rooms/:id', (req, p) => { const u = auth(req), r = db.rooms[p.id]; if (!r) return { ok: true }; if (r.host !== u.id && rank(u.role) < 2) throw deny('Bukan host.'); delete db.rooms[p.id]; logA(u, 'tutup room ' + p.id); return { ok: true }; });
+route('POST', '/rooms/:id/kick', (req, p, b) => { const u = auth(req), r = db.rooms[p.id]; if (!r) throw nf('Room tidak ada.'); if (r.host !== u.id && rank(u.role) < 2) throw deny('Bukan host.'); delete r.members[String(b.uid)]; return { ok: true }; });
 route('GET', '/chat/pinned', (req) => { auth(req); return { ok: true, pinned: db.pinned }; });
 route('POST', '/chat/pin', (req, p, b) => {
   const u = auth(req); if (rank(u.role) < 1) throw deny('Khusus yang punya role.');
@@ -915,8 +970,9 @@ route('PUT', '/admin/server-config', (req, p, b) => {
 route('GET', '/admin/settings', (req) => { const me = staff(req, 'moderator'); const st = Object.assign({}, db.settings); st.trakteerToken = me.role === 'superadmin' ? st.trakteerToken : (st.trakteerToken ? '***' : ''); st.tgToken = st.tgToken ? '***' : ''; return { ok: true, settings: st }; });
 route('PUT', '/admin/settings', (req, p, b) => {
   const me = staff(req, 'superadmin');
-  for (const k of ['registerOpen', 'chatOpen', 'commentsOpen', 'gaOpen']) if (b[k] !== undefined) db.settings[k] = !!b[k];
-  for (const k of ['minCoins', 'minExp', 'dayCoinCap', 'dayExpCap', 'dailyCoins', 'clanPrice', 'clanRenamePrice', 'premiumPrice', 'gaTax', 'gaPremiumDayPrice', 'gaMaxWinners', 'gaMinutes']) if (b[k] !== undefined) { const n = Math.floor(Number(b[k])); if (n >= 0 && n <= 100000) db.settings[k] = n; }
+  for (const k of ['registerOpen', 'chatOpen', 'commentsOpen', 'gaOpen', 'voiceOpen', 'nobarOpen', 'ytOpen', 'spotifyOpen']) if (b[k] !== undefined) db.settings[k] = !!b[k];
+  for (const k of ['minCoins', 'minExp', 'dayCoinCap', 'dayExpCap', 'dailyCoins', 'clanPrice', 'clanRenamePrice', 'premiumPrice', 'gaTax', 'gaPremiumDayPrice', 'gaMaxWinners', 'gaMinutes', 'voiceMax']) if (b[k] !== undefined) { const n = Math.floor(Number(b[k])); if (n >= 0 && n <= 100000) db.settings[k] = n; }
+  for (const k of ['turnUrl', 'turnUser', 'turnPass']) if (b[k] !== undefined) db.settings[k] = str(b[k], 200);
   if (b.trakteerToken !== undefined) db.settings.trakteerToken = str(b.trakteerToken, 100);
   if (b.tgToken !== undefined && b.tgToken !== '***') db.settings.tgToken = str(b.tgToken, 100);
   if (b.tgChatId !== undefined) db.settings.tgChatId = str(b.tgChatId, 30);

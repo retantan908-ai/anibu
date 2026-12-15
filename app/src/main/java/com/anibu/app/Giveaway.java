@@ -69,6 +69,11 @@ final class Giveaway {
         LinearLayout.LayoutParams op = new LinearLayout.LayoutParams(-1, -2);
         op.topMargin = Ui.dp(16);
         p.addView(option, op);
+        TextView rooms = comicButton(act, "🎙  VOICE ROOM & NOBAR", true);
+        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
+        rp.topMargin = Ui.dp(8);
+        p.addView(rooms, rp);
+        rooms.setOnClickListener(v -> { d.dismiss(); act.push(new RoomsScreen(act)); });
         TextView cancel = comicButton(act, "BATAL", false);
         LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, -2);
         cp.topMargin = Ui.dp(8);

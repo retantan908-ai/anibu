@@ -99,6 +99,7 @@ public class PlayerActivity extends Activity {
             titles = new String[]{in.getStringExtra("title") == null ? "Episode" : in.getStringExtra("title")};
         }
         index = Math.max(0, Math.min(in.getIntExtra("index", 0), Math.max(0, slugs.length - 1)));
+        if (in.getStringExtra("nobarRoom") != null) { nobarRoom = in.getStringExtra("nobarRoom"); handler.post(nobarLoop); }
         if (in.getStringExtra("animeSlug") != null) animeSlug = in.getStringExtra("animeSlug");
         if (in.getStringExtra("animeTitle") != null) animeTitle = in.getStringExtra("animeTitle");
         if (in.getStringExtra("animePoster") != null) animePoster = in.getStringExtra("animePoster");
@@ -281,6 +282,48 @@ public class PlayerActivity extends Activity {
     private float volAcc;
 
     /** Server and resolution live together in this settings list. */
+    private void startNobar() {
+        if (!Session.loggedIn()) { Ui.toast(this, "Masuk dulu."); return; }
+        if (animeSlug.isEmpty()) { Ui.toast(this, "Nobar hanya untuk anime dari katalog."); return; }
+        try {
+            JSONObject an = new JSONObject().put("slug", animeSlug).put("title", animeTitle).put("poster", animePoster)
+                    .put("ep", index >= 0 && index < slugs.length ? slugs[index] : "").put("epTitle", index < titles.length ? titles[index] : "");
+            Net.post("/rooms", new JSONObject().put("kind", "nobar").put("name", "Nobar " + animeTitle).put("anime", an), (res, err) -> {
+                if (err != null) { Ui.toast(this, err); return; }
+                nobarHost = res.optString("id");
+                nobarRoom = nobarHost;
+                handler.post(nobarLoop);
+                RoomsScreen.open(this, nobarHost);
+            });
+        } catch (Exception e) { Ui.toast(this, "Gagal membuat nobar."); }
+    }
+
+    // ---- nobar: the host publishes position, followers sync to it
+    private String nobarRoom = "", nobarHost = "";
+    private final Runnable nobarLoop = new Runnable() {
+        @Override public void run() {
+            if (nobarRoom.isEmpty()) return;
+            if (!nobarHost.isEmpty()) {
+                if (player != null) {
+                    try {
+                        VoiceRoomActivity.playState = new JSONObject().put("pos", player.getCurrentPosition() / 1000.0).put("playing", player.isPlaying())
+                                .put("ep", index >= 0 && index < slugs.length ? slugs[index] : "").put("epTitle", index < titles.length ? titles[index] : "").toString();
+                    } catch (Exception ignored) { }
+                }
+            } else {
+                Net.post("/rooms/" + nobarRoom + "/sync", new JSONObject(), (r, e) -> {
+                    if (r == null || r.optJSONObject("room") == null || player == null) return;
+                    JSONObject pl = r.optJSONObject("room").optJSONObject("play");
+                    if (pl == null) return;
+                    double target = pl.optDouble("pos") + (pl.optBoolean("playing") ? (r.optLong("now") - pl.optLong("at")) / 1000.0 : 0);
+                    if (Math.abs(player.getCurrentPosition() / 1000.0 - target) > 4) player.seekTo((long) (target * 1000));
+                    if (pl.optBoolean("playing") != player.getPlayWhenReady()) player.setPlayWhenReady(pl.optBoolean("playing"));
+                });
+            }
+            handler.postDelayed(this, 2000);
+        }
+    };
+
     private void showSettings() {
         if (links.isEmpty()) { Ui.toast(this, "Server belum dimuat."); return; }
         String[] names = new String[links.size()];
@@ -288,7 +331,8 @@ public class PlayerActivity extends Activity {
         new android.app.AlertDialog.Builder(this).setTitle("Pengaturan: server / resolusi")
                 .setSingleChoiceItems(names, active, new android.content.DialogInterface.OnClickListener() {
                     @Override public void onClick(android.content.DialogInterface d, int which) { d.dismiss(); if (which != active) playSource(which); }
-                }).setNegativeButton("Tutup", null).show();
+                }).setNeutralButton(nobarRoom.isEmpty() ? "🍿 Nobar bareng teman" : "Nobar aktif", (d, w) -> { if (nobarRoom.isEmpty()) startNobar(); })
+                .setNegativeButton("Tutup", null).show();
     }
 
     private void setStatus(String s) { if (status != null) status.setText(s); }

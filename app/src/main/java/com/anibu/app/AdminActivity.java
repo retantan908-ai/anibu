@@ -500,7 +500,7 @@ public class AdminActivity extends Activity {
             final JSONObject st = res.optJSONObject("settings");
             final boolean sup = isSuper();
             if (!sup) content.addView(Rows.note(this, "Hanya Super Admin yang bisa mengubah pengaturan."));
-            String[][] toggles = {{"registerOpen", "Pendaftaran akun baru"}, {"chatOpen", "Global Chat"}, {"commentsOpen", "Komentar episode"}, {"gaOpen", "Giveaway di chat"}};
+            String[][] toggles = {{"registerOpen", "Pendaftaran akun baru"}, {"chatOpen", "Global Chat"}, {"commentsOpen", "Komentar episode"}, {"gaOpen", "Giveaway di chat"}, {"voiceOpen", "Voice room"}, {"nobarOpen", "Nobar"}, {"ytOpen", "Bot musik: YouTube"}, {"spotifyOpen", "Bot musik: Spotify"}};
             for (final String[] t : toggles) {
                 final boolean on = st.optBoolean(t[0], true);
                 LinearLayout c = card();
@@ -517,7 +517,7 @@ public class AdminActivity extends Activity {
             String[][] nums = {{"minCoins", "Anicoin per menit nonton"}, {"minExp", "EXP per menit nonton"}, {"dayCoinCap", "Batas Anicoin nonton per hari"},
                     {"dayExpCap", "Batas EXP nonton per hari"}, {"dailyCoins", "Anicoin absen harian"}, {"clanPrice", "Harga membuat clan (Anicoin)"}, {"clanRenamePrice", "Harga ganti nama / tag clan (Anicoin)"}, {"backupHours", "Backup otomatis tiap berapa jam"},
                     {"premiumPrice", "Donasi minimal untuk Premium 30 hari (Rp)"},
-                    {"gaTax", "Giveaway: pajak admin (%)"}, {"gaPremiumDayPrice", "Giveaway: harga 1 hari premium (Anicoin)"}, {"gaMaxWinners", "Giveaway: maksimal pemenang"}, {"gaMinutes", "Giveaway: durasi (menit)"}};
+                    {"gaTax", "Giveaway: pajak admin (%)"}, {"gaPremiumDayPrice", "Giveaway: harga 1 hari premium (Anicoin)"}, {"gaMaxWinners", "Giveaway: maksimal pemenang"}, {"gaMinutes", "Giveaway: durasi (menit)"}, {"voiceMax", "Voice/Nobar: maksimal orang per room"}};
             for (final String[] t : nums) {
                 LinearLayout c = card();
                 c.addView(Ui.text(this, t[1], 13, Color.WHITE, true));
@@ -544,6 +544,20 @@ public class AdminActivity extends Activity {
                     @Override public void run() { Net.put("/admin/settings", j("trakteerToken", tk.getText().toString().trim()), ok("Tersimpan.", null)); }
                 }));
                 content.addView(c);
+                LinearLayout tn = card();
+                tn.addView(Ui.text(this, "Server TURN untuk Voice Room (opsional)", 13, Color.WHITE, true));
+                tn.addView(Ui.text(this, "Isi kalau suara tidak nyambung di sebagian jaringan. Contoh alamat: turn:host:3478 (pisahkan dengan koma untuk beberapa).", 11, Ui.MUTED, false));
+                final EditText tu = field("Alamat TURN", InputType.TYPE_CLASS_TEXT), tus = field("Username", InputType.TYPE_CLASS_TEXT), tp = field("Password", InputType.TYPE_CLASS_TEXT);
+                tu.setText(st.optString("turnUrl")); tus.setText(st.optString("turnUser")); tp.setText(st.optString("turnPass"));
+                tn.addView(tu); tn.addView(tus); tn.addView(tp);
+                tn.addView(mini("Simpan TURN", new Runnable() {
+                    @Override public void run() {
+                        JSONObject o = new JSONObject();
+                        try { o.put("turnUrl", tu.getText().toString().trim()).put("turnUser", tus.getText().toString().trim()).put("turnPass", tp.getText().toString().trim()); } catch (Exception ignored) { }
+                        Net.put("/admin/settings", o, ok("Tersimpan.", null));
+                    }
+                }));
+                content.addView(tn);
                 LinearLayout tg = card();
                 tg.addView(Ui.text(this, "Backup otomatis ke Telegram", 13, Color.WHITE, true));
                 tg.addView(Ui.text(this, "Isi token bot (dari @BotFather), ID Telegram kamu (angka) dan username. Jangan lupa tekan Start di bot kamu dulu.", 11, Ui.MUTED, false));
