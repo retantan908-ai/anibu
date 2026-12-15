@@ -505,7 +505,8 @@ route('POST', '/giveaways', (req, p, b) => {
   db.giveaways.push(g);
   const label = kind === 'coin' ? amount + ' koin' : amount + ' hari Premium';
   db.chat.push({ id: nid(), uid: u.id, name: u.username, clan: u.clanTag || '', text: '🎁 GIVEAWAY! ' + label + ' untuk ' + winners + ' orang tercepat. Buka banner di atas dan tekan AMBIL!', sticker: '', time: now() });
-  db.users.forEach((x) => { if (x.id !== u.id) notify(x, '🎁 Giveaway dari ' + u.username, label + ' untuk ' + winners + ' orang tercepat!', 'gift'); });
+  const notifyGiveaway = kind === 'coin' ? amount >= 5000 : amount >= 100;
+  if (notifyGiveaway) db.users.forEach((x) => { if (x.id !== u.id) notify(x, '🎁 Giveaway dari ' + u.username, label + ' untuk ' + winners + ' orang tercepat!', 'gift'); });
   logA(u, 'giveaway ' + label + ' x' + winners); save();
   return { ok: true, giveaway: gaOut(g, u.id), coins: u.anicoin };
 });
@@ -1056,14 +1057,41 @@ route('POST', '/missions/claim', (req, p, b) => {
   return { ok: true, reward: { anicoin: x.coins, exp: x.exp }, user: priv(u) };
 });
 
-// ---- watching: one reward per real minute, capped per day
+// ---- watching: rewards require a server-issued session and confirmed client playback.
+route('POST', '/watch/start', (req, p, b) => {
+  const u = auth(req); notBanned(u);
+  const ep = str(b.ep, 150);
+  if (!ep) throw bad('ep kosong');
+  throttle('watchstart:' + u.id, 12, 60000);
+  const t = now(), id = crypto.randomBytes(20).toString('hex');
+  u.watchSession = { id, ep, startedAt: t, lastTick: t, lastActivity: t };
+  save();
+  return { ok: true, session: id, startedAt: t };
+});
+route('POST', '/watch/stop', (req, p, b) => {
+  const u = auth(req);
+  const id = str(b.session, 80);
+  if (u.watchSession && u.watchSession.id === id) {
+    delete u.watchSession;
+    save();
+  }
+  return { ok: true };
+});
 route('POST', '/watch/tick', (req, p, b) => {
   const u = auth(req); notBanned(u);
-  if (!str(b.ep, 150)) throw bad('ep kosong');
-  const t = now(), s = db.settings, W = (u.watch = u.watch || { day: '', coins: 0, exp: 0, mins: 0, last: 0 });
+  const ep = str(b.ep, 150), id = str(b.session, 80), ws = u.watchSession;
+  if (!ep) throw bad('ep kosong');
+  if (!ws || !id || ws.id !== id || ws.ep !== ep) throw deny('Sesi menonton tidak valid. Putar video terlebih dahulu.');
+  const t = now();
+  if (t - Number(ws.lastActivity || ws.startedAt || t) > 150000) {
+    delete u.watchSession; save();
+    throw deny('Sesi menonton berakhir. Mulai putar video lagi.');
+  }
+  if (t - Number(ws.lastTick || ws.startedAt || t) < 55000) return { ok: true, reward: null };
+  const s = db.settings, W = (u.watch = u.watch || { day: '', coins: 0, exp: 0, mins: 0, last: 0 });
   if (W.day !== dayKey()) { W.day = dayKey(); W.coins = 0; W.exp = 0; W.mins = 0; }
-  if (t - W.last < 55000) return { ok: true, reward: null };
-  W.last = t;
+  if (t - Number(W.last || 0) < 55000) return { ok: true, reward: null };
+  ws.lastTick = t; ws.lastActivity = t; W.last = t;
   const c = Math.max(0, Math.min(s.minCoins, s.dayCoinCap - W.coins)), e = Math.max(0, Math.min(s.minExp, s.dayExpCap - W.exp));
   W.coins += c; W.exp += e; W.mins++; W.totalMins = (W.totalMins || 0) + 1;
   recordLb(u, 'watch', 1); recordLb(u, 'exp', e);
