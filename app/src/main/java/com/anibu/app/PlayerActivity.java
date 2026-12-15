@@ -181,6 +181,7 @@ public class PlayerActivity extends Activity {
         FrameLayout.LayoutParams gp = new FrameLayout.LayoutParams(Ui.dp(40), Ui.dp(40), Gravity.TOP | Gravity.END);
         gp.topMargin = Ui.dp(8); gp.rightMargin = Ui.dp(8);
         stage.addView(gear, gp);
+        gearView = gear;
         gear.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { showSettings(); } });
         root.addView(stage, new LinearLayout.LayoutParams(-1, Ui.dp(220)));
 
@@ -828,6 +829,7 @@ public class PlayerActivity extends Activity {
 
     private int pipW = -1, pipH = -2;
     private float pipWt = 0;
+    private View gearView;
     private boolean enterPip() {
         if (android.os.Build.VERSION.SDK_INT < 26 || stage == null) return false;
         try {
@@ -839,6 +841,7 @@ public class PlayerActivity extends Activity {
     @Override protected void onUserLeaveHint() { super.onUserLeaveHint(); enterPip(); }
     @Override public void onPictureInPictureModeChanged(boolean inPip, android.content.res.Configuration cfg) {
         super.onPictureInPictureModeChanged(inPip, cfg);
+        if (gearView != null) gearView.setVisibility(inPip ? View.GONE : View.VISIBLE);
         if (stage == null || !(stage.getParent() instanceof android.view.ViewGroup)) return;
         android.view.ViewGroup par = (android.view.ViewGroup) stage.getParent();
         for (int i = 0; i < par.getChildCount(); i++) { View c = par.getChildAt(i); if (c != stage) c.setVisibility(inPip ? View.GONE : View.VISIBLE); }

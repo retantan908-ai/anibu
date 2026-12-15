@@ -78,10 +78,10 @@ function deco(u) {
   return { level: lv, rank: ri, rankName: ri < 0 ? '' : TIERS[ri][1], premium: isPrem(u), bf: b ? b.file : '', badge: bd ? bd.file : '', fx: fx ? fx.fx : '',
     role: u.role || '', clanColor: (u.clanTag && (clanOf(u.clanTag) || {}).color) || '', clanStyle: u.clanTag ? ((clanOf(u.clanTag) || {}).tagStyle | 0) : 0 };
 }
-const pub = (u) => Object.assign({ id: u.id, numId: u.numId, username: u.username, photo: u.photo || '', border: u.border || '', clanTag: u.clanTag || '', verified: !!u.verified }, deco(u));
+const pub = (u) => Object.assign({ id: u.id, numId: u.numId, username: u.username, photo: u.photo || '', border: u.border || '', clanTag: u.clanTag || '', verified: isPrem(u) }, deco(u));
 const priv = (u) => Object.assign(deco(u), { premiumUntil: u.premiumUntil || 0, inv: u.inv || {}, eq: u.eq || {}, dailyDone: u.lastDaily === dayKey(), muted: (u.mutedUntil || 0) > now(), lastSeen: u.lastSeen || 0, id: u.id, numId: u.numId, username: u.username, email: u.email, bio: u.bio || '', photo: u.photo || '',
   border: u.border || '', ownedBorders: u.ownedBorders || [], clanTag: u.clanTag || '', exp: u.exp || 0, anicoin: u.anicoin || 0,
-  points: u.points || 0, watchMinutes: (u.watch && u.watch.totalMins) || 0, verified: !!u.verified, banned: !!u.banned, role: u.role || '', createdAt: u.createdAt });
+  points: u.points || 0, watchMinutes: (u.watch && u.watch.totalMins) || 0, verified: isPrem(u), banned: !!u.banned, role: u.role || '', createdAt: u.createdAt });
 function newToken(uid) { const t = crypto.randomBytes(32).toString('hex'); db.sessions[t] = { uid, at: now() }; save(); return t; }
 
 function hwCheck(req, u) {
@@ -460,7 +460,7 @@ route('GET', '/profiles', (req, p, b, q) => {
 });
 
 // chat
-const decoMsg = (m) => { const u = userById(m.uid); return u ? Object.assign({}, m, { numId: u.numId, verified: !!u.verified, clan: u.clanTag || m.clan || '', name: u.username }, deco(u)) : m; };
+const decoMsg = (m) => { const u = userById(m.uid); return u ? Object.assign({}, m, { numId: u.numId, verified: isPrem(u), clan: u.clanTag || m.clan || '', name: u.username }, deco(u)) : m; };
 const chatOut = () => db.chat.slice(-60).map(decoMsg);
 const chatText = (v) => (typeof v === 'string' ? v.trim().slice(0, 20000) : '');
 const replyOf = (list, id) => { const m = id && list.find((x) => x.id === Number(id)); return m ? { id: m.id, name: (userById(m.uid) || {}).username || m.name, text: m.sticker ? '[stiker]' : String(m.text || '') } : undefined; };
@@ -1267,7 +1267,8 @@ route('PUT', '/admin/qris/:id', (req, p, b) => {
   const me = staff(req, 'admin'), d = db.qris.find((x) => String(x.id) === p.id);
   if (!d) throw nf();
   if (d.status !== 'pending') throw bad('Sudah diproses.');
-  if (b.status === 'approved') { d.status = 'approved'; addDonation(d.name, d.amount, d.numId, 'QRIS', 'qris' + d.id); logA(me, 'ACC donasi QRIS Rp' + d.amount + ' dari #' + d.numId); }
+  if (b.status === 'approved') { d.status = 'approved'; addDonation(d.name, d.amount, d.numId, 'QRIS', 'qris' + d.id);
+    const du = db.users.find((x) => x.id === d.uid); if (du) { du.anicoin = (du.anicoin || 0) + d.amount; notify(du, '✅ Donasi diterima', 'Terima kasih! +' + d.amount + ' koin masuk ke akunmu (Rp' + d.amount + ')', 'gift'); } logA(me, 'ACC donasi QRIS Rp' + d.amount + ' dari #' + d.numId); }
   else if (b.status === 'rejected') { d.status = 'rejected'; logA(me, 'tolak donasi QRIS #' + d.id); }
   else throw bad('Status tidak valid.');
   d.by = me.username; save(); return { ok: true };
