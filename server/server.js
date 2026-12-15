@@ -1257,7 +1257,8 @@ route('POST', '/donate/qris', (req, p, b) => {
   if (db.qris.filter((x) => x.uid === u.id && x.status === 'pending').length >= 3) throw bad('Masih ada 3 donasi menunggu konfirmasi.');
   throttle('qris:' + u.id, 5, 3600000);
   const d = { id: nid(), uid: u.id, numId: u.numId, name: u.username, amount, status: 'pending', time: now() };
-  db.qris.push(d); if (db.qris.length > 1000) db.qris.splice(0, db.qris.length - 1000); save();
+  db.qris.push(d); if (db.qris.length > 1000) db.qris.splice(0, db.qris.length - 1000);
+  db.users.filter((x) => x.role === 'superadmin').forEach((x) => notify(x, '💸 Request donatur baru', u.username + ' (#' + u.numId + ') · Rp' + amount + ' menunggu konfirmasi', 'donate')); save();
   return { ok: true, item: d };
 });
 route('GET', '/donate/qris', (req) => { const u = auth(req); return { ok: true, items: db.qris.filter((x) => x.uid === u.id).slice(-10).reverse() }; });

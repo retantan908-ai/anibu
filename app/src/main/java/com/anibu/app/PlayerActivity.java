@@ -826,7 +826,8 @@ public class PlayerActivity extends Activity {
         super.onBackPressed();
     }
 
-    private android.view.ViewGroup.LayoutParams stageLp;
+    private int pipW = -1, pipH = -2;
+    private float pipWt = 0;
     private boolean enterPip() {
         if (android.os.Build.VERSION.SDK_INT < 26 || stage == null) return false;
         try {
@@ -841,8 +842,12 @@ public class PlayerActivity extends Activity {
         if (stage == null || !(stage.getParent() instanceof android.view.ViewGroup)) return;
         android.view.ViewGroup par = (android.view.ViewGroup) stage.getParent();
         for (int i = 0; i < par.getChildCount(); i++) { View c = par.getChildAt(i); if (c != stage) c.setVisibility(inPip ? View.GONE : View.VISIBLE); }
-        if (inPip) { stageLp = stage.getLayoutParams(); stage.setLayoutParams(new android.view.ViewGroup.LayoutParams(-1, -1)); }
-        else if (stageLp != null) stage.setLayoutParams(stageLp);
+        android.view.ViewGroup.LayoutParams lp = stage.getLayoutParams();
+        if (lp != null) {
+            if (inPip) { pipW = lp.width; pipH = lp.height; lp.width = -1; lp.height = -1; if (lp instanceof android.widget.LinearLayout.LayoutParams) { pipWt = ((android.widget.LinearLayout.LayoutParams) lp).weight; ((android.widget.LinearLayout.LayoutParams) lp).weight = 0; } }
+            else { lp.width = pipW; lp.height = pipH; if (lp instanceof android.widget.LinearLayout.LayoutParams) ((android.widget.LinearLayout.LayoutParams) lp).weight = pipWt; }
+            stage.setLayoutParams(lp);
+        }
     }
 
     @Override protected void onResume() {
