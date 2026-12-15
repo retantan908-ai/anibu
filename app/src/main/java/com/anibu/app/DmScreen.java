@@ -32,6 +32,7 @@ final class DmScreen extends Screen {
     private final ChatUi.Menu menu = new ChatUi.Menu() {
         @Override public void reply(JSONObject m) { replyBar.set(m); input.requestFocus(); }
         @Override public void delete(JSONObject m) { }
+        @Override public void pin(JSONObject m) { }
     };
 
     DmScreen(MainActivity a, long num) { super(a); this.num = num; }
