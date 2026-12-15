@@ -281,7 +281,7 @@ route('POST', '/fish/catch', (req, p, b) => {
   const u = auth(req); notBanned(u); const room = str(b.room, 8).toUpperCase(); if (room && db.fishIslands[room]) fishMember(db.fishIslands[room], u);
   throttle('fishcatch:' + u.id, 1, 900);
   let f = u.fishPending;
-  if (f) { if (now() - f.t > 180000) f = null; else if (now() - f.t < 1200 + f.tier * 400) throw bad('Terlalu cepat — ikan masih melawan.'); }
+  if (f) { if (now() - f.t > 180000) f = null; }
   if (!f) f = fishRoll(u);
   u.fishPending = null;
   const caught = { id: nid(), name: f.name, spr: f.spr, rarity: f.rarity, tier: f.tier, kg: f.kg, gem: f.gem, exp: f.exp, time: now() };
