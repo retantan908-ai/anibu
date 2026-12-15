@@ -72,7 +72,7 @@ final class ChatUi {
         b.setOrientation(LinearLayout.VERTICAL);
         b.setPadding(Ui.dp(12), Ui.dp(8), Ui.dp(12), Ui.dp(8));
         b.setBackground(mine ? Ui.round(0xE0404040, 16, 1, 0xFF7D7D7D) : Ui.glass(16, false));
-        b.setMinimumWidth(Ui.dp(128));
+        b.setMinimumWidth((int) (act.getResources().getDisplayMetrics().widthPixels * 0.80f) - Ui.dp(mine ? 24 : 62));
         row.setTag(m.optString("id"));
         b.addView(NameTag.make(act, m));
         JSONObject rp = m.optJSONObject("reply");
@@ -86,7 +86,7 @@ final class ChatUi {
             // Tampilkan seluruh isi pesan yang dikutip, tanpa pemotongan baris.
             qt.setMaxLines(20000);
             qt.setSingleLine(false);
-            qt.setMaxWidth(Ui.dp(300));
+            qt.setMaxWidth((int) (act.getResources().getDisplayMetrics().widthPixels * 0.80f) - Ui.dp(70));
             q.addView(qt);
             LinearLayout.LayoutParams qp = new LinearLayout.LayoutParams(-2, -2);
             qp.bottomMargin = Ui.dp(4);
@@ -98,7 +98,7 @@ final class ChatUi {
         String text = m.optString("text");
         if (!text.isEmpty()) {
             TextView body = Ui.text(act, text, 14, Color.WHITE, false);
-            body.setMaxWidth(Ui.dp(300));
+            body.setMaxWidth((int) (act.getResources().getDisplayMetrics().widthPixels * 0.80f) - Ui.dp(70));
             body.setMaxLines(20000);
             body.setSingleLine(false);
             SpannableString styled = new SpannableString(text);
