@@ -1,13 +1,17 @@
 package com.anibu.app;
 
-import android.app.AlertDialog;
+import android.app.Dialog;
+import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
+import android.view.Window;
+import android.view.WindowManager;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -15,51 +19,200 @@ import android.widget.TextView;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** The "+" menu in Global Chat: create a giveaway, and the comic banner where everyone grabs it. */
+/** Comic-style giveaway creator and claim cards for Global Chat. */
 final class Giveaway {
     private Giveaway() {}
     private static final Handler H = new Handler(Looper.getMainLooper());
+    private static final int INK = Color.BLACK;
+    private static final int PAPER = Color.WHITE;
+    private static final int MUTED = 0xFF5F5F5F;
+
+    private static LinearLayout panel(Context c) {
+        LinearLayout p = new LinearLayout(c);
+        p.setOrientation(LinearLayout.VERTICAL);
+        p.setPadding(Ui.dp(16), Ui.dp(16), Ui.dp(16), Ui.dp(14));
+        p.setBackground(Ui.round(PAPER, 10, 3, INK));
+        return p;
+    }
+
+    private static TextView comicButton(Context c, String label, boolean filled) {
+        TextView t = Ui.text(c, label, 13.5f, filled ? PAPER : INK, true);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(Ui.dp(12), Ui.dp(11), Ui.dp(12), Ui.dp(11));
+        t.setBackground(Ui.round(filled ? INK : PAPER, 8, 2.5f, INK));
+        t.setClickable(true);
+        t.setFocusable(true);
+        return t;
+    }
+
+    private static void show(Dialog d, Context c) {
+        d.setCancelable(true);
+        d.show();
+        Window w = d.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            int width = c.getResources().getDisplayMetrics().widthPixels - Ui.dp(36);
+            w.setLayout(Math.max(Ui.dp(280), width), WindowManager.LayoutParams.WRAP_CONTENT);
+        }
+    }
 
     static void plusMenu(final MainActivity act) {
         if (!Session.loggedIn()) { Ui.toast(act, "Masuk dulu."); return; }
-        final String[] items = {"🎁 Giveaway (koin / premium)"};
-        new AlertDialog.Builder(act).setTitle("Buat apa?").setItems(items, (d, i) -> create(act)).show();
+        final Dialog d = new Dialog(act);
+        LinearLayout p = panel(act);
+        TextView title = Ui.text(act, "PILIH AKSI", 19, INK, true);
+        title.setPadding(0, 0, 0, Ui.dp(5));
+        p.addView(title);
+        TextView subtitle = Ui.text(act, "PANEL GLOBAL CHAT", 10.5f, MUTED, true);
+        p.addView(subtitle);
+        TextView option = comicButton(act, "🎁  GIVEAWAY KOIN / PREMIUM", true);
+        LinearLayout.LayoutParams op = new LinearLayout.LayoutParams(-1, -2);
+        op.topMargin = Ui.dp(16);
+        p.addView(option, op);
+        TextView cancel = comicButton(act, "BATAL", false);
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, -2);
+        cp.topMargin = Ui.dp(8);
+        p.addView(cancel, cp);
+        d.setContentView(p);
+        option.setOnClickListener(v -> { d.dismiss(); create(act); });
+        cancel.setOnClickListener(v -> d.dismiss());
+        show(d, act);
+    }
+
+    private static void styleToggle(TextView v, boolean selected) {
+        v.setTextColor(selected ? PAPER : INK);
+        v.setBackground(Ui.round(selected ? INK : PAPER, 8, 2.5f, INK));
+    }
+
+    private static EditText field(Context c, String hint) {
+        EditText e = new EditText(c);
+        e.setSingleLine(true);
+        e.setTextSize(15);
+        e.setTextColor(INK);
+        e.setHintTextColor(0xFF777777);
+        e.setHint(hint);
+        e.setInputType(InputType.TYPE_CLASS_NUMBER);
+        e.setPadding(Ui.dp(12), Ui.dp(10), Ui.dp(12), Ui.dp(10));
+        e.setBackground(Ui.round(PAPER, 8, 2, INK));
+        return e;
     }
 
     private static void create(final MainActivity act) {
-        LinearLayout f = new LinearLayout(act);
-        f.setOrientation(LinearLayout.VERTICAL);
-        f.setPadding(Ui.dp(20), Ui.dp(8), Ui.dp(20), 0);
+        final Dialog d = new Dialog(act);
+        LinearLayout p = panel(act);
+
+        TextView title = Ui.text(act, "🎁  BUAT GIVEAWAY!", 20, PAPER, true);
+        title.setGravity(Gravity.CENTER_VERTICAL);
+        title.setPadding(Ui.dp(12), Ui.dp(13), Ui.dp(12), Ui.dp(13));
+        title.setBackground(Ui.round(INK, 8, 2.5f, INK));
+        p.addView(title, new LinearLayout.LayoutParams(-1, -2));
+
+        TextView subtitle = Ui.text(act, "PILIH HADIAH • ATUR PEMENANG • TERBITKAN", 10, INK, true);
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, -2);
+        sp.topMargin = Ui.dp(12);
+        p.addView(subtitle, sp);
+
         final boolean[] premium = {false};
-        final TextView kind = Ui.text(act, "Hadiah: KOIN  (ketuk untuk ganti ke Premium)", 13, 0xFF222222, true);
-        kind.setPadding(0, Ui.dp(8), 0, Ui.dp(8));
-        f.addView(kind);
-        final EditText amount = new EditText(act), winners = new EditText(act);
-        amount.setHint("Koin per orang");
-        winners.setHint("Jumlah pemenang");
-        amount.setInputType(InputType.TYPE_CLASS_NUMBER);
-        winners.setInputType(InputType.TYPE_CLASS_NUMBER);
-        f.addView(amount);
-        f.addView(winners);
-        TextView note = Ui.text(act, "Pajak admin dipotong dari kamu (pembuat). Yang tercepat menekan AMBIL yang dapat. Sisa hadiah dikembalikan jika waktu habis.", 11.5f, 0xFF555555, false);
-        note.setPadding(0, Ui.dp(8), 0, 0);
-        f.addView(note);
-        kind.setOnClickListener(v -> {
-            premium[0] = !premium[0];
-            kind.setText(premium[0] ? "Hadiah: PREMIUM  (ketuk untuk ganti ke Koin)" : "Hadiah: KOIN  (ketuk untuk ganti ke Premium)");
-            amount.setHint(premium[0] ? "Hari premium per orang" : "Koin per orang");
+        LinearLayout modes = new LinearLayout(act);
+        modes.setOrientation(LinearLayout.HORIZONTAL);
+        TextView coin = comicButton(act, "🪙  KOIN", true);
+        TextView prem = comicButton(act, "👑  PREMIUM", false);
+        LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, -2, 1);
+        half.rightMargin = Ui.dp(5);
+        modes.addView(coin, half);
+        LinearLayout.LayoutParams half2 = new LinearLayout.LayoutParams(0, -2, 1);
+        half2.leftMargin = Ui.dp(5);
+        modes.addView(prem, half2);
+        LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-1, -2);
+        mp.topMargin = Ui.dp(10);
+        p.addView(modes, mp);
+
+        TextView amountLabel = Ui.text(act, "HADIAH PER ORANG", 11, INK, true);
+        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(-1, -2);
+        alp.topMargin = Ui.dp(14);
+        p.addView(amountLabel, alp);
+        final EditText amount = field(act, "Jumlah koin");
+        LinearLayout.LayoutParams afp = new LinearLayout.LayoutParams(-1, -2);
+        afp.topMargin = Ui.dp(6);
+        p.addView(amount, afp);
+
+        TextView winnersLabel = Ui.text(act, "JUMLAH PEMENANG", 11, INK, true);
+        LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(-1, -2);
+        wlp.topMargin = Ui.dp(12);
+        p.addView(winnersLabel, wlp);
+        final EditText winners = field(act, "Contoh: 3 orang");
+        LinearLayout.LayoutParams wfp = new LinearLayout.LayoutParams(-1, -2);
+        wfp.topMargin = Ui.dp(6);
+        p.addView(winners, wfp);
+
+        TextView note = Ui.text(act,
+                "INFO KOMIK: Pajak dipotong dari pembuat. Hadiah diberikan kepada yang tercepat menekan AMBIL. Sisa hadiah dikembalikan saat waktu habis. Notifikasi dikirim untuk 5.000+ koin atau 100+ hari Premium.",
+                11, INK, false);
+        note.setPadding(Ui.dp(10), Ui.dp(10), Ui.dp(10), Ui.dp(10));
+        note.setBackground(Ui.round(0xFFF0F0F0, 8, 1.5f, INK));
+        LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(-1, -2);
+        np.topMargin = Ui.dp(12);
+        p.addView(note, np);
+
+        LinearLayout actions = new LinearLayout(act);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        TextView cancel = comicButton(act, "BATAL", false);
+        TextView submit = comicButton(act, "BUAT  →", true);
+        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(0, -2, 1);
+        bl.rightMargin = Ui.dp(5);
+        actions.addView(cancel, bl);
+        LinearLayout.LayoutParams br = new LinearLayout.LayoutParams(0, -2, 1);
+        br.leftMargin = Ui.dp(5);
+        actions.addView(submit, br);
+        LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(-1, -2);
+        ap.topMargin = Ui.dp(14);
+        p.addView(actions, ap);
+
+        coin.setOnClickListener(v -> {
+            premium[0] = false;
+            styleToggle(coin, true);
+            styleToggle(prem, false);
+            amount.setHint("Jumlah koin");
         });
-        new AlertDialog.Builder(act).setTitle("🎁 Buat Giveaway").setView(f).setNegativeButton("Batal", null)
-                .setPositiveButton("Buat", (d, w) -> {
-                    try {
-                        JSONObject b = new JSONObject().put("kind", premium[0] ? "premium" : "coin")
-                                .put("amount", Long.parseLong(amount.getText().toString().trim()))
-                                .put("winners", Long.parseLong(winners.getText().toString().trim()));
-                        Net.post("/giveaways", b, (res, err) -> {
-                            if (err != null) Ui.toast(act, err); else { Ui.toast(act, "Giveaway dibuat!"); ChatRepo.fetch(); }
-                        });
-                    } catch (Exception e) { Ui.toast(act, "Isi angka dengan benar."); }
-                }).show();
+        prem.setOnClickListener(v -> {
+            premium[0] = true;
+            styleToggle(coin, false);
+            styleToggle(prem, true);
+            amount.setHint("Jumlah hari Premium");
+        });
+        cancel.setOnClickListener(v -> d.dismiss());
+        submit.setOnClickListener(v -> {
+            try {
+                String a = amount.getText().toString().trim();
+                String w = winners.getText().toString().trim();
+                if (a.isEmpty() || w.isEmpty()) { Ui.toast(act, "Lengkapi hadiah dan jumlah pemenang."); return; }
+                long amountValue = Long.parseLong(a);
+                long winnerValue = Long.parseLong(w);
+                if (amountValue < 1 || winnerValue < 1) { Ui.toast(act, "Nilai harus lebih dari 0."); return; }
+                if (amountValue > (premium[0] ? 365 : 1000000) || winnerValue > 50) {
+                    Ui.toast(act, "Batas hadiah atau jumlah pemenang terlampaui."); return;
+                }
+                JSONObject b = new JSONObject()
+                        .put("kind", premium[0] ? "premium" : "coin")
+                        .put("amount", amountValue)
+                        .put("winners", winnerValue);
+                submit.setEnabled(false);
+                Net.post("/giveaways", b, (res, err) -> {
+                    submit.setEnabled(true);
+                    if (err != null) Ui.toast(act, err);
+                    else {
+                        Ui.toast(act, "Giveaway berhasil dibuat!");
+                        d.dismiss();
+                        ChatRepo.fetch();
+                    }
+                });
+            } catch (Exception e) {
+                Ui.toast(act, "Isi angka dengan benar.");
+            }
+        });
+
+        d.setContentView(p);
+        show(d, act);
     }
 
     /** Fills [box] with active giveaways and refreshes every few seconds while it stays attached. */
@@ -86,38 +239,55 @@ final class Giveaway {
             JSONArray a = res.optJSONArray("items");
             for (int i = 0; a != null && i < a.length(); i++) {
                 final JSONObject g = a.optJSONObject(i);
+                if (g == null) continue;
                 boolean over = g.optBoolean("done");
-                if (over && g.optJSONArray("claimed").length() == 0) continue;
+                JSONArray cl = g.optJSONArray("claimed");
+                if (cl == null) cl = new JSONArray();
+                if (over && cl.length() == 0) continue;
+
                 LinearLayout card = new LinearLayout(act);
                 card.setOrientation(LinearLayout.VERTICAL);
-                card.setPadding(Ui.dp(12), Ui.dp(10), Ui.dp(12), Ui.dp(10));
-                card.setBackground(Ui.glass(6, false));
-                String prize = "coin".equals(g.optString("kind")) ? g.optLong("amount") + " KOIN" : g.optLong("amount") + " HARI PREMIUM";
-                TextView t = Ui.text(act, "🎁 GIVEAWAY dari " + g.optString("byName") + "  ·  " + prize, 13.5f, Color.WHITE, true);
+                card.setPadding(Ui.dp(13), Ui.dp(12), Ui.dp(13), Ui.dp(12));
+                card.setBackground(Ui.round(PAPER, 8, 2.5f, INK));
+
+                String prize = "coin".equals(g.optString("kind"))
+                        ? g.optLong("amount") + " KOIN"
+                        : g.optLong("amount") + " HARI PREMIUM";
+                TextView t = Ui.text(act, "🎁  GIVEAWAY DARI " + g.optString("byName") + "  •  " + prize,
+                        13.5f, INK, true);
                 t.setTypeface(Typeface.create("sans-serif-black", Typeface.NORMAL));
                 card.addView(t);
-                JSONArray cl = g.optJSONArray("claimed");
+
                 StringBuilder who = new StringBuilder();
-                for (int k = 0; cl != null && k < cl.length(); k++) who.append(k > 0 ? ", " : "").append(cl.optString(k));
-                String sub = over ? "SELESAI · Pemenang: " + (who.length() == 0 ? "-" : who) : "Sisa " + g.optInt("left") + " dari " + g.optInt("winners") + (who.length() == 0 ? "" : " · Sudah ambil: " + who);
-                card.addView(Ui.text(act, sub, 11.5f, 0xFFCCCCCC, false));
+                for (int k = 0; k < cl.length(); k++)
+                    who.append(k > 0 ? ", " : "").append(cl.optString(k));
+                String sub = over
+                        ? "SELESAI  •  PEMENANG: " + (who.length() == 0 ? "-" : who)
+                        : "SISA " + g.optInt("left") + " DARI " + g.optInt("winners")
+                                + (who.length() == 0 ? "" : "  •  SUDAH AMBIL: " + who);
+                TextView details = Ui.text(act, sub, 11.5f, MUTED, true);
+                details.setPadding(0, Ui.dp(7), 0, 0);
+                card.addView(details);
+
                 if (!over && !g.optBoolean("mine") && !g.optBoolean("got")) {
-                    TextView take = Ui.text(act, "AMBIL!", 15, Color.BLACK, true);
-                    take.setGravity(Gravity.CENTER);
-                    take.setTypeface(Typeface.create("sans-serif-black", Typeface.NORMAL));
-                    take.setPadding(0, Ui.dp(9), 0, Ui.dp(9));
-                    take.setBackground(Ui.round(Color.WHITE, 6, 2.5f, Color.BLACK));
+                    TextView take = comicButton(act, "AMBIL HADIAH!  →", true);
                     LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-1, -2);
-                    tp.topMargin = Ui.dp(8);
+                    tp.topMargin = Ui.dp(10);
                     card.addView(take, tp);
                     take.setOnClickListener(v -> {
                         take.setEnabled(false);
                         Net.post("/giveaways/" + g.optString("id") + "/claim", new JSONObject(), (r2, e2) -> {
+                            take.setEnabled(true);
                             Ui.toast(act, e2 != null ? e2 : "🎉 Kamu dapat hadiahnya!");
                             refresh(act, box);
                         });
                     });
-                } else if (g.optBoolean("got")) card.addView(Ui.text(act, "✅ Kamu sudah mengambil", 12, 0xFF9AF0A0, true));
+                } else if (g.optBoolean("got")) {
+                    TextView got = Ui.text(act, "✓  KAMU SUDAH MENGAMBIL", 11.5f, INK, true);
+                    got.setPadding(0, Ui.dp(8), 0, 0);
+                    card.addView(got);
+                }
+
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
                 lp.setMargins(Ui.dp(12), Ui.dp(4), Ui.dp(12), Ui.dp(4));
                 box.addView(card, lp);
