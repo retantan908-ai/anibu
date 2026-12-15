@@ -43,6 +43,7 @@ body{background-image:radial-gradient(#ffffff22 1.2px,transparent 1.4px);backgro
 </style></head><body>
 <div class="top"><h1 id="title">Room<small id="sub">menyambung…</small></h1><button class="pill" id="vbtn" style="display:none">🍿 TONTON</button></div>
 <div class="nobar" id="nobar"><img id="nbimg"><div style="flex:1;min-width:0"><div class="t" id="nbt"></div><div class="s" id="nbs"></div></div></div>
+<div id="botslot" style="padding:0 14px"></div>
 <div id="grid"></div>
 <div class="bar"><button class="btn" id="mic" title="Mic">🎙</button><button class="btn" id="mus" title="Musik">🎵</button><button class="btn" id="spk" title="Speaker">🔊</button><button class="btn end" id="end">KELUAR</button></div>
 <div id="toast"></div>
@@ -77,15 +78,21 @@ async function onSignal(s){
 // ---------- ui
 function paint(){
  if(!room)return;const g=$('grid');let h='';
- if(room.music)h+=botTile();
+ paintBot();
  for(const m of room.members){const me=m.uid===ME,on=talking[m.uid]&&!m.muted;
   h+=`<div class="tile ${on?'talk':''}">${m.uid===room.host?'<span class="tag">HOST</span>':''}${m.muted?'<span class="mute">🔇</span>':''}<div class="av">${esc((m.name||'?')[0].toUpperCase())}</div><div class="nm">${esc(m.name)}${me?' (kamu)':''}</div></div>`;}
- g.innerHTML=h;const v=$('vol');if(v&&yp&&yp.setVolume)v.oninput=()=>{yp.setVolume(+v.value);vol=+v.value;};
+ g.innerHTML=h;
  $('title').firstChild.textContent=room.name;$('sub').textContent=(room.kind==='nobar'?'NOBAR':'VOICE')+' · '+room.members.length+' orang · host '+room.hostName;
  $('mus').style.display=(isHost||role==='superadmin')?'flex':'none';}
 const role=B.role();let vol=80;
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-function botTile(){const m=room.music;return `<div class="tile bot talk"><div class="av" style="background:#000;color:#fff;border-color:#000">♪</div><div class="info"><div class="nm" style="font-size:11px;opacity:.7">ANIBU MUSIC · ${m.kind.toUpperCase()}</div><div class="t" id="mt">${esc(mtitle||'Memuat lagu…')}</div><div class="s">diminta ${esc(m.by)}</div>${m.kind==='youtube'?`<input type="range" id="vol" min="0" max="100" value="${vol}">`:''}<div id="ytbox"></div></div></div>`;}
+let lastSig='';
+function paintBot(){const slot=$('botslot'),m=room.music,sig=room.bot?(m?'m'+m.startedAt+m.id:'idle'):'';
+ if(sig!==lastSig){lastSig=sig;slot.innerHTML=room.bot?botTile():'';slot.style.paddingBottom=room.bot?'14px':'0';ycur='';spcur='';
+  const v=$('vol');if(v)v.oninput=()=>{if(yp&&yp.setVolume)yp.setVolume(+v.value);vol=+v.value;};}
+ const idl=$('idl');if(idl&&room.bot){const left=Math.max(0,300-Math.floor((Date.now()+skew-room.bot.idleSince)/1000));idl.textContent='Bot keluar dalam '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+' jika tidak ada lagu baru';}}
+function botTile(){const m=room.music;if(!m){const left=Math.max(0,300-Math.floor((Date.now()+skew-room.bot.idleSince)/1000));return `<div class="tile bot"><div class="av" style="font-size:22px">♪</div><div class="info"><div class="nm" style="font-size:11px;opacity:.7">ANIBU MUSIC</div><div class="t">Menunggu lagu…</div><div class="s" id="idl"></div></div></div>`;}
+return `<div class="tile bot talk"><div class="av" style="background:#000;color:#fff;border-color:#000">♪</div><div class="info"><div class="nm" style="font-size:11px;opacity:.7">ANIBU MUSIC · ${m.kind.toUpperCase()}</div><div class="t" id="mt">${esc(mtitle||'Memuat lagu…')}</div><div class="s">diminta ${esc(m.by)}</div>${m.kind==='youtube'?`<input type="range" id="vol" min="0" max="100" value="${vol}">`:''}<div id="ytbox"></div></div></div>`;}
 // ---------- music bot
 let yp=null,ycur='',mtitle='',yready=false,spcur='';
 function loadYT(){if(window.YT&&YT.Player){yready=true;return}const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';document.head.appendChild(s);window.onYouTubeIframeAPIReady=()=>{yready=true;};}
@@ -96,7 +103,7 @@ function syncMusic(){
   if(ycur===m.startedAt+m.id||!yready)return;ycur=m.startedAt+m.id;mtitle='';
   const start=Math.max(0,Math.floor((Date.now()+skew-m.startedAt)/1000));
   setTimeout(()=>{const box=$('ytbox');if(!box)return;box.innerHTML='<div id="ytp"></div>';
-   yp=new YT.Player('ytp',{width:'100%',height:'90',videoId:m.id,playerVars:{autoplay:1,start,playsinline:1,controls:0},events:{onReady:e=>{e.target.setVolume(vol);e.target.playVideo();},onStateChange:e=>{try{mtitle=e.target.getVideoData().title;const t=$('mt');if(t)t.textContent=mtitle;}catch(x){}},onError:()=>toast('Lagu tidak bisa diputar (dibatasi pemilik video).')}});},50);}
+   yp=new YT.Player('ytp',{width:'100%',height:'90',videoId:m.id,playerVars:{autoplay:1,start,playsinline:1,controls:0},events:{onReady:e=>{e.target.setVolume(vol);e.target.playVideo();},onStateChange:e=>{if(e.data===0&&isHost)api('POST','/rooms/'+ROOM+'/music',{url:''}).catch(()=>{});try{mtitle=e.target.getVideoData().title;const t=$('mt');if(t)t.textContent=mtitle;}catch(x){}},onError:()=>toast('Lagu tidak bisa diputar (dibatasi pemilik video).')}});},50);}
  else if(m.kind==='spotify'){if(spcur===m.startedAt+m.id)return;spcur=m.startedAt+m.id;mtitle='Spotify';setTimeout(()=>{const box=$('ytbox');if(box)box.innerHTML='<iframe src="https://open.spotify.com/embed/'+m.id+'" width="100%" height="80" frameborder="0" allow="autoplay; encrypted-media" style="border-radius:8px;margin-top:6px"></iframe>';},50);}}
 // ---------- loop
 let busy=false,left=false;

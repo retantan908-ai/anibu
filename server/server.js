@@ -532,12 +532,13 @@ function roomSweep() {
   for (const id of Object.keys(db.rooms)) {
     const r = db.rooms[id];
     for (const uid of Object.keys(r.members)) if (t - r.members[uid].last > 15000) { delete r.members[uid]; delete r.sig[uid]; }
+    if (r.bot && !r.music && t - r.bot.idleSince > 300000) r.bot = null;
     const ids = Object.keys(r.members);
     if (!ids.length) { if (t - r.created > 60000) delete db.rooms[id]; continue; }
     if (!r.members[r.host]) { r.host = ids.sort((a, b) => r.members[a].joined - r.members[b].joined)[0]; r.hostName = r.members[r.host].name; }
   }
 }
-const roomOut = (r) => ({ id: r.id, name: r.name, kind: r.kind, host: r.host, hostName: r.hostName, anime: r.anime || null, play: r.play || null, music: r.music || null,
+const roomOut = (r) => ({ id: r.id, name: r.name, kind: r.kind, host: r.host, hostName: r.hostName, anime: r.anime || null, play: r.play || null, music: r.music || null, bot: r.bot ? { idleSince: r.bot.idleSince } : null,
   members: Object.keys(r.members).map((k) => ({ uid: k, name: r.members[k].name, photo: r.members[k].photo || '', muted: !!r.members[k].muted, role: r.members[k].role || '' })) });
 function iceOf() { const S = db.settings, ice = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }]; if (S.turnUrl) ice.push({ urls: S.turnUrl.split(',').map((x) => x.trim()).filter(Boolean), username: S.turnUser, credential: S.turnPass }); return ice; }
 // ---- Spotify search (client-credentials; the secret lives only in db.settings, never in the repo)
@@ -594,11 +595,12 @@ route('POST', '/rooms/:id/sync', (req, p, b) => {
 route('POST', '/rooms/:id/music', (req, p, b) => {
   const u = auth(req); const r = db.rooms[p.id]; if (!r) throw nf('Room sudah ditutup.');
   if (r.host !== u.id && rank(u.role) < 2) throw deny('Hanya host yang mengatur musik.');
-  if (!b.url) { r.music = null; return { ok: true }; }
+  if (!b.url) { r.music = null; if (r.bot) r.bot.idleSince = now(); return { ok: true }; }
   const S = db.settings, yt = ytId(b.url), sp = spId(b.url);
   if (yt) { if (!S.ytOpen) throw deny('Musik YouTube dimatikan admin.'); r.music = { kind: 'youtube', id: yt, by: u.username, startedAt: now() }; }
   else if (sp) { if (!S.spotifyOpen) throw deny('Spotify dimatikan admin.'); r.music = { kind: 'spotify', id: sp, by: u.username, startedAt: now() }; }
   else throw bad('Tempel link YouTube atau Spotify yang valid.');
+  r.bot = { idleSince: 0 };
   return { ok: true, music: r.music };
 });
 route('POST', '/rooms/:id/leave', (req, p) => { const u = auth(req), r = db.rooms[p.id]; if (r) { delete r.members[u.id]; delete r.sig[u.id]; roomSweep(); } return { ok: true }; });
