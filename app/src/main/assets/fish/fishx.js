@@ -20,7 +20,8 @@ const colOf=f=>COL[f.rarity]||COL.Common;
 function fmtKg(kg){if(kg<1)return Math.max(1,Math.round(kg*1000))+' g';if(kg<1000)return (kg<10?kg.toFixed(1):Math.round(kg))+' kg';const t=kg/1000;return (t<10?t.toFixed(2):t.toFixed(1)).replace('.',',')+' ton';}
 const num=n=>Math.floor(n).toLocaleString('id-ID');
 function sprite(c,atlas,meta,key,cx,cy,w){const r=meta[key];if(!r||!atlas.complete||!atlas.naturalWidth)return 0;const h=w*r[3]/r[2];c.drawImage(atlas,r[0],r[1],r[2],r[3],cx-w/2,cy-h/2,w,h);return h;}
-const fishW=kg=>{const t=Math.max(0,Math.min(1,(Math.log10(Math.max(kg,.05))+1.3)/6.7));return 38+270*Math.pow(t,1.5);};
+const fishW=kg=>{const sc=(M.sc||.62),hp=((M.hero&&M.hero.up0)||[0,0,100,130])[3]*sc,ppm=hp/1.7,L=.4*Math.pow(Math.max(kg,.05),.36);return Math.max(14,Math.min(2600,L*ppm));};
+const fishWold=kg=>{const t=Math.max(0,Math.min(1,(Math.log10(Math.max(kg,.05))+1.3)/6.7));return 38+270*Math.pow(t,1.5);};
 function drawIcon(cv,kind,key){const c=cv.getContext('2d');c.clearRect(0,0,cv.width,cv.height);const r=(kind==='rod'?M.rods:M.fish)[key];if(!r)return;const s=Math.min((cv.width-4)/r[2],(cv.height-4)/r[3]);const atlas=kind==='rod'?rodImg:fishImg;const go=()=>c.drawImage(atlas,r[0],r[1],r[2],r[3],(cv.width-r[2]*s)/2,(cv.height-r[3]*s)/2,r[2]*s,r[3]*s);if(atlas.complete&&atlas.naturalWidth)go();else atlas.addEventListener('load',go,{once:true});}
 function icon(kind,key,w,h,extra){const cv=document.createElement('canvas');cv.width=w;cv.height=h;if(extra)cv.className=extra;drawIcon(cv,kind,key);return cv;}
 const st=()=>G().state;
