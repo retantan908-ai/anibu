@@ -46,7 +46,7 @@ body{background-image:radial-gradient(#ffffff22 1.2px,transparent 1.4px);backgro
 <div id="grid"></div>
 <div class="bar"><button class="btn" id="mic" title="Mic">🎙</button><button class="btn" id="mus" title="Musik">🎵</button><button class="btn" id="spk" title="Speaker">🔊</button><button class="btn end" id="end">KELUAR</button></div>
 <div id="toast"></div>
-<div class="sheet" id="sheet"><div class="box"><h2>🎵 Bot Musik</h2><input id="murl" placeholder="Tempel link YouTube atau Spotify"><div class="row"><button class="pill" id="mgo">PUTAR</button><button class="pill red" id="mstop">STOP</button><button class="pill" id="mcancel">BATAL</button></div></div></div>
+<div class="sheet" id="sheet"><div class="box"><h2>🎵 Bot Musik</h2><input id="msearch" placeholder="Cari judul lagu (Spotify)"><div id="mres" style="max-height:34vh;overflow:auto;margin-bottom:10px"></div><input id="murl" placeholder="atau tempel link YouTube / Spotify"><div class="row"><button class="pill" id="mgo">PUTAR</button><button class="pill red" id="mstop">STOP</button><button class="pill" id="mcancel">BATAL</button></div></div></div>
 <script>
 const B=window.AnibuBridge||null,ROOM=B.roomId(),ME=B.uid(),MYNAME=B.username();
 let seq=0;const pend={};
@@ -125,6 +125,7 @@ $('spk').onclick=()=>{spkOn=!spkOn;Object.values(peers).forEach(p=>{if(p.audio)p
 $('end').onclick=()=>{if(isHost&&room&&room.members.length>1){if(!confirm('Tutup room untuk semua?')){leave();return}api('DELETE','/rooms/'+ROOM).catch(()=>{});}leave();};
 $('mus').onclick=()=>{$('sheet').style.display='flex'};$('mcancel').onclick=()=>{$('sheet').style.display='none'};
 $('mgo').onclick=async()=>{try{await api('POST','/rooms/'+ROOM+'/music',{url:$('murl').value.trim()});$('sheet').style.display='none';$('murl').value='';tick();}catch(e){showErr(e)}};
+let st=null;$('msearch').oninput=()=>{clearTimeout(st);const q=$('msearch').value.trim();if(q.length<2){$('mres').innerHTML='';return}st=setTimeout(async()=>{try{const r=await api('GET','/music/search?q='+encodeURIComponent(q));$('mres').innerHTML=r.items.length?r.items.map((t,i)=>`<div class="pill" style="display:flex;gap:10px;align-items:center;margin-bottom:8px;box-shadow:none" data-i="${i}"><img src="${esc(t.cover)}" width="40" height="40" style="border-radius:6px;background:#222;flex:none"><div style="min-width:0"><div class="nm">${esc(t.title)}</div><div style="font:700 11px system-ui;opacity:.7">${esc(t.artist)}</div></div></div>`).join(''):'<div class="s">Tidak ada hasil.</div>';[...$('mres').children].forEach(el=>el.onclick=async()=>{try{await api('POST','/rooms/'+ROOM+'/music',{url:r.items[+el.dataset.i].url});$('sheet').style.display='none';$('mres').innerHTML='';$('msearch').value='';tick();}catch(e){showErr(e)}});}catch(e){$('mres').innerHTML='<div class="s">'+esc(e.message)+'</div>'}},450);};
 $('mstop').onclick=async()=>{try{await api('POST','/rooms/'+ROOM+'/music',{url:''});$('sheet').style.display='none';tick();}catch(e){showErr(e)}};
 $('vbtn').onclick=()=>{if(room&&room.anime)B.openPlayer(JSON.stringify(room.anime));};
 window.addEventListener('beforeunload',()=>{});

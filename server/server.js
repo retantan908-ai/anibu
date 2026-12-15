@@ -17,7 +17,7 @@ let db = { seq: 0, nextUser: 1, users: [], sessions: {}, chat: [], comments: {},
   stats: {}, reports: [], suggestions: [], devices: [], clanChat: {}, audit: [],
   settings: {} };
 try { db = Object.assign(db, JSON.parse(fs.readFileSync(DB_FILE, 'utf8'))); } catch (e) { /* first run */ }
-const DEFAULTS = { voiceOpen: true, nobarOpen: true, ytOpen: true, spotifyOpen: false, voiceMax: 6, turnUrl: '', turnUser: '', turnPass: '', gaOpen: true, gaTax: 25, gaPremiumDayPrice: 100, gaMaxWinners: 50, gaMinutes: 10, registerOpen: true, chatOpen: true, commentsOpen: true, dailyCoins: 20, minCoins: 1, minExp: 2, dayCoinCap: 60, dayExpCap: 240,
+const DEFAULTS = { spotifyId: '', spotifySecret: '', voiceOpen: true, nobarOpen: true, ytOpen: true, spotifyOpen: false, voiceMax: 6, turnUrl: '', turnUser: '', turnPass: '', gaOpen: true, gaTax: 25, gaPremiumDayPrice: 100, gaMaxWinners: 50, gaMinutes: 10, registerOpen: true, chatOpen: true, commentsOpen: true, dailyCoins: 20, minCoins: 1, minExp: 2, dayCoinCap: 60, dayExpCap: 240,
   tgToken: '', tgChatId: '', tgUser: '', activeServer: 'http://node-free-sgp-2.hostkita.xyz:20026', backupHours: 6, clanPrice: 500, clanRenamePrice: 300, premiumPrice: 10000, trakteerToken: '', update: null };
 db.settings = Object.assign({}, DEFAULTS, db.settings || {});
 delete db.settings.watchCoins; delete db.settings.watchExp;
@@ -540,6 +540,32 @@ function roomSweep() {
 const roomOut = (r) => ({ id: r.id, name: r.name, kind: r.kind, host: r.host, hostName: r.hostName, anime: r.anime || null, play: r.play || null, music: r.music || null,
   members: Object.keys(r.members).map((k) => ({ uid: k, name: r.members[k].name, photo: r.members[k].photo || '', muted: !!r.members[k].muted, role: r.members[k].role || '' })) });
 function iceOf() { const S = db.settings, ice = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }]; if (S.turnUrl) ice.push({ urls: S.turnUrl.split(',').map((x) => x.trim()).filter(Boolean), username: S.turnUser, credential: S.turnPass }); return ice; }
+// ---- Spotify search (client-credentials; the secret lives only in db.settings, never in the repo)
+const httpsJson = (opt, body) => new Promise((resolve, reject) => {
+  const rq = require('https').request(opt, (r) => { let d = ''; r.on('data', (c) => { d += c; }); r.on('end', () => { try { resolve({ status: r.statusCode, json: JSON.parse(d || '{}') }); } catch (e) { reject(new Error('Balasan Spotify tidak valid.')); } }); });
+  rq.on('error', reject); rq.setTimeout(10000, () => rq.destroy(new Error('Spotify lambat.'))); if (body) rq.write(body); rq.end();
+});
+let spTok = { t: '', exp: 0 };
+async function spotifyToken() {
+  const S = db.settings; if (!S.spotifyId || !S.spotifySecret) throw bad('Spotify belum diatur admin.');
+  if (spTok.t && spTok.exp > now() + 30000) return spTok.t;
+  const r = await httpsJson({ host: 'accounts.spotify.com', path: '/api/token', method: 'POST', headers: { Authorization: 'Basic ' + Buffer.from(S.spotifyId + ':' + S.spotifySecret).toString('base64'), 'Content-Type': 'application/x-www-form-urlencoded' } }, 'grant_type=client_credentials');
+  if (!r.json.access_token) throw bad('Kunci Spotify ditolak. Cek Client ID dan Secret di Admin Panel.');
+  spTok = { t: r.json.access_token, exp: now() + (r.json.expires_in || 3600) * 1000 }; return spTok.t;
+}
+const spCache = new Map();
+route('GET', '/music/search', async (req, p, b, q) => {
+  const u = auth(req); notBanned(u); if (!db.settings.spotifyOpen && !u.role) throw deny('Spotify dimatikan admin.');
+  const term = String(q.get('q') || '').trim().slice(0, 80); if (term.length < 2) throw bad('Ketik minimal 2 huruf.');
+  throttle('msearch:' + u.id, 6, 10000);
+  const key = term.toLowerCase(), hit = spCache.get(key); if (hit && hit.exp > now()) return { ok: true, items: hit.items, cached: true };
+  const tok = await spotifyToken();
+  const r = await httpsJson({ host: 'api.spotify.com', path: '/v1/search?type=track&limit=8&q=' + encodeURIComponent(term), method: 'GET', headers: { Authorization: 'Bearer ' + tok } });
+  if (r.status !== 200) throw bad('Pencarian Spotify gagal (' + r.status + ').');
+  const items = ((r.json.tracks || {}).items || []).map((t) => ({ id: t.id, title: t.name, artist: (t.artists || []).map((a) => a.name).join(', '), cover: ((t.album || {}).images || [])[2] ? t.album.images[2].url : '', url: 'https://open.spotify.com/track/' + t.id }));
+  spCache.set(key, { items, exp: now() + 6 * 3600000 }); if (spCache.size > 300) spCache.delete(spCache.keys().next().value);
+  return { ok: true, items };
+});
 route('GET', '/rooms', (req) => { auth(req); roomSweep(); return { ok: true, items: Object.values(db.rooms).filter((r) => Object.keys(r.members).length).map((r) => ({ id: r.id, name: r.name, kind: r.kind, hostName: r.hostName, count: Object.keys(r.members).length, anime: r.anime ? r.anime.title : '', music: !!r.music })) }; });
 route('POST', '/rooms', (req, p, b) => {
   const u = auth(req); notBanned(u); roomSweep(); const S = db.settings, kind = b.kind === 'nobar' ? 'nobar' : 'voice';
@@ -967,12 +993,12 @@ route('PUT', '/admin/server-config', (req, p, b) => {
   return { ok: true, activeServer: value };
 });
 
-route('GET', '/admin/settings', (req) => { const me = staff(req, 'moderator'); const st = Object.assign({}, db.settings); st.trakteerToken = me.role === 'superadmin' ? st.trakteerToken : (st.trakteerToken ? '***' : ''); st.tgToken = st.tgToken ? '***' : ''; return { ok: true, settings: st }; });
+route('GET', '/admin/settings', (req) => { const me = staff(req, 'moderator'); const st = Object.assign({}, db.settings); st.trakteerToken = me.role === 'superadmin' ? st.trakteerToken : (st.trakteerToken ? '***' : ''); st.tgToken = st.tgToken ? '***' : ''; st.spotifySecret = st.spotifySecret ? '***' : ''; if (me.role !== 'superadmin') { st.turnPass = st.turnPass ? '***' : ''; st.spotifyId = st.spotifyId ? '***' : ''; } return { ok: true, settings: st }; });
 route('PUT', '/admin/settings', (req, p, b) => {
   const me = staff(req, 'superadmin');
   for (const k of ['registerOpen', 'chatOpen', 'commentsOpen', 'gaOpen', 'voiceOpen', 'nobarOpen', 'ytOpen', 'spotifyOpen']) if (b[k] !== undefined) db.settings[k] = !!b[k];
   for (const k of ['minCoins', 'minExp', 'dayCoinCap', 'dayExpCap', 'dailyCoins', 'clanPrice', 'clanRenamePrice', 'premiumPrice', 'gaTax', 'gaPremiumDayPrice', 'gaMaxWinners', 'gaMinutes', 'voiceMax']) if (b[k] !== undefined) { const n = Math.floor(Number(b[k])); if (n >= 0 && n <= 100000) db.settings[k] = n; }
-  for (const k of ['turnUrl', 'turnUser', 'turnPass']) if (b[k] !== undefined) db.settings[k] = str(b[k], 200);
+  for (const k of ['turnUrl', 'turnUser', 'turnPass', 'spotifyId', 'spotifySecret']) if (b[k] !== undefined) db.settings[k] = str(b[k], 200);
   if (b.trakteerToken !== undefined) db.settings.trakteerToken = str(b.trakteerToken, 100);
   if (b.tgToken !== undefined && b.tgToken !== '***') db.settings.tgToken = str(b.tgToken, 100);
   if (b.tgChatId !== undefined) db.settings.tgChatId = str(b.tgChatId, 30);

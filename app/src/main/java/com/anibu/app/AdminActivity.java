@@ -558,6 +558,20 @@ public class AdminActivity extends Activity {
                     }
                 }));
                 content.addView(tn);
+                LinearLayout spc = card();
+                spc.addView(Ui.text(this, "Spotify (pencarian lagu untuk bot musik)", 13, Color.WHITE, true));
+                spc.addView(Ui.text(this, "Client ID dan Secret dari developer.spotify.com. Aktifkan juga saklar \"Bot musik: Spotify\" di atas. Secret tidak ditampilkan lagi setelah disimpan.", 11, Ui.MUTED, false));
+                final EditText spi = field("Client ID", InputType.TYPE_CLASS_TEXT), sps = field("Client Secret (kosongkan jika tidak diubah)", InputType.TYPE_CLASS_TEXT);
+                spi.setText(st.optString("spotifyId"));
+                spc.addView(spi); spc.addView(sps);
+                spc.addView(mini("Simpan Spotify", new Runnable() {
+                    @Override public void run() {
+                        JSONObject o = new JSONObject();
+                        try { o.put("spotifyId", spi.getText().toString().trim()); if (!sps.getText().toString().trim().isEmpty()) o.put("spotifySecret", sps.getText().toString().trim()); } catch (Exception ignored) { }
+                        Net.put("/admin/settings", o, ok("Tersimpan.", null));
+                    }
+                }));
+                content.addView(spc);
                 LinearLayout tg = card();
                 tg.addView(Ui.text(this, "Backup otomatis ke Telegram", 13, Color.WHITE, true));
                 tg.addView(Ui.text(this, "Isi token bot (dari @BotFather), ID Telegram kamu (angka) dan username. Jangan lupa tekan Start di bot kamu dulu.", 11, Ui.MUTED, false));
