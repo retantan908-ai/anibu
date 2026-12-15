@@ -95,6 +95,7 @@ final class ProfileScreen extends Screen {
         TextView nmT = Ui.text(act, p.username, 22, Color.WHITE, true);
         nameRow.addView(nmT);
         Fx.apply(nmT, p.fx);
+        if (p.fx.isEmpty() && Session.role.isEmpty()) RankFx.apply(nmT, p.rank);
         if (p.verified || p.premium) {
             LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(Ui.dp(18), Ui.dp(18));
             vp.leftMargin = Ui.dp(6);
@@ -108,7 +109,15 @@ final class ProfileScreen extends Screen {
         if (!Session.role.isEmpty()) chips.addView(NameTag.roleChip(act, Session.role, 11));
         else if (p.rank >= 0) chips.addView(new RankBadge(act, p.rank, 11));
         chips.addView(chip(roleLabel(), 0xFF565656));
-        if (p.premium) chips.addView(chip("Premium", 0xFF626262));
+        if (p.premium) {
+            long left = p.premiumUntil - System.currentTimeMillis();
+            String lbl = "Premium";
+            if (left > 0) {
+                long d = left / 86400000L, h = (left % 86400000L) / 3600000L, mn = (left % 3600000L) / 60000L;
+                lbl += " · sisa " + (d > 0 ? d + " hari " + h + " jam" : h > 0 ? h + " jam " + mn + " mnt" : mn + " mnt");
+            } else if (!Session.role.isEmpty()) lbl += " · staff";
+            chips.addView(chip(lbl, 0xFF626262));
+        }
         chips.addView(chip("ID " + (p.numId > 0 ? String.valueOf(p.numId) : "—"), 0x66383838));
         if (!p.clanTag.isEmpty()) chips.addView(chip("[" + p.clanTag + "]", 0x66878787));
         hero.addView(chips);

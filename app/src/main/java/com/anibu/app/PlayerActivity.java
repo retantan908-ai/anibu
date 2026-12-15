@@ -822,7 +822,27 @@ public class PlayerActivity extends Activity {
             setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
             return;
         }
+        if (enterPip()) return;
         super.onBackPressed();
+    }
+
+    private android.view.ViewGroup.LayoutParams stageLp;
+    private boolean enterPip() {
+        if (android.os.Build.VERSION.SDK_INT < 26 || stage == null) return false;
+        try {
+            enterPictureInPictureMode(new android.app.PictureInPictureParams.Builder()
+                    .setAspectRatio(new android.util.Rational(16, 9)).build());
+            return true;
+        } catch (Exception e) { return false; }
+    }
+    @Override protected void onUserLeaveHint() { super.onUserLeaveHint(); enterPip(); }
+    @Override public void onPictureInPictureModeChanged(boolean inPip, android.content.res.Configuration cfg) {
+        super.onPictureInPictureModeChanged(inPip, cfg);
+        if (stage == null || !(stage.getParent() instanceof android.view.ViewGroup)) return;
+        android.view.ViewGroup par = (android.view.ViewGroup) stage.getParent();
+        for (int i = 0; i < par.getChildCount(); i++) { View c = par.getChildAt(i); if (c != stage) c.setVisibility(inPip ? View.GONE : View.VISIBLE); }
+        if (inPip) { stageLp = stage.getLayoutParams(); stage.setLayoutParams(new android.view.ViewGroup.LayoutParams(-1, -1)); }
+        else if (stageLp != null) stage.setLayoutParams(stageLp);
     }
 
     @Override protected void onResume() {
@@ -834,7 +854,7 @@ public class PlayerActivity extends Activity {
     @Override protected void onStop() {
         super.onStop();
         stopTicker();
-        if (player != null) player.pause();
+        if (player != null && !(android.os.Build.VERSION.SDK_INT >= 24 && isInPictureInPictureMode())) player.pause();
         if (webView != null) webView.onPause();
     }
 

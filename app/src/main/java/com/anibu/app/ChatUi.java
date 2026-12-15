@@ -27,6 +27,7 @@ final class ChatUi {
     interface Menu {
         void reply(JSONObject m);
         void delete(JSONObject m);   // null = not offered
+        void pin(JSONObject m);
     }
     interface Maker { View make(JSONObject m); }
 
@@ -85,7 +86,7 @@ final class ChatUi {
             // Tampilkan seluruh isi pesan yang dikutip, tanpa pemotongan baris.
             qt.setMaxLines(20000);
             qt.setSingleLine(false);
-            qt.setMaxWidth(Ui.dp(250));
+            qt.setMaxWidth(Ui.dp(300));
             q.addView(qt);
             LinearLayout.LayoutParams qp = new LinearLayout.LayoutParams(-2, -2);
             qp.bottomMargin = Ui.dp(4);
@@ -97,7 +98,7 @@ final class ChatUi {
         String text = m.optString("text");
         if (!text.isEmpty()) {
             TextView body = Ui.text(act, text, 14, Color.WHITE, false);
-            body.setMaxWidth(Ui.dp(250));
+            body.setMaxWidth(Ui.dp(300));
             body.setMaxLines(20000);
             body.setSingleLine(false);
             SpannableString styled = new SpannableString(text);
@@ -280,6 +281,7 @@ final class ChatUi {
             labels.add("Lihat profil"); acts.add(() -> act.push(new UserProfileScreen(act, num)));
             labels.add("Kirim pesan"); acts.add(() -> act.push(new DmScreen(act, num)));
         }
+        if (!Session.role.isEmpty() && !m.optString("id").isEmpty()) { labels.add("Sematkan pesan"); acts.add(() -> menu.pin(m)); }
         if (Session.isStaff()) { labels.add("Hapus pesan"); acts.add(() -> menu.delete(m)); }
         else if (!mine) { labels.add("Laporkan"); acts.add(() -> Reports.report(act, "chat", m.optString("name") + ": " + m.optString("text"))); }
         new AlertDialog.Builder(act).setItems(labels.toArray(new String[0]), (d, i) -> acts.get(i).run()).show();

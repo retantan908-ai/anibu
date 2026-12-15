@@ -63,14 +63,32 @@ public final class FishGameActivity extends Activity {
                 else Net.get(path, cb);
             } catch (Exception e) { done(id, false, "Permintaan tidak valid."); }
         }
+        @JavascriptInterface public void inGame(boolean b) { inGame = b; }
         @JavascriptInterface public String role() { return Session.role == null ? "" : Session.role; }
     }
 
+    private boolean inGame = false;
+    private boolean enterPip() {
+        if (android.os.Build.VERSION.SDK_INT < 26) return false;
+        try {
+            enterPictureInPictureMode(new android.app.PictureInPictureParams.Builder()
+                    .setAspectRatio(new android.util.Rational(16, 9)).build());
+            return true;
+        } catch (Exception e) { return false; }
+    }
+    @Override protected void onUserLeaveHint() { super.onUserLeaveHint(); if (inGame) enterPip(); }
     @Override public void onBackPressed() {
         if (web != null) web.evaluateJavascript(
-                "document.getElementById('game').classList.contains('active') ? (document.getElementById('leave').click(),'handled') : 'exit'",
-                value -> { if (value == null || value.contains("exit")) finish(); });
+                "document.getElementById('game').classList.contains('active') ? 'game' : 'exit'",
+                value -> {
+                    if (value != null && value.contains("game")) { inGame = true; if (!enterPip()) web.evaluateJavascript("document.getElementById('leave').click()", null); }
+                    else finish();
+                });
         else super.onBackPressed();
+    }
+    @Override public void onPictureInPictureModeChanged(boolean inPip, android.content.res.Configuration cfg) {
+        super.onPictureInPictureModeChanged(inPip, cfg);
+        if (web != null) web.evaluateJavascript("document.body.classList.toggle('pip'," + inPip + ")", null);
     }
     @Override protected void onDestroy() {
         if (web != null) { web.stopLoading(); web.loadUrl("about:blank"); web.destroy(); web = null; }

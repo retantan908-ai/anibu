@@ -32,6 +32,7 @@ final class NameTag {
         name.setSingleLine(true);
         row.addView(name);
         Fx.apply(name, m.optString("fx"));
+        if (m.optString("fx").isEmpty() && m.optString("role").isEmpty()) RankFx.apply(name, m.optInt("rank", -1));
         if (m.optBoolean("verified") || m.optBoolean("premium")) {
             LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(Ui.dp(14), Ui.dp(14));
             vp.leftMargin = Ui.dp(4);
@@ -53,7 +54,7 @@ final class NameTag {
         } else if (ri >= 0) {
             LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-2, -2);
             rp.leftMargin = Ui.dp(4);
-            meta.addView(new RankBadge(c, ri, 8), rp);
+            { RankBadge rb = new RankBadge(c, ri, 8); RankFx.pulse(rb, ri); meta.addView(rb, rp); }
         }
         if (m.optLong("numId") > 0) meta.addView(chip(c, "ID " + m.optLong("numId"), 0x66404060));
         String clan = m.optString("clan");

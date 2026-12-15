@@ -785,6 +785,21 @@ public class AdminActivity extends Activity {
             pr.addView(mini("Cabut Premium", new Runnable() {
                 @Override public void run() { Net.put("/admin/users/" + id, j("premiumDays", 0), ok("Premium dicabut.", null)); }
             }));
+            pr.addView(mini("Atur sisa waktu", new Runnable() {
+                @Override public void run() {
+                    final android.widget.EditText et = new android.widget.EditText(AdminActivity.this);
+                    et.setHint("Sisa waktu (hari, boleh 0.5 = 12 jam)");
+                    et.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
+                    new android.app.AlertDialog.Builder(AdminActivity.this).setTitle("Atur sisa Premium").setView(et)
+                            .setNegativeButton("Batal", null)
+                            .setPositiveButton("Simpan", (dd, w) -> {
+                                double days;
+                                try { days = Double.parseDouble(et.getText().toString().trim()); } catch (Exception e) { days = -1; }
+                                if (days < 0) { Ui.toast(AdminActivity.this, "Angka tidak valid."); return; }
+                                Net.put("/admin/users/" + id, j("premiumSetMinutes", (long) Math.round(days * 1440)), ok("Sisa premium diatur.", null));
+                            }).show();
+                }
+            }));
             c.addView(pr);
         }
         if (isSuper()) {

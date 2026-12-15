@@ -43,6 +43,14 @@ final class ChatScreen extends Screen {
         LinearLayout col = new LinearLayout(act);
         col.setOrientation(LinearLayout.VERTICAL);
         col.addView(Rows.topBar(act, "Global Chat", false));
+        pinBar = new LinearLayout(act);
+        pinBar.setPadding(Ui.dp(12), Ui.dp(8), Ui.dp(12), Ui.dp(8));
+        pinBar.setBackground(Ui.glass(6, false));
+        pinBar.setVisibility(View.GONE);
+        LinearLayout.LayoutParams pbp = new LinearLayout.LayoutParams(-1, -2);
+        pbp.setMargins(Ui.dp(12), Ui.dp(4), Ui.dp(12), Ui.dp(4));
+        col.addView(pinBar, pbp);
+        loadPinned();
         clanBar = new LinearLayout(act);
         clanBar.setPadding(Ui.dp(14), 0, Ui.dp(14), Ui.dp(4));
         col.addView(clanBar, new LinearLayout.LayoutParams(-1, -2));
@@ -230,7 +238,36 @@ final class ChatScreen extends Screen {
     private final ChatUi.Menu menu = new ChatUi.Menu() {
         @Override public void reply(org.json.JSONObject m) { replyBar.set(m); if (input != null) input.requestFocus(); }
         @Override public void delete(org.json.JSONObject m) { confirmDelete(m); }
+        @Override public void pin(org.json.JSONObject m) {
+            org.json.JSONObject body = new org.json.JSONObject();
+            try { body.put("id", m.optString("id")); } catch (org.json.JSONException ignored) { return; }
+            Net.post("/chat/pin", body, (res, err) -> {
+                if (err != null) { Ui.toast(act, err); return; }
+                Ui.toast(act, "Pesan disematkan. Semua orang dapat notifikasi.");
+                loadPinned();
+            });
+        }
     };
+    private LinearLayout pinBar;
+    private void loadPinned() {
+        if (pinBar == null) return;
+        Net.get("/chat/pinned", (res, err) -> {
+            pinBar.removeAllViews();
+            org.json.JSONObject p = res == null ? null : res.optJSONObject("pinned");
+            if (p == null) { pinBar.setVisibility(View.GONE); return; }
+            pinBar.setVisibility(View.VISIBLE);
+            TextView t = Ui.text(act, "📌 " + p.optString("name") + ": " + p.optString("text"), 12.5f, android.graphics.Color.WHITE, true);
+            t.setMaxLines(2);
+            t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            pinBar.addView(t);
+            pinBar.setOnLongClickListener(v -> {
+                if (Session.role.isEmpty()) return false;
+                new AlertDialog.Builder(act).setTitle("Lepas sematan?").setNegativeButton("Batal", null)
+                        .setPositiveButton("Lepas", (d, w) -> Net.delete("/chat/pin", (r2, e2) -> loadPinned())).show();
+                return true;
+            });
+        });
+    }
 
     private String viewUid = "";
 
@@ -281,6 +318,7 @@ final class ChatScreen extends Screen {
     }
 
     @Override void onShow() {
+        loadPinned();
         ChatRepo.listen(onChat);
         Session.listen(onSession);
         renderInput();

@@ -29,6 +29,7 @@ final class ClanChatScreen extends Screen {
     private final ChatUi.Menu menu = new ChatUi.Menu() {
         @Override public void reply(JSONObject m) { replyBar.set(m); input.requestFocus(); }
         @Override public void delete(JSONObject m) { Ui.toast(act, "Hapus pesan clan lewat admin panel."); }
+        @Override public void pin(JSONObject m) { Ui.toast(act, "Sematan hanya untuk Global Chat."); }
     };
 
     ClanChatScreen(MainActivity a) { super(a); }

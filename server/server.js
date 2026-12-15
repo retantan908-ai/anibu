@@ -67,6 +67,9 @@ const TIERS = [[5, 'Pendatang'], [10, 'Pemula'], [20, 'Anggota'], [30, 'Penggema
   [90, 'Master'], [100, 'Shinobi'], [125, 'Immortal'], [150, 'Nebula'], [200, 'Sovereign'], [300, 'Apex'], [500, 'Celestial']];
 const levelOf = (u) => 1 + Math.floor((u.exp || 0) / 300);
 function rankIdx(lv) { let r = -1; TIERS.forEach((t, i) => { if (lv >= t[0]) r = i; }); return r; }
+db.fishLog = db.fishLog || [];
+function logFish(u, type, detail) { db.fishLog.push({ id: nid(), t: now(), uid: u.id, n: u.numId, name: u.username, type, detail: String(detail || '').slice(0, 200) }); if (db.fishLog.length > 1500) db.fishLog.splice(0, db.fishLog.length - 1500); }
+function notify(u, title, body, kind) { u.notifs = u.notifs || []; u.notifs.push({ id: nid(), title: String(title).slice(0, 80), body: String(body || '').slice(0, 240), kind: kind || 'info', time: now(), read: false }); if (u.notifs.length > 60) u.notifs.splice(0, u.notifs.length - 60); }
 const isPrem = (u) => (u.premiumUntil || 0) > now() || !!u.role;
 const itemById = (id) => db.market.find((i) => i.id === Number(id));
 function eqItem(u, type) { const it = u.eq && itemById(u.eq[type]); return it && it.type === type ? it : null; }
@@ -217,7 +220,7 @@ route('POST', '/fish/islands/:code/leave', (req, p) => {
 });
 route('GET', '/fish/profile', (req) => {
   const u = auth(req);
-  return { ok: true, user: priv(u), fish: (u.fishCollection || []).slice(-300), fx: fishState(u) };
+  return { ok: true, user: priv(u), fish: u.fishCollection || [], fx: fishState(u) };
 });
 // ---- Anibu Fish: spesies, rarity, rod, diamond ----
 const FISH_TIERS = ['Common', 'Uncommon', 'Epic', 'Legendary', 'Mythic', 'Secret', 'Divine'];
@@ -268,7 +271,7 @@ function fishRoll(u) {
   return { name: sp[1], spr: sp[0], rarity: FISH_TIERS[tier], tier, kg, fr: Math.round(fr * 100) / 100, gem, exp: FISH_EXP[tier] };
 }
 route('POST', '/fish/flag', (req, p, b) => {
-  const u = auth(req); u.fishFlags = (u.fishFlags || 0) + 1; u.fishBlockUntil = now() + Math.min(3, u.fishFlags) * 5 * 60000; save();
+  const u = auth(req); u.fishFlags = (u.fishFlags || 0) + 1; logFish(u, 'auto-click', 'terdeteksi #' + u.fishFlags); u.fishBlockUntil = now() + Math.min(3, u.fishFlags) * 5 * 60000; save();
   return { ok: true, minutes: Math.min(3, u.fishFlags) * 5 };
 });
 route('POST', '/fish/bite', (req, p, b) => {
@@ -286,7 +289,8 @@ route('POST', '/fish/catch', (req, p, b) => {
   u.fishPending = null;
   const caught = { id: nid(), name: f.name, spr: f.spr, rarity: f.rarity, tier: f.tier, kg: f.kg, gem: f.gem, exp: f.exp, time: now() };
   u.exp = (u.exp || 0) + f.exp; u.fishCollection = u.fishCollection || []; u.fishCollection.push(caught);
-  if (u.fishCollection.length > 500) u.fishCollection.splice(0, u.fishCollection.length - 500);
+  if (u.fishCollection.length > 3000) u.fishCollection.splice(0, u.fishCollection.length - 3000);
+  logFish(u, 'tangkap', caught.name + ' ' + caught.rarity + ' ' + caught.kg + 'kg +' + caught.gem + 'gem');
   save();
   return { ok: true, fish: caught, user: priv(u), fx: fishState(u), collectionCount: u.fishCollection.length };
 });
@@ -297,9 +301,9 @@ route('POST', '/fish/sell', (req, p, b) => {
   const sel = ids ? items.filter((f) => ids.includes(String(f.id))) : items.slice();
   if (!sel.length) throw bad('Belum ada ikan yang dipilih.');
   const total = sel.reduce((n, f) => n + Math.max(1, Number(f.gem) || Math.round((Number(f.coins) || 10) / 4)), 0);
-  fishState(u); const mult = Number(db.settings.fishSellMult || 100) / 100; const paid = Math.max(1, Math.round(total * mult)); u.fishGems += paid;
+  fishState(u); const mult = Number(db.settings.fishSellMult || 100) / 100; const paid = Math.max(1, Math.round(total * mult)); u.fishGems += paid; logFish(u, 'jual', sel.length + ' ikan = ' + paid + ' gem');
   const gone = new Set(sel.map((f) => f.id)); u.fishCollection = items.filter((f) => !gone.has(f.id)); save();
-  return { ok: true, sold: sel.length, gems: paid, user: priv(u), fx: fishState(u), fish: u.fishCollection.slice(-300) };
+  return { ok: true, sold: sel.length, gems: paid, user: priv(u), fx: fishState(u), fish: u.fishCollection };
 });
 route('GET', '/fish/admin', (req) => {
   const u = auth(req); if (rank(u.role) < 2) throw deny('Khusus admin.');
@@ -329,6 +333,34 @@ route('POST', '/fish/luck', (req, p, b) => {
   t.fishLuckPct = pct; t.fishLuckUntil = pct ? now() + mins * 60000 : 0; logA(u, 'luck ikan ' + t.username + ' +' + pct + '% ' + mins + 'm'); save();
   return { ok: true, target: t.username };
 });
+route('GET', '/fish/log', (req, p, b, q) => {
+  const u = auth(req); if (rank(u.role) < 2) throw deny('Khusus admin.');
+  const who = q && q.get('n'), type = q && q.get('type'); let l = db.fishLog;
+  if (who) l = l.filter((x) => String(x.n) === String(who)); if (type) l = l.filter((x) => x.type === type);
+  return { ok: true, log: l.slice(-200).reverse() };
+});
+route('POST', '/fish/give', (req, p, b) => {
+  const u = auth(req); if (u.role !== 'superadmin') throw deny('Khusus Super Admin.');
+  const n = Math.trunc(Number(b.gems) || 0); if (!n || Math.abs(n) > 1e8) throw bad('Jumlah diamond tidak valid.');
+  const t = db.users.find((x) => String(x.numId) === String(b.numId).trim()); if (!t) throw nf('ID pengguna tidak ditemukan.');
+  fishState(t); t.fishGems = Math.max(0, t.fishGems + n);
+  logFish(t, 'admin-give', (n > 0 ? '+' : '') + n + ' gem oleh ' + u.username); logA(u, 'diamond mancing ' + n + ' ke #' + t.numId);
+  notify(t, n > 0 ? 'Kamu dapat ' + n + ' 💎' : 'Diamond dikurangi ' + (-n), 'Dari ' + u.username + ' (Anibu Fish)', 'gift'); save();
+  return { ok: true, gems: t.fishGems, name: t.username };
+});
+route('GET', '/fish/user/:numId', (req, p) => {
+  const me = auth(req); if (me.role !== 'superadmin') throw deny('Khusus Super Admin.');
+  const t = db.users.find((x) => String(x.numId) === String(p.numId)); if (!t) throw nf('ID pengguna tidak ditemukan.');
+  fishState(t); const col = t.fishCollection || [], by = {}; let kg = 0, val = 0, best = null;
+  FISH_TIERS.forEach((x) => by[x] = 0);
+  col.forEach((f) => { by[f.rarity] = (by[f.rarity] || 0) + 1; kg += Number(f.kg) || 0; val += Number(f.gem) || 0; if (!best || f.kg > best.kg) best = f; });
+  const log = db.fishLog.filter((x) => x.uid === t.id);
+  const count = (ty) => log.filter((x) => x.type === ty).length;
+  return { ok: true, user: { numId: t.numId, name: t.username, role: t.role || '', level: levelOf(t), exp: t.exp || 0, coins: t.anicoin || 0, premiumUntil: t.premiumUntil || 0 },
+    fish: { gems: t.fishGems, rod: t.fishRod, rods: t.fishRods, inBag: col.length, byTier: by, totalKg: Math.round(kg * 100) / 100, bagValue: val, best, flags: t.fishFlags || 0,
+      blockedUntil: t.fishBlockUntil || 0, luckPct: t.fishLuckUntil > now() ? t.fishLuckPct || 0 : 0, caught: count('tangkap'), sells: count('jual'), logCount: log.length },
+    recent: log.slice(-40).reverse() };
+});
 route('GET', '/fish/shop', (req) => {
   const u = auth(req); return { ok: true, rods: FISH_RODS, fx: fishState(u) };
 });
@@ -336,7 +368,7 @@ route('POST', '/fish/shop/buy', (req, p, b) => {
   const u = auth(req); notBanned(u); fishState(u); const r = FISH_RODS.find((x) => x.id === str(b.rod, 12));
   if (!r) throw bad('Rod tidak ada.'); if (u.fishRods.includes(r.id)) throw bad('Rod ini sudah kamu punya.');
   if (u.fishGems < r.price) throw bad('Diamond kurang. Butuh ' + r.price + ', punya ' + u.fishGems + '.');
-  u.fishGems -= r.price; u.fishRods.push(r.id); u.fishRod = r.id; save();
+  u.fishGems -= r.price; logFish(u, 'beli rod', r.name + ' -' + r.price + ' gem'); u.fishRods.push(r.id); u.fishRod = r.id; save();
   return { ok: true, fx: fishState(u) };
 });
 route('POST', '/fish/equip', (req, p, b) => {
@@ -348,12 +380,12 @@ route('POST', '/fish/exchange', (req, p, b) => {
   if (b.dir === 'buy') {
     const n = Math.floor(Number(b.gems) || 0), price = db.settings.fishBuyRate || 5, cost = Math.ceil(n * price);
     if (n < 1) throw bad('Minimal beli 1 diamond.'); if ((u.anicoin || 0) < cost) throw bad('Koin kurang. Butuh ' + cost + '.');
-    u.anicoin -= cost; u.fishGems += n; save();
+    u.anicoin -= cost; u.fishGems += n; logFish(u, 'beli gem', n + ' gem -' + cost + ' koin'); save();
     return { ok: true, gems: n, cost, user: priv(u), fx: fishState(u) };
   }
   const n = Math.floor(Number(b.gems) || 0), rate = db.settings.fishGemRate || 2;
   if (n < 10) throw bad('Minimal tukar 10 diamond.'); if (n > u.fishGems) throw bad('Diamond kamu tidak cukup.');
-  u.fishGems -= n; u.anicoin = (u.anicoin || 0) + n * rate; save();
+  u.fishGems -= n; u.anicoin = (u.anicoin || 0) + n * rate; logFish(u, 'tukar gem', n + ' gem -> ' + n * rate + ' koin'); save();
   return { ok: true, coins: n * rate, user: priv(u), fx: fishState(u) };
 });
 route('POST','/fish/wheel',(req)=>{const u=auth(req);notBanned(u);if(!['moderator','admin','superadmin'].includes(String(u.role||'').toLowerCase()))throw deny('Roda hanya untuk role staff.');throttle('fishwheel:'+u.id,1,60000);const buffs=[{label:'Luck +25%',luck:1.25},{label:'Luck +50%',luck:1.5},{label:'Luck +100%',luck:2},{label:'Gigitan lebih cepat',luck:1.35},{label:'Ikan lebih besar',luck:1.2},{label:'Luck +200%',luck:3}],b=buffs[Math.floor(Math.random()*buffs.length)];u.fishLuck=b.luck;u.fishLuckUntil=now()+3600000;save();return {ok:true,buff:b,expiresAt:u.fishLuckUntil};});
@@ -440,7 +472,19 @@ const chatPage = (list, q) => {
   if (beforeId) return list.filter((m) => m.id < beforeId).slice(-limit);
   return list.slice(-limit);
 };
-route('GET', '/chat', (req, p, b, q) => { auth(req); return { ok: true, messages: chatPage(db.chat, q).map(decoMsg) }; });
+route('GET', '/notifs', (req) => { const u = auth(req); const l = (u.notifs || []).slice(-40).reverse(); return { ok: true, items: l, unread: l.filter((x) => !x.read).length }; });
+route('POST', '/notifs/read', (req) => { const u = auth(req); (u.notifs || []).forEach((x) => { x.read = true; }); save(); return { ok: true }; });
+db.pinned = db.pinned || null;
+route('GET', '/chat/pinned', (req) => { auth(req); return { ok: true, pinned: db.pinned }; });
+route('POST', '/chat/pin', (req, p, b) => {
+  const u = auth(req); if (rank(u.role) < 1) throw deny('Khusus yang punya role.');
+  const m = db.chat.find((x) => String(x.id) === String(b.id)); if (!m) throw nf('Pesan tidak ditemukan.');
+  db.pinned = { id: m.id, name: m.name, text: String(m.text || (m.sticker ? '[stiker]' : '')).slice(0, 200), by: u.username, time: now() };
+  logA(u, 'sematkan chat #' + m.id); db.users.forEach((x) => notify(x, '📌 Pesan disematkan', m.name + ': ' + db.pinned.text, 'pin')); save();
+  return { ok: true, pinned: db.pinned };
+});
+route('DELETE', '/chat/pin', (req) => { const u = auth(req); if (rank(u.role) < 1) throw deny('Khusus yang punya role.'); db.pinned = null; logA(u, 'lepas sematan chat'); save(); return { ok: true }; });
+route('GET', '/chat', (req, p, b, q) => { auth(req); return { ok: true, messages: chatPage(db.chat, q).map(decoMsg), pinned: db.pinned }; });
 route('POST', '/chat', (req, p, b) => {
   const u = auth(req); notBanned(u);
   if (!db.settings.chatOpen && !u.role) throw deny('Chat sedang ditutup.');
@@ -841,7 +885,7 @@ route('POST', '/admin/gift', (req, p, b) => {
   let targets;
   if (String(b.target).toLowerCase() === 'all') { if (me.role !== 'superadmin') throw deny('Hadiah ke semua hanya Super Admin.'); targets = db.users; }
   else { const t = db.users.find((u) => String(u.numId) === String(b.target).trim()); if (!t) throw nf('ID pengguna tidak ada.'); targets = [t]; }
-  targets.forEach((u) => { u.anicoin = (u.anicoin || 0) + coins; u.exp = (u.exp || 0) + exp; recordLb(u, 'exp', exp); });
+  targets.forEach((u) => { u.anicoin = (u.anicoin || 0) + coins; u.exp = (u.exp || 0) + exp; recordLb(u, 'exp', exp); notify(u, '🎁 Hadiah dari admin', [coins ? '+' + coins + ' koin' : '', exp ? '+' + exp + ' EXP' : ''].filter(Boolean).join(' · '), 'gift'); });
   logA(me, 'hadiah ' + coins + ' koin + ' + exp + ' exp ke ' + (targets.length > 1 ? 'SEMUA (' + targets.length + ')' : '#' + targets[0].numId));
   save();
   return { ok: true, count: targets.length };
@@ -881,10 +925,15 @@ route('PUT', '/admin/users/:id', (req, p, b) => {
     if (u.numId === 1 || n === 1) throw deny('ID 1 dikunci untuk Super Admin utama.');
     u.numId = n;
   }
+  if (b.premiumSetMinutes !== undefined) {
+    if (rank(me.role) < 2) throw deny('Hanya admin.');
+    const mn = Math.max(0, Math.min(5256000, Math.floor(Number(b.premiumSetMinutes)) || 0));
+    u.premiumUntil = mn > 0 ? now() + mn * 60000 : 0; notify(u, '👑 Premium diatur admin', mn > 0 ? 'Sisa premium: ' + mn + ' menit' : 'Premium dihentikan', 'gift'); logA(me, 'set premium #' + u.numId + ' ' + mn + 'm');
+  }
   if (b.premiumDays !== undefined) {
     if (rank(me.role) < 2) throw deny('Hanya admin.');
     const d = Math.floor(Number(b.premiumDays)) || 0;
-    u.premiumUntil = d > 0 ? Math.max(now(), u.premiumUntil || 0) + Math.min(d, 3650) * 86400000 : 0;
+    u.premiumUntil = d > 0 ? Math.max(now(), u.premiumUntil || 0) + Math.min(d, 3650) * 86400000 : 0; if (d > 0) notify(u, '👑 Premium bertambah', '+' + d + ' hari', 'gift');
   }
   if (b.role !== undefined) {
     if (me.role !== 'superadmin') throw deny('Hanya Super Admin.');
