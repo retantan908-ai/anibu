@@ -55,7 +55,7 @@ final class ClanSettingsScreen extends Screen {
             perms.clear();
             JSONArray mp = clan.optJSONArray("myPerms");
             for (int i = 0; mp != null && i < mp.length(); i++) perms.add(mp.optString(i));
-            owner = clan.optBoolean("isOwner");
+            owner = clan.optBoolean("isOwner") || (!clan.optString("ownerUid").isEmpty() && clan.optString("ownerUid").equals(Session.uid()));
             render();
         });
     }
@@ -103,6 +103,7 @@ final class ClanSettingsScreen extends Screen {
 
     private void render() {
         box.removeAllViews();
+        if (!clan.has("myPerms")) box.addView(Rows.note(act, "Server belum versi terbaru: upload Anibu-Server.zip terbaru lalu restart, baru pengaturan clan bisa diubah."));
         boolean edit = can("edit");
         int members = res.optJSONArray("members") == null ? 0 : res.optJSONArray("members").length();
         int cap = clan.optInt("capacity", 30);

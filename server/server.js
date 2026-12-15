@@ -139,7 +139,7 @@ function fishCode() {
 function fishIslandOut(island) {
   const cutoff = now() - 45000;
   const players = Object.values(island.players || {}).filter((p) => p.lastSeen > cutoff)
-    .map((p) => ({ uid: p.uid, name: p.name, x: p.x, y: p.y, level: p.level || 1 }));
+    .map((p) => ({ uid: p.uid, name: p.name, x: p.x, y: p.y, level: p.level || 1, face: p.face || 'down', pose: p.pose || '', rod: p.rod || 'wood', held: p.held || null, bob: p.bob || null, mv: !!p.mv }));
   return { code: island.code, name: island.name, owner: island.ownerName, players,
     count: players.length, capacity: 24, messages: (island.messages || []).slice(-40) };
 }
@@ -186,10 +186,15 @@ route('POST', '/fish/islands/:code/state', (req, p, b) => {
   const u = auth(req), island = db.fishIslands[str(p.code, 8).toUpperCase()];
   if (!island) throw nf('Pulau sudah tidak tersedia.');
   const me = fishMember(island, u);
-  me.x = Math.max(0.04, Math.min(0.96, Number(b.x) || 0.5));
-  me.y = Math.max(0.35, Math.min(0.94, Number(b.y) || 0.58));
-  me.lastSeen = now(); me.level = levelOf(u); save();
-  return { ok: true };
+  me.x = Math.max(0.01, Math.min(0.99, Number(b.x) || 0.5));
+  me.y = Math.max(0.01, Math.min(0.99, Number(b.y) || 0.5));
+  me.face = ['up', 'down', 'left', 'right'].includes(b.face) ? b.face : 'down';
+  me.pose = ['rod', 'hold', 'cheer', 'sit', 'sleep', 'cast'].includes(b.pose) ? b.pose : '';
+  me.rod = FISH_RODS.some((r) => r.id === b.rod) ? b.rod : 'wood'; me.mv = !!b.mv;
+  me.held = b.held && typeof b.held.spr === 'string' ? { spr: str(b.held.spr, 4), kg: Math.max(0, Number(b.held.kg) || 0), name: str(b.held.name, 30), rarity: str(b.held.rarity, 12) } : null;
+  me.bob = b.bob && isFinite(b.bob.x) && isFinite(b.bob.y) ? { x: Math.round(b.bob.x), y: Math.round(b.bob.y) } : null;
+  me.lastSeen = now(); me.level = levelOf(u);
+  return { ok: true, players: fishIslandOut(island).players };
 });
 route('POST', '/fish/islands/:code/chat', (req, p, b) => {
   const u = auth(req); notBanned(u);
@@ -217,7 +222,7 @@ route('GET', '/fish/profile', (req) => {
 // ---- Anibu Fish: spesies, rarity, rod, diamond ----
 const FISH_TIERS = ['Common', 'Uncommon', 'Epic', 'Legendary', 'Mythic', 'Secret', 'Divine'];
 const FISH_TW = [52, 28, 11, 5.5, 2.5, 0.9, 0.1];            // peluang dasar (%) — Divine 0.1%
-const FISH_EXP = [4, 9, 30, 70, 140, 260, 500];
+const FISH_EXP = [1, 2, 5, 12, 25, 50, 100];
 const FISH_GEM = [2, 6, 22, 80, 280, 900, 4500];              // diamond dasar per tier
 const FISH_SP = [
   ['c0', 'Ikan Tongkol', 0, 1, 8], ['c1', 'Ikan Bendera', 0, 0.5, 4], ['c2', 'Ikan Lele Laut', 0, 2, 12], ['c3', 'Ikan Kembung', 0, 1, 6], ['c4', 'Udang Merah', 0, 0.05, 0.5],
@@ -237,17 +242,23 @@ const FISH_RODS = [
 ];
 const rodOf = (id) => FISH_RODS.find((r) => r.id === id) || FISH_RODS[0];
 function fishState(u) {
+  const lvl = rank(u.role);
   u.fishRods = Array.isArray(u.fishRods) && u.fishRods.length ? u.fishRods : ['wood'];
+  if (lvl >= 1) u.fishRods = FISH_RODS.map((r) => r.id);
   if (!u.fishRods.includes(u.fishRod)) u.fishRod = 'wood';
   u.fishGems = Math.max(0, Math.floor(Number(u.fishGems) || 0));
-  return { gems: u.fishGems, rod: u.fishRod, rods: u.fishRods, rate: db.settings.fishGemRate || 2 };
+  const g = Number(db.settings.fishLuckUntil || 0) > now() ? Number(db.settings.fishLuckPct || 0) : 0;
+  const m = Number(u.fishLuckUntil || 0) > now() && u.fishLuckPct ? Number(u.fishLuckPct) : 0;
+  return { gems: u.fishGems, rod: u.fishRod, rods: u.fishRods, rate: db.settings.fishGemRate || 2, staff: lvl >= 1, admin: lvl >= 2, sa: lvl >= 4 || u.role === 'superadmin', luckPct: g + m };
 }
 function fishRoll(u) {
   const staff = ['moderator', 'admin', 'superadmin'].includes(String(u.role || '').toLowerCase());
   const buff = staff && Number(u.fishLuckUntil || 0) > now() ? Math.max(1, Number(u.fishLuck || 1)) : 1;
   fishState(u);
-  const luck = (1 + rodOf(u.fishRod).luck) * buff;
-  const w = FISH_TW.map((v, i) => (i < 2 ? v : v * luck));
+  const gp = Number(db.settings.fishLuckUntil || 0) > now() ? Number(db.settings.fishLuckPct || 0) : 0, mp = Number(u.fishLuckUntil || 0) > now() ? Number(u.fishLuckPct || 0) : 0;
+  const luck = (1 + rodOf(u.fishRod).luck) * buff * (1 + (gp + mp) / 100);
+  const base = Array.isArray(db.settings.fishRates) && db.settings.fishRates.length === 7 ? db.settings.fishRates : FISH_TW;
+  const w = base.map((v, i) => (i < 2 ? v : v * luck));
   let roll = Math.random() * w.reduce((a, b) => a + b, 0), tier = 0;
   for (let i = 0; i < w.length; i++) { roll -= w[i]; if (roll <= 0) { tier = i; break; } }
   const list = FISH_SP.filter((s) => s[2] === tier), sp = list[Math.floor(Math.random() * list.length)];
@@ -255,8 +266,13 @@ function fishRoll(u) {
   const gem = Math.max(1, Math.round(FISH_GEM[tier] * (0.7 + fr * 0.9)));
   return { name: sp[1], spr: sp[0], rarity: FISH_TIERS[tier], tier, kg, fr: Math.round(fr * 100) / 100, gem, exp: FISH_EXP[tier] };
 }
+route('POST', '/fish/flag', (req, p, b) => {
+  const u = auth(req); u.fishFlags = (u.fishFlags || 0) + 1; u.fishBlockUntil = now() + Math.min(3, u.fishFlags) * 5 * 60000; save();
+  return { ok: true, minutes: Math.min(3, u.fishFlags) * 5 };
+});
 route('POST', '/fish/bite', (req, p, b) => {
-  const u = auth(req); notBanned(u); throttle('fishbite:' + u.id, 1, 1200);
+  const u = auth(req); notBanned(u);
+  if (Number(u.fishBlockUntil || 0) > now()) throw deny('Auto-click terdeteksi. Memancing dibekukan ' + Math.ceil((u.fishBlockUntil - now()) / 60000) + ' menit.'); throttle('fishbite:' + u.id, 1, 1200);
   const f = fishRoll(u); u.fishPending = Object.assign({ t: now() }, f); save();
   return { ok: true, fish: f, fx: fishState(u) };
 });
@@ -283,6 +299,31 @@ route('POST', '/fish/sell', (req, p, b) => {
   fishState(u); u.fishGems += total;
   const gone = new Set(sel.map((f) => f.id)); u.fishCollection = items.filter((f) => !gone.has(f.id)); save();
   return { ok: true, sold: sel.length, gems: total, user: priv(u), fx: fishState(u), fish: u.fishCollection.slice(-300) };
+});
+route('GET', '/fish/admin', (req) => {
+  const u = auth(req); if (rank(u.role) < 2) throw deny('Khusus admin.');
+  return { ok: true, rates: Array.isArray(db.settings.fishRates) && db.settings.fishRates.length === 7 ? db.settings.fishRates : FISH_TW, tiers: FISH_TIERS, gemRate: db.settings.fishGemRate || 2,
+    luck: { pct: Number(db.settings.fishLuckPct || 0), until: Number(db.settings.fishLuckUntil || 0) }, sa: u.role === 'superadmin' };
+});
+route('POST', '/fish/admin', (req, p, b) => {
+  const u = auth(req); if (u.role !== 'superadmin') throw deny('Khusus Super Admin.');
+  if (b.rates !== undefined) {
+    const r = Array.isArray(b.rates) ? b.rates.map((x) => Math.max(0, Number(x) || 0)) : [];
+    if (r.length !== 7 || r.reduce((a, c) => a + c, 0) <= 0) throw bad('Isi 7 persentase (Common sampai Divine).');
+    db.settings.fishRates = r;
+  }
+  if (b.gemRate !== undefined) { const g = Number(b.gemRate); if (!(g >= 0.1 && g <= 10000)) throw bad('Nilai tukar tidak valid.'); db.settings.fishGemRate = g; }
+  logA(u, 'ubah pengaturan Anibu Fish'); save();
+  return { ok: true, rates: db.settings.fishRates || FISH_TW, gemRate: db.settings.fishGemRate || 2 };
+});
+route('POST', '/fish/luck', (req, p, b) => {
+  const u = auth(req); if (rank(u.role) < 2) throw deny('Khusus admin.');
+  const pct = Math.max(0, Math.min(1000, Number(b.pct) || 0)), mins = Math.max(1, Math.min(10080, Number(b.minutes) || 60));
+  if (b.all) { db.settings.fishLuckPct = pct; db.settings.fishLuckUntil = pct ? now() + mins * 60000 : 0; logA(u, 'luck ikan semua +' + pct + '% ' + mins + 'm'); save(); return { ok: true, target: 'semua' }; }
+  const t = db.users.find((x) => String(x.numId) === String(b.numId));
+  if (!t) throw nf('ID pengguna tidak ditemukan.');
+  t.fishLuckPct = pct; t.fishLuckUntil = pct ? now() + mins * 60000 : 0; logA(u, 'luck ikan ' + t.username + ' +' + pct + '% ' + mins + 'm'); save();
+  return { ok: true, target: t.username };
 });
 route('GET', '/fish/shop', (req) => {
   const u = auth(req); return { ok: true, rods: FISH_RODS, fx: fishState(u) };
