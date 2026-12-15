@@ -85,7 +85,7 @@ function paint(){
  $('mus').style.display=(isHost||role==='superadmin')?'flex':'none';}
 const role=B.role();let vol=80;
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-function botTile(){const m=room.music;return `<div class="tile bot talk"><div class="av" style="background:#000;color:#fff;border-color:#000">♪</div><div class="info"><div class="nm" style="font-size:11px;opacity:.7">MUSEPLAY BOT · ${m.kind.toUpperCase()}</div><div class="t" id="mt">${esc(mtitle||'Memuat lagu…')}</div><div class="s">diminta ${esc(m.by)}</div>${m.kind==='youtube'?`<input type="range" id="vol" min="0" max="100" value="${vol}">`:''}<div id="ytbox"></div></div></div>`;}
+function botTile(){const m=room.music;return `<div class="tile bot talk"><div class="av" style="background:#000;color:#fff;border-color:#000">♪</div><div class="info"><div class="nm" style="font-size:11px;opacity:.7">ANIBU MUSIC · ${m.kind.toUpperCase()}</div><div class="t" id="mt">${esc(mtitle||'Memuat lagu…')}</div><div class="s">diminta ${esc(m.by)}</div>${m.kind==='youtube'?`<input type="range" id="vol" min="0" max="100" value="${vol}">`:''}<div id="ytbox"></div></div></div>`;}
 // ---------- music bot
 let yp=null,ycur='',mtitle='',yready=false,spcur='';
 function loadYT(){if(window.YT&&YT.Player){yready=true;return}const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';document.head.appendChild(s);window.onYouTubeIframeAPIReady=()=>{yready=true;};}
