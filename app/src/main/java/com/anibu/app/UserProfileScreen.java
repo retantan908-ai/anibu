@@ -111,6 +111,8 @@ final class UserProfileScreen extends Screen {
                 @Override public void run() { act.push(new DmScreen(act, nn)); }
             }));
         }
+        Rows.gap(box, 12);
+        box.addView(ProfileTabs.make(act, u.optLong("numId")));
         final String tag = u.optString("clanTag");
         if (!tag.isEmpty()) {
             Rows.gap(box, 10);

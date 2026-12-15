@@ -47,7 +47,7 @@ final class Notifier {
             for (int i = items.length() - 1; i >= 0; i--) {   // oldest first
                 JSONObject n = items.optJSONObject(i);
                 long id = n.optLong("id");
-                if (last >= 0 && id > last && !n.optBoolean("read")) { system(a, n); banner(a, n); }
+                if (last >= 0 && id > last && !n.optBoolean("read") && ProfileMenuScreen.notifOn(a)) { if (ProfileMenuScreen.notifSystem(a)) system(a, n); banner(a, n); }
                 max = Math.max(max, id);
             }
             sp.edit().putLong("notifLast", max).apply();

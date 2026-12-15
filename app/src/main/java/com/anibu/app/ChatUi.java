@@ -71,7 +71,7 @@ final class ChatUi {
         LinearLayout b = new LinearLayout(act);
         b.setOrientation(LinearLayout.VERTICAL);
         b.setPadding(Ui.dp(12), Ui.dp(8), Ui.dp(12), Ui.dp(8));
-        b.setBackground(mine ? Ui.round(0xE0404040, 16, 1, 0xFF7D7D7D) : Ui.glass(16, false));
+        b.setBackground(mine ? Ui.round(ProfileMenuScreen.bubbleColor(act), 16, 1, 0xFF7D7D7D) : Ui.glass(16, false));
         b.setMinimumWidth((int) (act.getResources().getDisplayMetrics().widthPixels * 0.80f) - Ui.dp(mine ? 24 : 62));
         row.setTag(m.optString("id"));
         b.addView(NameTag.make(act, m));

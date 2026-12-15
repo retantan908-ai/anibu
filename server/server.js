@@ -79,7 +79,7 @@ function deco(u) {
     role: u.role || '', clanColor: (u.clanTag && (clanOf(u.clanTag) || {}).color) || '', clanStyle: u.clanTag ? ((clanOf(u.clanTag) || {}).tagStyle | 0) : 0 };
 }
 const pub = (u) => Object.assign({ id: u.id, numId: u.numId, username: u.username, photo: u.photo || '', border: u.border || '', clanTag: u.clanTag || '', verified: isPrem(u) }, deco(u));
-const priv = (u) => Object.assign(deco(u), { premiumUntil: u.premiumUntil || 0, inv: u.inv || {}, eq: u.eq || {}, dailyDone: u.lastDaily === dayKey(), muted: (u.mutedUntil || 0) > now(), lastSeen: u.lastSeen || 0, id: u.id, numId: u.numId, username: u.username, email: u.email, bio: u.bio || '', photo: u.photo || '',
+const priv = (u) => Object.assign(deco(u), { hide: u.hide || {}, premiumUntil: u.premiumUntil || 0, inv: u.inv || {}, eq: u.eq || {}, dailyDone: u.lastDaily === dayKey(), muted: (u.mutedUntil || 0) > now(), lastSeen: u.lastSeen || 0, id: u.id, numId: u.numId, username: u.username, email: u.email, bio: u.bio || '', photo: u.photo || '',
   border: u.border || '', ownedBorders: u.ownedBorders || [], clanTag: u.clanTag || '', exp: u.exp || 0, anicoin: u.anicoin || 0,
   points: u.points || 0, watchMinutes: (u.watch && u.watch.totalMins) || 0, verified: isPrem(u), banned: !!u.banned, role: u.role || '', createdAt: u.createdAt });
 function newToken(uid) { const t = crypto.randomBytes(32).toString('hex'); db.sessions[t] = { uid, at: now() }; save(); return t; }
@@ -440,6 +440,7 @@ route('PUT', '/me', (req, p, b) => {
     u.username = n;
   }
   if (b.bio !== undefined) u.bio = str(b.bio, 60);
+  if (b.hide && typeof b.hide === 'object') { u.hide = u.hide || {}; for (const k of ['comments', 'watched', 'saved', 'clan', 'rank']) if (b.hide[k] !== undefined) u.hide[k] = !!b.hide[k]; }
   if (b.border !== undefined) {
     const br = str(b.border, 80);
     if (br && !/^free_/.test(br) && !(u.ownedBorders || []).includes(br)) throw deny('Border ini eksklusif.');
@@ -1027,6 +1028,28 @@ route('POST', '/watch/tick', (req, p, b) => {
 
 // ---- ranks, profiles
 route('GET', '/ranks', () => ({ ok: true, tiers: TIERS.map((t) => ({ level: t[0], name: t[1] })) }));
+route('POST', '/history', (req, p, b) => {
+  const u = auth(req), slug = str(b.slug, 150); if (!slug) throw bad('slug kosong');
+  u.watched = (u.watched || []).filter((x) => x.slug !== slug);
+  u.watched.unshift({ slug, title: str(b.title, 120), poster: str(b.poster, 300), episode: str(b.episode, 60), at: now() });
+  if (u.watched.length > 40) u.watched.length = 40; save(); return { ok: true };
+});
+route('GET', '/users/:num/tab/:tab', (req, p) => {
+  const me = auth(req), u = db.users.find((x) => String(x.numId) === p.num);
+  if (!u) throw nf('Pengguna tidak ada.');
+  const tab = p.tab, self = me.id === u.id || rank(me.role) >= 2;
+  if (!['comments', 'watched', 'saved', 'clan', 'rank'].includes(tab)) throw bad('Tab tidak dikenal.');
+  if (!self && u.hide && u.hide[tab]) return { ok: true, hidden: true };
+  if (tab === 'comments') {
+    const out = [];
+    for (const k of Object.keys(db.comments)) for (const c of db.comments[k]) if (c.uid === u.id) out.push({ id: c.id, ep: k, text: c.text, time: c.time });
+    out.sort((a, c) => c.time - a.time); return { ok: true, items: out.slice(0, 40) };
+  }
+  if (tab === 'watched') return { ok: true, items: (u.watched || []).slice(0, 40) };
+  if (tab === 'saved') return { ok: true, items: (u.saved || []).slice(-40).reverse() };
+  if (tab === 'clan') { const c = u.clanTag ? db.clans.find((x) => x.tag === u.clanTag) : null; return { ok: true, clan: c ? { tag: c.tag, name: c.name, members: db.users.filter((x) => x.clanTag === c.tag).length, level: clanLevel(c.points) } : null }; }
+  return { ok: true, rank: { level: levelOf(u), rank: rankIdx(levelOf(u)), rankName: rankIdx(levelOf(u)) < 0 ? '' : TIERS[rankIdx(levelOf(u))][1], exp: u.exp || 0, role: u.role || '' } };
+});
 route('GET', '/users/:num', (req, p) => {
   auth(req);
   const u = db.users.find((x) => String(x.numId) === p.num);

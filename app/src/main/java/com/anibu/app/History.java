@@ -33,6 +33,7 @@ final class History {
                 if (!slug.equals(o.optString("slug"))) out.put(o);
             }
             prefs(c).edit().putString("items", out.toString()).apply();
+            if (Session.loggedIn() && Net.hasBase()) Net.post("/history", me, (r, e) -> { });
         } catch (Exception ignored) {
             // history is a convenience only
         }

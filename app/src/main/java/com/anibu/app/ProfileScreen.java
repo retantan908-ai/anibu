@@ -29,7 +29,13 @@ final class ProfileScreen extends Screen {
         col.setOrientation(LinearLayout.VERTICAL);
         col.setPadding(0, Ui.dp(2), 0, Ui.dp(16));
         sv.addView(col, new ViewGroup.LayoutParams(-1, -2));
-        col.addView(Rows.topBar(act, "Profil", false));
+        LinearLayout top = Rows.topBar(act, "Profil", false);
+        TextView burger = Ui.text(act, "☰", 24, Color.WHITE, true);
+        burger.setGravity(Gravity.CENTER);
+        burger.setBackground(Ui.round(0x33FFFFFF, 8, 1.5f, Color.WHITE));
+        burger.setOnClickListener(v -> act.push(new ProfileMenuScreen(act)));
+        top.addView(burger, new LinearLayout.LayoutParams(Ui.dp(44), Ui.dp(40)));
+        col.addView(top);
         box = new LinearLayout(act);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(Ui.dp(16), Ui.dp(4), Ui.dp(16), 0);
@@ -169,6 +175,8 @@ chips.addView(chip("ID " + (p.numId > 0 ? String.valueOf(p.numId) : "—"), 0x66
         g2.addView(tile(IconView.BOOKMARK, "Tersimpan", 0xFF808080, () -> act.push(new SavedScreen(act))), tileLp());
         g2.addView(tile(IconView.TROPHY, "Peringkat", 0xFF828282, () -> act.push(new LeaderboardScreen(act))), tileLp());
         box.addView(g2);
+        Rows.gap(box, 12);
+        box.addView(ProfileTabs.make(act, p.numId));
         Rows.gap(box, 8);
 
         box.addView(Rows.softButton(act, "Kirim saran ke admin", new Runnable() {
