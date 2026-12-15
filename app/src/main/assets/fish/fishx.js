@@ -8,7 +8,7 @@ const LET={Common:'c',Uncommon:'u',Rare:'u',Epic:'e',Legendary:'l',Mythic:'m',Se
 const SP=[['c0','Ikan Tongkol',0],['c1','Ikan Bendera',0],['c2','Ikan Lele Laut',0],['c3','Ikan Kembung',0],['c4','Udang Merah',0],['u0','Ikan Badut',1],['u1','Ikan Mas Emas',1],['u2','Koi Merah',1],['u3','Ikan Malaikat',1],['u4','Ikan Buntal',1],['e0','Hiu Putih',2],['e1','Marlin Biru',2],['e2','Ubur-ubur Kristal',2],['l0','Naga Laut Emas',3],['l1','Koi Api',3],['l2','Gurita Raksasa',3],['m0','Naga Magma',4],['m1','Naga Kristal',4],['s0','Leviathan Bayangan',5],['d0','Paus Surgawi',6]];
 const RODS=[{id:'wood',name:'Kayu',price:0,power:1,luck:0,speed:0},{id:'carbon',name:'Carbon',price:500,power:1.3,luck:.15,speed:.1},{id:'gold',name:'Emas',price:1500,power:1.7,luck:.4,speed:.2},{id:'void',name:'Void',price:6000,power:2.3,luck:.9,speed:.35},{id:'god',name:'Dewa',price:15000,power:3.2,luck:2,speed:.5}];
 const RODKEY={wood:'r0',carbon:'r1',gold:'r2',void:'r3',god:'r4'};
-const BASE=[.55,.8,1.15,1.6,2.2,3,4.2];
+const BASE=[.55,.8,1.15,1.6,2.2,3,4.2].map(x=>x*1.35);
 const img=(src)=>{const i=new Image();i.src=src;return i;};
 const hero=img('hero.png'),fishImg=img('fish.png'),rodImg=img('rods.png');
 const hash=s=>{let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0;return h;};
@@ -38,7 +38,7 @@ function rodDraw(c,px,py,flip,rodId){const r=M.rods[RODKEY[rodId]||'r0'];if(!r||
 function rodTip(px,py,flip){const g=rodGeom(px,py,flip),h=108*g.sc,a=g.sx*0.6;return {x:g.hx+Math.sin(a)*h,y:g.hy-Math.cos(a)*h};}
 function presence(){const s=st(),p=pose(),held=s.heldFish&&(p==='hold'||p==='cheer')?{spr:keyOf(s.heldFish),kg:kgOf(s.heldFish),name:s.heldFish.name,rarity:s.heldFish.rarity}:null;
  return {face:s.facing,pose:p,rod:s.rod||'wood',held,bob:s.cast&&s.bobber?{x:s.bobber.x,y:s.bobber.y}:null,mv:!!(s.move&&(s.move.x||s.move.y))};}
-function syncFx(fx){if(!fx)return;const s=st();s.gems=fx.gems||0;s.rod=fx.rod||'wood';s.rods=fx.rods||['wood'];s.rate=fx.rate||2;s.staff=!!fx.staff;s.admin=!!fx.admin;s.sa=!!fx.sa;s.luckPct=fx.luckPct||0;const pb=$('fxPanelBtn');if(pb)pb.style.display=s.staff?'block':'none';G().save();}
+function syncFx(fx){if(!fx)return;const s=st();s.gems=fx.gems||0;s.rod=fx.rod||'wood';s.rods=fx.rods||['wood'];s.rate=fx.rate||2;s.staff=!!fx.staff;s.admin=!!fx.admin;s.sa=!!fx.sa;s.luckPct=fx.luckPct||0;s.buyRate=fx.buyRate||5;s.sellMult=fx.sellMult||100;if(fx.luckGlobal||fx.luckMine){const g=fx.luckGlobal||{},m=fx.luckMine||{};s.luckG={pct:g.pct||0,until:g.until||0};s.luckM={pct:m.pct||0,until:m.until||0};}const pb=$('fxPanelBtn');if(pb)pb.style.display=s.staff?'block':'none';G().save();}
 function found(){try{return JSON.parse(localStorage.getItem('anibu_fish_found')||'[]');}catch(e){return [];}}
 function markFound(f){const a=found(),k=keyOf(f);if(!a.includes(k)){a.push(k);try{localStorage.setItem('anibu_fish_found',JSON.stringify(a));}catch(e){}}}
 
@@ -72,7 +72,7 @@ function waterAt(x,y,face,dist){const d={up:[0,-1],down:[0,1],left:[-1,0],right:
 function cast(power){const s=st();if(s.busy||s.cast)return;touch();s.heldFish=null;const W=World.W,H=World.H,dist=70+(power==null?.3:power)*340,pt=waterAt(s.player.x*W,s.player.y*H,s.facing,dist);
  if(!pt){G().toast('Tidak ada air di jarak itu. Tahan tombol lebih lama atau sebentar, lalu lepas.');return;}
  s.bobber=pt;s.cast=true;s.biting=false;setPose('cast',650);$('castLabel').textContent='MENUNGGU';$('hint').textContent='Kail sudah dilempar · tunggu getaran pelampung';$('fishingStatus').style.display='block';$('fishingStatus').textContent='Pelampung mengambang...';
- const delay=(2200+Math.random()*4000)/(1+rodNow().speed)/Math.max(1,s.luck||1);timers.bite=setTimeout(bite,delay);hotbar();}
+ const delay=(7000+Math.random()*9000)/(1+rodNow().speed*.6)/Math.max(1,s.luck||1);timers.bite=setTimeout(bite,delay);hotbar();}
 async function bite(){const s=st();if(!s.cast)return;let f;try{const r=await G().api('/fish/bite','POST',{room:s.room});f=r.fish;syncFx(r.fx);}catch(e){resetCastUi();G().toast(e.message||'Gagal memancing');return;}
  if(!s.cast)return;s.fight=f;s.biting=true;s.pull=30;const col=colOf(f);$('meter').style.display='block';$('meterTitle').textContent='🐟 IKAN '+f.rarity.toUpperCase()+' MENYAMBAR!';$('meterTitle').style.color=col;$('meterFill').style.background=col;$('meterFill').style.width='30%';
  $('meterText').textContent='⚖ '+fmtKg(kgOf(f))+' · tap TARIK berkali-kali!';$('castLabel').textContent='TARIK!';$('cast').classList.add('hold');$('fishingStatus').textContent='Ada ikan di kail!';
@@ -148,7 +148,11 @@ function viewExchange(body){const s=st(),rate=s.rate||2,g=s.gems||0;
  const upd=()=>{const n=Math.floor(Number(inp.value)||0);out.textContent='= '+num(n*rate)+' 🪙';};
  [10,100,1000,'Semua'].forEach(v=>{const c=document.createElement('button');c.className='btn alt';c.textContent=v;c.onclick=()=>{inp.value=v==='Semua'?g:v;upd();};chips.appendChild(c);});
  const go=document.createElement('button');go.className='btn';go.textContent='Tukar';go.onclick=async()=>{const n=Math.floor(Number(inp.value)||0);go.disabled=true;try{const r=await G().api('/fish/exchange','POST',{gems:n});G().syncUser(r.user);syncFx(r.fx);G().toast('+'+num(r.coins)+' koin');}catch(e){G().toast(e.message);}draw();};
- inp.oninput=upd;upd();body.append(chips,inp,out,go);}
+ inp.oninput=upd;upd();body.append(chips,inp,out,go);
+ const br=s.buyRate||5,hd=document.createElement('p');hd.style.cssText='font-weight:800;font-size:15px;margin-top:18px';hd.innerHTML='Beli diamond pakai koin.<br><small>1 💎 = '+br+' 🪙</small>';
+ const bi=document.createElement('input');bi.type='number';bi.min='1';bi.value='10';const bo=document.createElement('div');bo.style.cssText='font-weight:900;font-size:16px;margin:8px 0';const bu=()=>{bo.textContent='Biaya '+num(Math.ceil((Number(bi.value)||0)*br))+' 🪙';};bi.oninput=bu;bu();
+ const bg=document.createElement('button');bg.className='btn';bg.textContent='Beli';bg.onclick=async()=>{const n=Math.floor(Number(bi.value)||0);bg.disabled=true;try{const r=await G().api('/fish/exchange','POST',{dir:'buy',gems:n});G().syncUser(r.user);syncFx(r.fx);G().toast('+'+num(r.gems)+' 💎');}catch(e){G().toast(e.message);}draw();};
+ body.append(hd,bi,bo,bg);}
 function viewBag(body){const list=sorted();if(!list.length){body.innerHTML='<p style="text-align:center;padding:30px;font-weight:700">Tas kosong.</p>';return;}
  list.forEach(f=>{const b=document.createElement('button');b.className='btn alt';b.textContent='Pegang';b.onclick=(e)=>{e.stopPropagation();st().heldFish=f;st().userHold=true;host.style.display='none';hotbar();};body.appendChild(fishRow(f,b));});}
 function viewIndex(body){const fd=found(),g=document.createElement('div');g.className='grid';SP.forEach(([k,n,t])=>{const c=document.createElement('div');c.className='cell';const cv=icon('fish',k,110,70);if(!fd.includes(k))cv.style.filter='brightness(0) opacity(.45)';c.appendChild(cv);c.insertAdjacentHTML('beforeend','<div>'+(fd.includes(k)?n:'???')+'</div><div style="color:'+COL[TIERS[t]]+'">'+TIERS[t]+'</div>');g.appendChild(c);});body.appendChild(g);}
@@ -164,8 +168,12 @@ function viewPanel(body){const s=st();body.innerHTML='<p style="font-weight:700"
   if(!r.sa){body.insertAdjacentHTML('beforeend','<p style="margin-top:14px;font-weight:700">Persentase ikan dan nilai tukar hanya bisa diubah Super Admin.</p>');return;}
   const box=document.createElement('div');box.style.marginTop='16px';box.innerHTML='<div style="font-weight:900;font-size:15px;margin-bottom:6px">🎲 Kelangkaan ikan (%)</div><small style="font-weight:700">Angka dibandingkan satu sama lain, jadi tidak harus berjumlah 100.</small>';
   const grid=document.createElement('div');grid.className='foot';const ins=r.tiers.map((t,i)=>{const w=document.createElement('label');w.style.cssText='font-size:12px;font-weight:800;color:'+(COL[t]||'#555');w.textContent=t;const i2=document.createElement('input');i2.type='number';i2.step='0.1';i2.value=r.rates[i];i2.style.cssText='display:block;width:84px';w.appendChild(i2);grid.appendChild(w);return i2;});box.appendChild(grid);
-  const gr=document.createElement('div');gr.className='foot';gr.innerHTML='<b>Nilai tukar 1 💎 =</b>';const gi=document.createElement('input');gi.type='number';gi.step='0.1';gi.value=r.gemRate;const gl=document.createElement('b');gl.textContent='koin';gr.append(gi,gl);box.appendChild(gr);
-  const sv=document.createElement('button');sv.className='btn';sv.style.marginTop='10px';sv.textContent='Simpan pengaturan';sv.onclick=async()=>{try{const x=await G().api('/fish/admin','POST',{rates:ins.map(i=>Number(i.value)||0),gemRate:Number(gi.value)});s.rate=x.gemRate;G().toast('Tersimpan');}catch(e){G().toast(e.message);}};
+  const prev=document.createElement('div');prev.style.cssText='margin:8px 0;font-size:12px;font-weight:800';const showPrev=()=>{const v=ins.map(i=>Math.max(0,Number(i.value)||0)),t=v.reduce((a,b)=>a+b,0)||1;prev.innerHTML='Hasil nyata: '+r.tiers.map((n,i)=>'<span style="color:'+(COL[n]||'#555')+'">'+n+' '+(v[i]/t*100).toFixed(1)+'%</span>').join(' · ');};ins.forEach(i=>i.oninput=showPrev);showPrev();box.appendChild(prev);
+  const only=document.createElement('button');only.className='btn alt';only.textContent='Common 100% (lainnya 0)';only.onclick=()=>{ins.forEach((i,k)=>i.value=k?0:100);showPrev();};box.appendChild(only);
+  const lk=document.createElement('label');lk.style.cssText='display:block;margin-top:8px;font-weight:800;font-size:13px';const lc=document.createElement('input');lc.type='checkbox';lc.checked=r.luckRarity!==false;lk.append(lc,' Luck/rod menambah peluang ikan langka');box.appendChild(lk);
+  const mk=(label,val,unit,step)=>{const d=document.createElement('div');d.className='foot';d.innerHTML='<b>'+label+'</b>';const i=document.createElement('input');i.type='number';i.step=step||'0.1';i.value=val;d.append(i,Object.assign(document.createElement('b'),{textContent:unit}));box.appendChild(d);return i;};
+  const gi=mk('Jual: 1 💎 jadi',r.gemRate,'koin'),bi2=mk('Beli: 1 💎 harga',r.buyRate,'koin'),sm=mk('Nilai jual ikan',r.sellMult,'% (100 = normal)','1');
+  const sv=document.createElement('button');sv.className='btn';sv.style.marginTop='10px';sv.textContent='Simpan pengaturan';sv.onclick=async()=>{try{const x=await G().api('/fish/admin','POST',{rates:ins.map(i=>Number(i.value)||0),gemRate:Number(gi.value),buyRate:Number(bi2.value),sellMult:Number(sm.value),luckRarity:lc.checked});s.rate=x.gemRate;s.buyRate=x.buyRate;s.sellMult=x.sellMult;G().toast('Tersimpan');}catch(e){G().toast(e.message);}};
   box.appendChild(sv);body.appendChild(box);}).catch(e=>{body.innerHTML='<p style="font-weight:700">'+e.message+'</p>';});}
 function openShop(t){sel.clear();open(t||'jual');}
 const hud=document.createElement('div');hud.id='fxHud';hud.innerHTML='<button id="fxPanelBtn" style="display:none">⚙</button><button id="zIn">＋</button><button id="zOut">－</button>';
@@ -175,6 +183,11 @@ let zoom=1;try{zoom=Number(localStorage.getItem('anibu_fish_zoom'))||1;}catch(e)
 function setZoom(z){zoom=Math.max(.6,Math.min(1.8,z));try{localStorage.setItem('anibu_fish_zoom',String(zoom));}catch(e){}}
 document.getElementById('zIn').onclick=()=>setZoom(zoom*1.2);document.getElementById('zOut').onclick=()=>setZoom(zoom/1.2);document.getElementById('fxPanelBtn').onclick=()=>openShop('panel');
 const getZoom=()=>zoom;
+const lb=document.createElement('div');lb.id='luckBadge';lb.style.cssText='position:fixed;left:14px;top:112px;z-index:26;display:none;align-items:center;gap:8px;padding:6px 12px 6px 8px;border-radius:14px;border:3px solid #fff;background:#0b6b2fe6;color:#fff;font:900 13px system-ui;box-shadow:0 3px 0 #0007';
+lb.innerHTML='<svg width="30" height="30" viewBox="0 0 32 32"><g fill="#5be37d" stroke="#0a3d1b" stroke-width="1.5"><circle cx="11" cy="11" r="6"/><circle cx="21" cy="11" r="6"/><circle cx="11" cy="21" r="6"/><circle cx="21" cy="21" r="6"/></g><path d="M16 17 Q17 26 22 30" stroke="#0a3d1b" stroke-width="2.5" fill="none"/></svg><div><div id="lbTxt">LUCK</div><div id="lbTime" style="font-size:12px;opacity:.9"></div></div>';
+(document.getElementById('game')||document.body).appendChild(lb);
+const fmtT=ms=>{const t=Math.max(0,Math.floor(ms/1000)),h=Math.floor(t/3600),m=Math.floor(t%3600/60),c=t%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(c).padStart(2,'0');};
+setInterval(()=>{const s=st(),now=Date.now(),g=s.luckG,m=s.luckM,ga=g&&g.until>now&&g.pct>0,ma=m&&m.until>now&&m.pct>0;if(!ga&&!ma){lb.style.display='none';return;}lb.style.display='flex';const parts=[];if(ga)parts.push('GLOBAL +'+g.pct+'%');if(ma)parts.push('KAMU +'+m.pct+'%');document.getElementById('lbTxt').textContent='LUCK '+parts.join(' · ');document.getElementById('lbTime').textContent='⏱ '+fmtT((ga?g.until:m.until)-now);},1000);
 function inventory(){open('tas',[['tas','🎒 Tas'],['jual','🐟 Jual']]);}
 function fishIndex(){open('idx',[['idx','📖 Indeks']]);}
 function cancel(){resetCastUi();}
