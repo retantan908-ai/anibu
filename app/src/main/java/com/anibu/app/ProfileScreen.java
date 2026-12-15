@@ -109,18 +109,33 @@ final class ProfileScreen extends Screen {
         if (!Session.role.isEmpty()) chips.addView(NameTag.roleChip(act, Session.role, 11));
         else if (p.rank >= 0) chips.addView(new RankBadge(act, p.rank, 11));
         chips.addView(chip(roleLabel(), 0xFF565656));
-        if (p.premium) {
-            long left = p.premiumUntil - System.currentTimeMillis();
-            String lbl = "Premium";
-            if (left > 0) {
-                long d = left / 86400000L, h = (left % 86400000L) / 3600000L, mn = (left % 3600000L) / 60000L;
-                lbl += " · sisa " + (d > 0 ? d + " hari " + h + " jam" : h > 0 ? h + " jam " + mn + " mnt" : mn + " mnt");
-            } else if (!Session.role.isEmpty()) lbl += " · staff";
-            chips.addView(chip(lbl, 0xFF626262));
-        }
-        chips.addView(chip("ID " + (p.numId > 0 ? String.valueOf(p.numId) : "—"), 0x66383838));
+chips.addView(chip("ID " + (p.numId > 0 ? String.valueOf(p.numId) : "—"), 0x66383838));
         if (!p.clanTag.isEmpty()) chips.addView(chip("[" + p.clanTag + "]", 0x66878787));
         hero.addView(chips);
+        if (p.premiumUntil > 0) {
+            final TextView prem = Ui.text(act, "", 12.5f, Color.WHITE, true);
+            prem.setGravity(Gravity.CENTER);
+            prem.setPadding(Ui.dp(14), Ui.dp(6), Ui.dp(14), Ui.dp(6));
+            prem.setBackground(Ui.round(0x33FFFFFF, 10, 1.5f, 0xFFFFFFFF));
+            final long until = p.premiumUntil;
+            final Runnable tick = new Runnable() {
+                @Override public void run() {
+                    long left = until - System.currentTimeMillis();
+                    if (left <= 0) { prem.setText("👑 Premium habis"); prem.setAlpha(0.6f); return; }
+                    long d = left / 86400000L, h = (left % 86400000L) / 3600000L, m = (left % 3600000L) / 60000L, sc = (left % 60000L) / 1000L;
+                    prem.setText(String.format(java.util.Locale.US, "👑 Sisa Premium  %dh %02dj %02dm %02dd", d, h, m, sc));
+                    prem.postDelayed(this, 1000);
+                }
+            };
+            prem.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                @Override public void onViewAttachedToWindow(View v) { v.removeCallbacks(tick); v.post(tick); }
+                @Override public void onViewDetachedFromWindow(View v) { v.removeCallbacks(tick); }
+            });
+            LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-2, -2);
+            pp.topMargin = Ui.dp(10);
+            pp.gravity = Gravity.CENTER;
+            hero.addView(prem, pp);
+        }
         if (!p.bio.isEmpty()) {
             TextView bio = Ui.text(act, p.bio, 12.5f, 0xFFC4C4C4, false);
             bio.setGravity(Gravity.CENTER);
