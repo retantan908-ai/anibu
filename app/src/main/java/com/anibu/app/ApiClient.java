@@ -56,7 +56,7 @@ public class ApiClient {
             synchronized (jsonCache) { hit = jsonCache.get(path); }
             if (hit != null && System.currentTimeMillis() - (Long) hit[0] < ttlMs) {
                 final JSONObject cached = (JSONObject) hit[1];
-                main.post(new Runnable() { @Override public void run() { callback.onResult(cached, null); } });
+                main.post(new Runnable() { @Override public void run() { callback.onResult(Catalog.scrub(cached), null); } });
                 return;
             }
         }
@@ -89,7 +89,7 @@ public class ApiClient {
                         if (ttlMs > 0) synchronized (jsonCache) {
                             jsonCache.put(path, new Object[]{System.currentTimeMillis(), json});
                         }
-                        main.post(new Runnable() { @Override public void run() { callback.onResult(json, null); } });
+                        main.post(new Runnable() { @Override public void run() { callback.onResult(Catalog.scrub(json), null); } });
                         return;
                     } catch (Exception error) {
                         last = error;

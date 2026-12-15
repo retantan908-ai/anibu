@@ -34,6 +34,29 @@ final class Catalog {
         });
     }
 
+    /** Removes admin-hidden anime from any API response (lists everywhere: home, search, genres). */
+    static JSONObject scrub(JSONObject root) {
+        if (root != null && !hidden.isEmpty() && !Session.isStaff()) scrubNode(root, 0);
+        return root;
+    }
+    private static void scrubNode(Object n, int depth) {
+        if (depth > 6) return;
+        try {
+            if (n instanceof org.json.JSONArray) {
+                org.json.JSONArray a = (org.json.JSONArray) n;
+                for (int i = a.length() - 1; i >= 0; i--) {
+                    Object o = a.opt(i);
+                    if (o instanceof JSONObject && hidden.contains(Anime.fromJson((JSONObject) o).slug)) { a.remove(i); continue; }
+                    scrubNode(o, depth + 1);
+                }
+            } else if (n instanceof JSONObject) {
+                JSONObject o = (JSONObject) n;
+                java.util.Iterator<String> it = o.keys();
+                while (it.hasNext()) { Object v = o.opt(it.next()); if (v instanceof org.json.JSONArray || v instanceof JSONObject) scrubNode(v, depth + 1); }
+            }
+        } catch (Exception ignored) { }
+    }
+
     private static void prune() {
         for (int i = all.size() - 1; i >= 0; i--) if (hidden.contains(all.get(i).slug)) all.remove(i);
         for (int i = ongoing.size() - 1; i >= 0; i--) if (hidden.contains(ongoing.get(i).slug)) ongoing.remove(i);

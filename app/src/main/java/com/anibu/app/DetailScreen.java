@@ -35,6 +35,7 @@ final class DetailScreen extends Screen {
     DetailScreen(MainActivity a, Anime anime) { super(a); this.anime = anime; this.detailSlug = anime.slug; }
 
     @Override View create() {
+        if (Catalog.isHidden(anime.slug) && !Session.isStaff()) { Ui.toast(act, "Anime ini sudah dihapus."); act.getWindow().getDecorView().post(act::onBackPressed); }
         ScrollView sv = new ScrollView(act);
         sv.setVerticalScrollBarEnabled(false);
         col = new LinearLayout(act);

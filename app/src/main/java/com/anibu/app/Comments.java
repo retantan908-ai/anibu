@@ -25,6 +25,9 @@ final class Comments {
     private String slug = "";
     private long lastSend;
 
+    String aSlug = "", aTitle = "", aPoster = "";
+    void setAnime(String s, String t, String p) { aSlug = s == null ? "" : s; aTitle = t == null ? "" : t; aPoster = p == null ? "" : p; }
+
     Comments(Activity act, LinearLayout parent) {
         this.act = act;
         box = new LinearLayout(act);
@@ -71,7 +74,7 @@ final class Comments {
                 lastSend = now;
                 in.setText("");
                 try {
-                    Net.post("/comments/" + android.net.Uri.encode(slug), new org.json.JSONObject().put("text", t), (res, err) -> {
+                    Net.post("/comments/" + android.net.Uri.encode(slug), new org.json.JSONObject().put("text", t).put("animeSlug", aSlug).put("animeTitle", aTitle).put("animePoster", aPoster), (res, err) -> {
                         if (err != null) Ui.toast(act, "Komentar gagal: " + err); else load();
                     });
                 } catch (Exception e) { Ui.toast(act, "Komentar gagal."); }

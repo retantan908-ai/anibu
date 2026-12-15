@@ -58,15 +58,17 @@ const taps=[],casts=[];let blockedUntil=0;
 const avg=a=>a.reduce((x,y)=>x+y,0)/a.length;
 function ivs(l){const r=[];for(let i=1;i<l.length;i++)r.push(l[i].t-l[i-1].t);return r;}
 function stat(l){const r=ivs(l),m=avg(r),sd=Math.sqrt(avg(r.map(x=>(x-m)*(x-m))));const same=l.every(p=>Math.abs(p.x-l[0].x)<1.5&&Math.abs(p.y-l[0].y)<1.5);return {m,cv:sd/(m||1),same};}
-function noteTap(e,list,need){list.push({t:performance.now(),x:(e&&e.clientX)||0,y:(e&&e.clientY)||0});if(list.length>need+6)list.shift();if(list.length<need)return false;const l=list.slice(-need),s=stat(l);
- return s.m<55||(s.cv<0.07&&s.m<450)||(s.same&&s.cv<0.16&&s.m<600);}
-async function autoFlag(){const s=st();resetCastUi();taps.length=0;casts.length=0;blockedUntil=Date.now()+300000;try{const r=await G().api('/fish/flag','POST',{});blockedUntil=Date.now()+r.minutes*60000;G().toast('Auto-click terdeteksi. Memancing dibekukan '+r.minutes+' menit.');}catch(e){G().toast('Auto-click terdeteksi.');}}
+const afk={x:-999,y:-999,start:0,last:0};
+function noteTap(e){const t=Date.now(),x=(e&&e.clientX)||0,y=(e&&e.clientY)||0;
+ if(!afk.start||t-afk.last>90000||Math.hypot(x-afk.x,y-afk.y)>10){afk.x=x;afk.y=y;afk.start=t;}afk.last=t;
+ return t-afk.start>=600000;}
+async function autoFlag(){const s=st();resetCastUi();taps.length=0;casts.length=0;blockedUntil=Date.now()+300000;try{const r=await G().api('/fish/flag','POST',{});blockedUntil=Date.now()+r.minutes*60000;G().toast('AFK terdeteksi (10 menit klik di tempat yang sama). Memancing dibekukan '+r.minutes+' menit.');}catch(e){G().toast('AFK terdeteksi (10 menit klik di tempat yang sama).');}}
 
 let timers={bite:0,fight:0};
 function resetCastUi(){const s=st();clearTimeout(timers.bite);clearInterval(timers.fight);s.cast=false;s.biting=false;s.fight=null;s.busy=false;$('meter').style.display='none';$('fishingStatus').style.display='none';$('castLabel').textContent='LEMPAR';$('cast').classList.remove('hold');$('hint').textContent='Joystick untuk bergerak · tekan LEMPAR untuk memancing';}
 let charge={on:0,t0:0,raf:0};
 function pw(){const t=(Date.now()-charge.t0)/1300;return Math.min(1,t);}
-function chargeStart(e){const s=st();if(Date.now()<blockedUntil){G().toast('Memancing dibekukan sementara (auto-click).');return;}if(s.busy||s.cast||charge.on)return;if(noteTap(e,casts,6)){autoFlag();return;}touch();charge.on=1;charge.t0=Date.now();let bar=$('chargeBar');if(!bar){bar=document.createElement('div');bar.id='chargeBar';bar.innerHTML='<i></i><b>Lepas untuk melempar</b>';document.body.appendChild(bar);}bar.style.display='block';
+function chargeStart(e){const s=st();if(Date.now()<blockedUntil){G().toast('Memancing dibekukan sementara (auto-click).');return;}if(s.busy||s.cast||charge.on)return;if(noteTap(e)){autoFlag();return;}touch();charge.on=1;charge.t0=Date.now();let bar=$('chargeBar');if(!bar){bar=document.createElement('div');bar.id='chargeBar';bar.innerHTML='<i></i><b>Lepas untuk melempar</b>';document.body.appendChild(bar);}bar.style.display='block';
  const tick=()=>{if(!charge.on)return;bar.firstChild.style.width=(pw()*100)+'%';charge.raf=requestAnimationFrame(tick);};tick();}
 function chargeEnd(){if(!charge.on)return;charge.on=0;cancelAnimationFrame(charge.raf);const bar=$('chargeBar');if(bar)bar.style.display='none';cast(pw());}
 function waterAt(x,y,face,dist){const d={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[face]||[0,1];for(const off of [0,20,-20,40,-40,70,-70,110]){const s=dist+off;if(s<30)continue;const px=x+d[0]*s,py=y+d[1]*s;if(World.isWater(px,py))return {x:px,y:py};}return null;}
@@ -82,7 +84,7 @@ async function bite(){const s=st();if(!s.cast)return;let f;try{const r=await G()
   s.pull-=(power+Math.random()*0.3)*strength*(1+s.pull/90)*(1+Math.min(1.2,(Date.now()-t0)/25000));
   if(s.pull<=0){s.pull=0;escape();return;}
   $('meterFill').style.width=s.pull+'%';},70);}
-function tug(e){const s=st();if(!s.biting)return;if(noteTap(e,taps,16)){autoFlag();return;}touch();s.pull=Math.min(100,s.pull+Math.max(4,8-s.pull/25)*rodNow().power);$('meterFill').style.width=s.pull+'%';if(s.pull>=100){clearInterval(timers.fight);s.biting=false;reel();}}
+function tug(e){const s=st();if(!s.biting)return;if(noteTap(e)){autoFlag();return;}touch();s.pull=Math.min(100,s.pull+Math.max(4,8-s.pull/25)*rodNow().power);$('meterFill').style.width=s.pull+'%';if(s.pull>=100){clearInterval(timers.fight);s.biting=false;reel();}}
 function escape(){const s=st();clearInterval(timers.fight);if(!s.biting)return;resetCastUi();setPose('sit',1500);G().toast('Ikan lepas! Tap lebih cepat atau pakai rod lebih kuat.');}
 async function reel(){const s=st();$('meter').style.display='none';$('fishingStatus').style.display='none';$('castLabel').textContent='LEMPAR';$('cast').classList.remove('hold');
  s.cast=false;s.busy=true;try{const r=await G().api('/fish/catch','POST',{room:s.room});const f=r.fish;s.fish.push(f);markFound(f);G().syncUser(r.user);syncFx(r.fx);s.heldFish=f;setPose('cheer',4200);clearTimeout(timers.held);timers.held=setTimeout(()=>{if(s.heldFish&&s.heldFish.id===f.id&&!s.userHold){s.heldFish=null;hotbar();}},4600);

@@ -51,6 +51,10 @@ final class ChatScreen extends Screen {
         pbp.setMargins(Ui.dp(12), Ui.dp(4), Ui.dp(12), Ui.dp(4));
         col.addView(pinBar, pbp);
         loadPinned();
+        LinearLayout gaBox = new LinearLayout(act);
+        gaBox.setOrientation(LinearLayout.VERTICAL);
+        col.addView(gaBox, new LinearLayout.LayoutParams(-1, -2));
+        Giveaway.attach(act, gaBox);
         clanBar = new LinearLayout(act);
         clanBar.setPadding(Ui.dp(14), 0, Ui.dp(14), Ui.dp(4));
         col.addView(clanBar, new LinearLayout.LayoutParams(-1, -2));
@@ -112,6 +116,15 @@ final class ChatScreen extends Screen {
         input.setBackground(Ui.round(0xCC1D1D1D, 22, 1, 0x66595959));
         input.setPadding(Ui.dp(16), Ui.dp(10), Ui.dp(16), Ui.dp(10));
         row.addView(input, new LinearLayout.LayoutParams(0, -2, 1));
+        FrameLayout plus = new FrameLayout(act);
+        plus.setBackground(Ui.circle(0xCC282828, 1, 0x66555555));
+        TextView pl = Ui.text(act, "+", 24, 0xFFD4D4D4, true);
+        pl.setGravity(Gravity.CENTER);
+        plus.addView(pl, new FrameLayout.LayoutParams(-1, -1));
+        plus.setOnClickListener(v -> Giveaway.plusMenu(act));
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(Ui.dp(44), Ui.dp(44));
+        plp.leftMargin = Ui.dp(8);
+        row.addView(plus, plp);
         FrameLayout stk = new FrameLayout(act);
         stk.setBackground(Ui.circle(0xCC282828, 1, 0x66555555));
         stk.addView(new IconView(act, IconView.STAR, 0xFFD4D4D4), new FrameLayout.LayoutParams(Ui.dp(22), Ui.dp(22), Gravity.CENTER));

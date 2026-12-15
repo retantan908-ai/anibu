@@ -77,7 +77,33 @@ final class ProfileTabs {
         for (int i = 0; i < items.length(); i++) {
             final JSONObject o = items.optJSONObject(i);
             if ("comments".equals(key)) {
-                out.addView(card(act, o.optString("text"), o.optString("ep").replace('_', ' ') + " · " + Ui.ago(o.optLong("time")), null));
+                JSONObject an = o.optJSONObject("anime");
+                if (an == null) { out.addView(card(act, o.optString("text"), o.optString("ep").replace('_', ' ') + " · " + Ui.ago(o.optLong("time")), null)); continue; }
+                final Anime target = new Anime(an.optString("title"), an.optString("poster"), an.optString("slug"), "", "");
+                LinearLayout rowv = new LinearLayout(act);
+                rowv.setGravity(Gravity.CENTER_VERTICAL);
+                rowv.setPadding(Ui.dp(10), Ui.dp(10), Ui.dp(12), Ui.dp(10));
+                rowv.setBackground(Ui.glass(6, false));
+                android.widget.ImageView img = new android.widget.ImageView(act);
+                img.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+                img.setBackgroundColor(0xFF222222);
+                Ui.clip(img, 8);
+                rowv.addView(img, new LinearLayout.LayoutParams(Ui.dp(52), Ui.dp(72)));
+                Ui.poster(img, target, Ui.dp(100));
+                LinearLayout tx = new LinearLayout(act);
+                tx.setOrientation(LinearLayout.VERTICAL);
+                tx.setPadding(Ui.dp(12), 0, 0, 0);
+                TextView nm = Ui.text(act, target.title, 14, Color.WHITE, true);
+                nm.setMaxLines(1);
+                nm.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                tx.addView(nm);
+                tx.addView(Ui.text(act, o.optString("text"), 13, 0xFFDDDDDD, false));
+                tx.addView(Ui.text(act, o.optString("ep").replace('_', ' ') + " · " + Ui.ago(o.optLong("time")), 11, Ui.MUTED, false));
+                rowv.addView(tx, new LinearLayout.LayoutParams(0, -2, 1));
+                rowv.setOnClickListener(v -> act.push(new DetailScreen(act, target)));
+                LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
+                rlp.bottomMargin = Ui.dp(10);
+                out.addView(rowv, rlp);
             } else {
                 final String slug = o.optString("slug"), title = o.optString("title"), poster = o.optString("poster");
                 String sub = "watched".equals(key) && !o.optString("episode").isEmpty() ? "Terakhir: " + o.optString("episode") : "";

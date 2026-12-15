@@ -229,6 +229,7 @@ public class PlayerActivity extends Activity {
         pc.addView(episodeBox);
         Rows.gap(pc, 16);
         comments = new Comments(this, pc);
+        comments.setAnime(animeSlug, animeTitle, animePoster);
     }
 
     @Override public void onConfigurationChanged(Configuration c) {

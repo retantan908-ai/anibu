@@ -500,7 +500,7 @@ public class AdminActivity extends Activity {
             final JSONObject st = res.optJSONObject("settings");
             final boolean sup = isSuper();
             if (!sup) content.addView(Rows.note(this, "Hanya Super Admin yang bisa mengubah pengaturan."));
-            String[][] toggles = {{"registerOpen", "Pendaftaran akun baru"}, {"chatOpen", "Global Chat"}, {"commentsOpen", "Komentar episode"}};
+            String[][] toggles = {{"registerOpen", "Pendaftaran akun baru"}, {"chatOpen", "Global Chat"}, {"commentsOpen", "Komentar episode"}, {"gaOpen", "Giveaway di chat"}};
             for (final String[] t : toggles) {
                 final boolean on = st.optBoolean(t[0], true);
                 LinearLayout c = card();
@@ -516,7 +516,8 @@ public class AdminActivity extends Activity {
             }
             String[][] nums = {{"minCoins", "Anicoin per menit nonton"}, {"minExp", "EXP per menit nonton"}, {"dayCoinCap", "Batas Anicoin nonton per hari"},
                     {"dayExpCap", "Batas EXP nonton per hari"}, {"dailyCoins", "Anicoin absen harian"}, {"clanPrice", "Harga membuat clan (Anicoin)"}, {"clanRenamePrice", "Harga ganti nama / tag clan (Anicoin)"}, {"backupHours", "Backup otomatis tiap berapa jam"},
-                    {"premiumPrice", "Donasi minimal untuk Premium 30 hari (Rp)"}};
+                    {"premiumPrice", "Donasi minimal untuk Premium 30 hari (Rp)"},
+                    {"gaTax", "Giveaway: pajak admin (%)"}, {"gaPremiumDayPrice", "Giveaway: harga 1 hari premium (Anicoin)"}, {"gaMaxWinners", "Giveaway: maksimal pemenang"}, {"gaMinutes", "Giveaway: durasi (menit)"}};
             for (final String[] t : nums) {
                 LinearLayout c = card();
                 c.addView(Ui.text(this, t[1], 13, Color.WHITE, true));
