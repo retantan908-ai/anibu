@@ -72,6 +72,10 @@ public class PlayerActivity extends Activity {
     private View customView;
     private WebChromeClient.CustomViewCallback customCb;
     private Runnable watchdog;
+    private Runnable embedMonitor;
+    private String watchSessionId = "";
+    private boolean watchSessionStarting;
+    private int watchGeneration;
     private Comments comments;
     private TextView hud;
 
@@ -345,6 +349,8 @@ public class PlayerActivity extends Activity {
     // --------------------------------------------------------------- loading
 
     private void loadEpisode(int idx) {
+        syncWatchPlayback(false);
+        stopEmbedMonitor();
         index = idx;
         final int token = ++loadToken;
         viewed = false;
@@ -524,7 +530,6 @@ public class PlayerActivity extends Activity {
                     else if (st == Player.STATE_READY) {
                         if (watchdog != null) handler.removeCallbacks(watchdog);
                         setStatus("Memutar • " + name);
-                        recordView();
                         if (autoSkipSwitch.isChecked()) {
                             handler.postDelayed(() -> { if (player != null && active == ix) applyIntroSkip(); }, 1200);
                             startSkipTicker();
@@ -535,6 +540,12 @@ public class PlayerActivity extends Activity {
                             handler.postDelayed(() -> { if (player != null && player.getPlaybackState() == Player.STATE_ENDED) loadEpisode(index + 1); }, 900);
                         }
                     }
+                }
+
+                @Override public void onIsPlayingChanged(boolean isPlaying) {
+                    if (active != ix) return;
+                    if (isPlaying) { recordView(); syncWatchPlayback(true); }
+                    else syncWatchPlayback(false);
                 }
 
                 @Override public void onPlayerError(final PlaybackException e) {
@@ -639,7 +650,7 @@ public class PlayerActivity extends Activity {
                                 if (bad) { fail("tidak punya video (halaman error)"); return; }
                                 if (active == ix && !dead[0]) {
                                     setStatus("Memutar via " + name + ". Tekan Play pada video jika belum berjalan.");
-                                    embedOpen = true; recordView();
+                                    startEmbedMonitor(ix, v);
                                 }
                             }
                         });
@@ -681,6 +692,7 @@ public class PlayerActivity extends Activity {
             WebView w = webView;
             webView = null;
             w.stopLoading();
+            stopEmbedMonitor();
             stage.removeView(w);
             w.destroy();
         }
@@ -726,22 +738,103 @@ public class PlayerActivity extends Activity {
         }
     }
 
-    // Watching pays out once per real minute of playback (the server caps it per day).
+    // A web page loading is not proof of watching. Only a progressing HTML5 video can start a session.
+    private void startEmbedMonitor(final int ix, final WebView target) {
+        stopEmbedMonitor();
+        embedOpen = false;
+        embedMonitor = new Runnable() {
+            @Override public void run() {
+                if (webView != target || active != ix || isFinishing()) return;
+                try {
+                    target.evaluateJavascript("(function(){try{var a=document.querySelectorAll('video');for(var i=0;i<a.length;i++){var v=a[i];if(v&& !v.paused && !v.ended && v.readyState>=2){var t=Number(v.currentTime||0),k='__anibu_watch_'+i,p=window[k];window[k]=t;if(typeof p==='number' && t>p+0.35)return true;}}}catch(e){}return false;})()", value -> {
+                        if (webView != target || active != ix) return;
+                        boolean playing = "true".equals(value);
+                        boolean changed = embedOpen != playing;
+                        embedOpen = playing;
+                        if (playing) {
+                            recordView();
+                            if (changed || watchSessionId.isEmpty()) syncWatchPlayback(true);
+                        } else if (changed || !watchSessionId.isEmpty() || watchSessionStarting) {
+                            syncWatchPlayback(false);
+                        }
+                        if (webView == target && active == ix) handler.postDelayed(embedMonitor, 3000);
+                    });
+                } catch (Exception ignored) {
+                    embedOpen = false;
+                    syncWatchPlayback(false);
+                    handler.postDelayed(this, 3000);
+                }
+            }
+        };
+        handler.postDelayed(embedMonitor, 3000);
+    }
+
+    private void stopEmbedMonitor() {
+        if (embedMonitor != null) handler.removeCallbacks(embedMonitor);
+        embedMonitor = null;
+        embedOpen = false;
+    }
+
+    // The server issues a short-lived token only after a real player reports active playback.
+    private void syncWatchPlayback(boolean playing) {
+        if (!playing) {
+            watchGeneration++;
+            watchSessionStarting = false;
+            stopTicker();
+            if (!watchSessionId.isEmpty()) {
+                String old = watchSessionId;
+                watchSessionId = "";
+                try { Net.post("/watch/stop", new JSONObject().put("session", old), (r, e) -> {}); }
+                catch (Exception ignored) { }
+            }
+            return;
+        }
+        if (!Session.loggedIn() || animeSlug.isEmpty() || !watchSessionId.isEmpty() || watchSessionStarting) return;
+        final String ep = index >= 0 && index < slugs.length ? slugs[index] : animeSlug;
+        final int generation = ++watchGeneration;
+        watchSessionStarting = true;
+        try {
+            Net.post("/watch/start", new JSONObject().put("ep", ep), (r, e) -> {
+                if (generation != watchGeneration) {
+                    if (r != null && !r.optString("session", "").isEmpty()) {
+                        try { Net.post("/watch/stop", new JSONObject().put("session", r.optString("session")), (x, y) -> {}); }
+                        catch (Exception ignored) { }
+                    }
+                    return;
+                }
+                watchSessionStarting = false;
+                if (e != null || r == null) return;
+                String id = r.optString("session", "");
+                boolean stillPlaying = player != null ? player.isPlaying() : embedOpen;
+                if (id.isEmpty() || !stillPlaying) {
+                    if (!id.isEmpty()) try { Net.post("/watch/stop", new JSONObject().put("session", id), (x, y) -> {}); } catch (Exception ignored) { }
+                    return;
+                }
+                watchSessionId = id;
+                startTicker();
+            });
+        } catch (Exception ignored) { watchSessionStarting = false; }
+    }
+
+    // Reward is requested only while the confirmed playback and its server-issued session are active.
     private final Runnable ticker = new Runnable() {
         @Override public void run() {
             boolean playing = player != null ? player.isPlaying() : embedOpen;
-            if (playing && Session.loggedIn() && !animeSlug.isEmpty()) {
-                String ep = index >= 0 && index < slugs.length ? slugs[index] : animeSlug;
-                try {
-                    Net.post("/watch/tick", new JSONObject().put("ep", ep), (r, e) -> {
-                        if (r == null) return;
-                        JSONObject rw = r.optJSONObject("reward");
-                        if (rw != null) Ui.toast(PlayerActivity.this, "+" + rw.optLong("exp") + " EXP  +" + rw.optLong("anicoin") + " Anicoin");
-                        else if (r.optBoolean("capped")) Ui.toast(PlayerActivity.this, "Batas hadiah nonton hari ini sudah tercapai.");
-                        if (r.optJSONObject("user") != null) Session.apply(r.optJSONObject("user"), true);
-                    });
-                } catch (Exception ignored) { }
+            if (!playing || watchSessionId.isEmpty() || !Session.loggedIn()) {
+                syncWatchPlayback(false);
+                return;
             }
+            String ep = index >= 0 && index < slugs.length ? slugs[index] : animeSlug;
+            String sid = watchSessionId;
+            try {
+                Net.post("/watch/tick", new JSONObject().put("ep", ep).put("session", sid), (r, e) -> {
+                    if (r == null || !sid.equals(watchSessionId)) return;
+                    JSONObject rw = r.optJSONObject("reward");
+                    if (rw != null) Ui.toast(PlayerActivity.this, "+" + rw.optLong("exp") + " EXP  +" + rw.optLong("anicoin") + " Anicoin");
+                    else if (r.optBoolean("capped")) Ui.toast(PlayerActivity.this, "Batas hadiah nonton hari ini sudah tercapai.");
+                    if (r.optJSONObject("user") != null) Session.apply(r.optJSONObject("user"), true);
+                });
+            } catch (Exception ignored) { }
             handler.postDelayed(this, 60000);
         }
     };
@@ -800,7 +893,6 @@ public class PlayerActivity extends Activity {
         if (!viewed && !animeSlug.isEmpty()) History.save(this, animeSlug, animeTitle, animePoster, index < titles.length ? titles[index] : "");
         if (viewed || animeSlug.isEmpty() || !Session.loggedIn()) return;
         viewed = true;
-        startTicker();
         try {
             String ep = index >= 0 && index < slugs.length ? slugs[index] : animeSlug;
             Net.post("/stats/view", new JSONObject().put("slug", animeSlug).put("ep", ep)
@@ -856,18 +948,21 @@ public class PlayerActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
-        if (viewed) startTicker();
-        if (webView != null) webView.onResume();
+        if (player != null && player.isPlaying()) { recordView(); syncWatchPlayback(true); }
+        if (webView != null) { webView.onResume(); startEmbedMonitor(active, webView); }
     }
 
     @Override protected void onStop() {
         super.onStop();
-        stopTicker();
+        stopEmbedMonitor();
+        syncWatchPlayback(false);
         if (player != null && !(android.os.Build.VERSION.SDK_INT >= 24 && isInPictureInPictureMode())) player.pause();
         if (webView != null) webView.onPause();
     }
 
     @Override protected void onDestroy() {
+        stopEmbedMonitor();
+        syncWatchPlayback(false);
         handler.removeCallbacksAndMessages(null);
         if (comments != null) comments.detach();
         releasePlayer();
