@@ -100,6 +100,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        VoiceChip.sync(this);
         updateBadge();
         Notifier.start(this);
         Catalog.loadHidden();
@@ -414,6 +415,16 @@ public class MainActivity extends Activity {
         s.setPadding(0, Ui.dp(2), 0, 0);
         tx.addView(s);
         t.addView(tx, new LinearLayout.LayoutParams(0, -2, 1));
+        if ("chat".equals(action) && Session.loggedIn()) {
+            int un = ChatRepo.unread(this);
+            if (un > 0) {
+                TextView dot = Ui.text(this, un > 99 ? "99+" : String.valueOf(un), 10.5f, Color.WHITE, true);
+                dot.setGravity(Gravity.CENTER);
+                dot.setPadding(Ui.dp(6), Ui.dp(2), Ui.dp(6), Ui.dp(2));
+                dot.setBackground(Ui.round(0xFFE53935, 10, 0, 0));
+                t.addView(dot, new LinearLayout.LayoutParams(-2, -2));
+            }
+        }
         LinearLayout.LayoutParams m = new LinearLayout.LayoutParams(0, -1, 1);
         t.setLayoutParams(m);
         t.setOnClickListener(new View.OnClickListener() {

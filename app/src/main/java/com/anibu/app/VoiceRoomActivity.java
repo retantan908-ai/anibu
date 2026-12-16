@@ -31,6 +31,7 @@ public final class VoiceRoomActivity extends Activity {
         super.onCreate(b);
         roomId = getIntent().getStringExtra("roomId");
         if (roomId == null) { finish(); return; }
+        activeRoom = roomId;
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         web = new WebView(this);
         web.setBackgroundColor(0xFF050505);
@@ -72,7 +73,10 @@ public final class VoiceRoomActivity extends Activity {
         else finish();
     }
 
+    static volatile String activeRoom = "";
+
     @Override protected void onDestroy() {
+        if (roomId != null && roomId.equals(activeRoom)) activeRoom = "";
         if (roomId != null && Session.loggedIn()) Net.post("/rooms/" + roomId + "/leave", new JSONObject(), (r, e) -> { });
         playState = "";
         if (web != null) { web.destroy(); web = null; }
@@ -90,8 +94,16 @@ public final class VoiceRoomActivity extends Activity {
         @JavascriptInterface public String role() { return Session.role == null ? "" : Session.role; }
         @JavascriptInterface public String playState() { return playState; }
         @JavascriptInterface public void close() { runOnUiThread(() -> finish()); }
+        /** Leave the room screen but stay in the room: go back to the app and keep voice running. */
+        @JavascriptInterface public void minimize() {
+            runOnUiThread(() -> {
+                Intent i = new Intent(VoiceRoomActivity.this, MainActivity.class);
+                i.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                startActivity(i);
+            });
+        }
         @JavascriptInterface public void request(final int id, String method, String path, String body) {
-            if (path == null || !path.startsWith("/rooms")) { done(id, false, "Alamat tidak diizinkan."); return; }
+            if (path == null || !(path.startsWith("/rooms") || path.startsWith("/music/search"))) { done(id, false, "Alamat tidak diizinkan."); return; }
             Net.Cb cb = (res, err) -> done(id, err == null, err == null ? String.valueOf(res) : err);
             try {
                 JSONObject b = body == null || body.isEmpty() ? null : new JSONObject(body);

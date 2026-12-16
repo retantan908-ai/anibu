@@ -27,6 +27,11 @@ body{background-image:radial-gradient(#ffffff22 1.2px,transparent 1.4px);backgro
 .bot .s{font:700 11px system-ui;opacity:.7;margin-top:2px}
 .bot input[type=range]{width:100%;margin-top:6px;accent-color:#fff}
 #yt{width:100%;height:0;overflow:hidden;border-radius:8px}
+.chat{margin:0 14px 4px;border:3px solid #fff;border-radius:14px;background:#0c0c0c;display:flex;flex-direction:column;height:150px}
+#cl{flex:1;overflow:auto;padding:8px 10px;font:600 13px system-ui;line-height:1.35}
+#cl div{margin-bottom:3px;word-break:break-word}#cl b{font-weight:900}
+.cin{display:flex;gap:8px;padding:6px;border-top:2px solid #fff}.cin input{flex:1;min-width:0;background:#000;color:#fff;border:2px solid #fff;border-radius:8px;padding:8px;font:600 13px system-ui;user-select:text}
+.cin button{border:2px solid #fff;background:#fff;color:#000;border-radius:8px;font:900 13px system-ui;padding:0 12px}
 .bar{display:flex;justify-content:center;gap:12px;padding:10px 14px calc(env(safe-area-inset-bottom) + 14px)}
 .btn{width:58px;height:58px;border-radius:50%;border:3px solid #fff;background:#000;font-size:24px;color:#fff;box-shadow:3px 3px 0 #fff;display:flex;align-items:center;justify-content:center}
 .btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #fff}
@@ -41,13 +46,15 @@ body{background-image:radial-gradient(#ffffff22 1.2px,transparent 1.4px);backgro
 .sheet input{width:100%;padding:12px;border-radius:10px;border:3px solid #fff;background:#000;color:#fff;font:700 14px system-ui;margin-bottom:10px;user-select:text}
 .row{display:flex;gap:10px}.row .pill{flex:1;text-align:center}
 </style></head><body>
-<div class="top"><h1 id="title">Room<small id="sub">menyambung…</small></h1><button class="pill" id="vbtn" style="display:none">🍿 TONTON</button></div>
+<div class="top"><h1 id="title">Room<small id="sub">menyambung…</small></h1><button class="pill" id="minbtn">KECIL</button><button class="pill" id="vbtn" style="display:none">TONTON</button></div>
 <div class="nobar" id="nobar"><img id="nbimg"><div style="flex:1;min-width:0"><div class="t" id="nbt"></div><div class="s" id="nbs"></div></div></div>
 <div id="botslot" style="padding:0 14px"></div>
 <div id="grid"></div>
-<div class="bar"><button class="btn" id="mic" title="Mic">🎙</button><button class="btn" id="mus" title="Musik">🎵</button><button class="btn" id="spk" title="Speaker">🔊</button><button class="btn end" id="end">KELUAR</button></div>
+<div class="chat"><div id="cl"></div><div class="cin"><input id="ci" maxlength="200" placeholder="Ketik pesan…"><button id="cs">KIRIM</button></div></div>
+<div class="bar"><button class="btn" id="mic" title="Mic"></button><button class="btn" id="mus" title="Musik"></button><button class="btn" id="spk" title="Speaker"></button><button class="btn end" id="end">KELUAR</button></div>
 <div id="toast"></div>
-<div class="sheet" id="sheet"><div class="box"><h2>🎵 Bot Musik</h2><input id="msearch" placeholder="Cari judul lagu (Spotify)"><div id="mres" style="max-height:34vh;overflow:auto;margin-bottom:10px"></div><input id="murl" placeholder="atau tempel link YouTube / Spotify"><div class="row"><button class="pill" id="mgo">PUTAR</button><button class="pill red" id="mstop">STOP</button><button class="pill" id="mcancel">BATAL</button></div></div></div>
+<div class="sheet" id="asheet"><div class="box"><h2 id="acttitle"></h2><div class="row"><button class="pill" id="amute">MUTE</button><button class="pill red" id="akick">KICK</button><button class="pill" id="aclose">BATAL</button></div></div></div>
+<div class="sheet" id="sheet"><div class="box"><h2>Bot Musik</h2><input id="msearch" placeholder="Cari judul lagu (Spotify)"><div id="mres" style="max-height:34vh;overflow:auto;margin-bottom:10px"></div><input id="murl" placeholder="atau tempel link YouTube / Spotify"><div class="row"><button class="pill" id="mgo">PUTAR</button><button class="pill red" id="mstop">STOP</button><button class="pill" id="mcancel">BATAL</button></div></div></div>
 <script>
 const B=window.AnibuBridge||null,ROOM=B.roomId(),ME=B.uid(),MYNAME=B.username();
 let seq=0;const pend={};
@@ -55,11 +62,14 @@ window.__apiDone=(id,ok,p)=>{const f=pend[id];if(!f)return;delete pend[id];let d
 const api=(m,path,body)=>new Promise((res,rej)=>{const id=++seq;pend[id]={res,rej};setTimeout(()=>{if(pend[id]){delete pend[id];rej(new Error('Server lambat'))}},12000);B.request(id,m,path,body?JSON.stringify(body):'');});
 const $=id=>document.getElementById(id);
 const toast=t=>{const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2600)};
-let room=null,ice=[],isHost=false,muted=false,spkOn=true,stream=null,skew=0,outbox=[];
+const SV=(d)=>'<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">'+d+'</svg>';
+const IC={mic:SV('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'),micoff:SV('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M3 3l18 18"/>'),music:SV('<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>'),spk:SV('<path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>'),spkoff:SV('<path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 9l5 6M22 9l-5 6"/>')};
+const MI=IC.micoff.replace('width="26" height="26"','width="16" height="16"');
+let forced=false,myRank=0,room=null,ice=[],isHost=false,muted=true,spkOn=true,stream=null,skew=0,outbox=[];
 const peers={},talking={};
 function showErr(e){toast(e.message||String(e))}
 // ---------- audio / webrtc
-async function mic(){try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});watch(ME,stream);}catch(e){toast('Mic tidak bisa dipakai: izinkan mikrofon di pengaturan HP.');stream=null;}}
+async function mic(){try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});stream.getAudioTracks().forEach(t=>t.enabled=!muted&&!forced);watch(ME,stream);}catch(e){toast('Mic tidak bisa dipakai: izinkan mikrofon di pengaturan HP.');stream=null;}}
 function watch(uid,st){try{const ac=new (window.AudioContext||window.webkitAudioContext)(),an=ac.createAnalyser();an.fftSize=256;ac.createMediaStreamSource(st).connect(an);const d=new Uint8Array(an.frequencyBinCount);setInterval(()=>{an.getByteFrequencyData(d);let s=0;for(const v of d)s+=v;const on=s/d.length>14&&(uid!==ME||!muted);if(talking[uid]!==on){talking[uid]=on;paint();}},180);}catch(e){}}
 function mkPeer(uid){
  const pc=new RTCPeerConnection({iceServers:ice});const p={pc,audio:null,queue:[],ready:false};peers[uid]=p;
@@ -80,8 +90,8 @@ function paint(){
  if(!room)return;const g=$('grid');let h='';
  paintBot();
  for(const m of room.members){const me=m.uid===ME,on=talking[m.uid]&&!m.muted;
-  h+=`<div class="tile ${on?'talk':''}">${m.uid===room.host?'<span class="tag">HOST</span>':''}${m.muted?'<span class="mute">🔇</span>':''}<div class="av">${esc((m.name||'?')[0].toUpperCase())}</div><div class="nm">${esc(m.name)}${me?' (kamu)':''}</div></div>`;}
- g.innerHTML=h;
+  h+=`<div class="tile ${on?'talk':''}" data-u="${esc(m.uid)}">${m.uid===room.host?'<span class="tag">HOST</span>':''}${m.muted?'<span class="mute">'+MI+'</span>':''}<div class="av">${esc((m.name||'?')[0].toUpperCase())}</div><div class="nm">${esc(m.name)}${me?' (kamu)':''}</div></div>`;}
+ g.innerHTML=h;[...g.querySelectorAll('.tile[data-u]')].forEach(el=>el.onclick=()=>tileMenu(el.dataset.u));
  $('title').firstChild.textContent=room.name;$('sub').textContent=(room.kind==='nobar'?'NOBAR':'VOICE')+' · '+room.members.length+' orang · host '+room.hostName;
  $('mus').style.display=(isHost||role==='superadmin')?'flex':'none';}
 const role=B.role();let vol=80;
@@ -113,22 +123,37 @@ async function tick(){
   const body={muted,signals:outbox.splice(0,40)};
   if(isHost&&B.playState){try{const ps=JSON.parse(B.playState());if(ps&&ps.ep)body.play=ps;}catch(e){}}
   const r=await api('POST','/rooms/'+ROOM+'/sync',body);
-  skew=r.now-Date.now();ice=r.ice||ice;isHost=r.isHost;
+  skew=r.now-Date.now();ice=r.ice||ice;isHost=r.isHost;myRank=r.myRank||0;if(r.forced!==forced){forced=r.forced;if(stream)stream.getAudioTracks().forEach(t=>t.enabled=!forced&&!muted);if(forced)toast('Kamu dimute oleh host/admin.');else toast('Mute dicabut.');setIcons();}
   if(!r.room){toast('Room ditutup.');setTimeout(leave,900);return}
-  room=r.room;
+  room=r.room;paintChat(r.chat||[]);
   for(const s of r.signals)await onSignal(s);
   const ids=room.members.map(m=>m.uid);
   for(const uid of Object.keys(peers))if(!ids.includes(uid))closePeer(uid);
   for(const m of room.members){if(m.uid===ME||peers[m.uid])continue;if(ME<m.uid)offerTo(m.uid).catch(showErr);}
   paint();syncMusic();nobarUi();
- }catch(e){if(/Room|ditutup|tidak ada/i.test(e.message)){toast(e.message);setTimeout(leave,1200);left=true;}}
+ }catch(e){if(/Room|ditutup|tidak ada|dikeluarkan/i.test(e.message)){toast(e.message);setTimeout(leave,1200);left=true;}}
  busy=false;}
 function nobarUi(){const a=room.anime,nb=$('nobar'),v=$('vbtn');if(room.kind!=='nobar'||!a){nb.style.display='none';v.style.display='none';return}
  nb.style.display='flex';v.style.display='block';$('nbimg').src=a.poster||'';$('nbt').textContent=a.title;$('nbs').textContent=(a.epTitle||a.ep||'')+(room.play&&room.play.playing?' · ▶ sedang diputar':'');}
 function leave(){left=true;try{api('POST','/rooms/'+ROOM+'/leave')}catch(e){}Object.keys(peers).forEach(closePeer);try{B.close()}catch(e){}}
+function setIcons(){const off=muted||forced;$('mic').innerHTML=off?IC.micoff:IC.mic;$('mic').classList.toggle('off',off);$('mus').innerHTML=IC.music;$('spk').innerHTML=spkOn?IC.spk:IC.spkoff;$('spk').classList.toggle('off',!spkOn);}
+$('minbtn').onclick=()=>{try{B.minimize()}catch(e){}};
+// ---------- chat
+let chatSig='';
+function paintChat(c){const sig=c.length?c[c.length-1].id+':'+c.length:'';if(sig===chatSig)return;chatSig=sig;const el=$('cl');const stick=el.scrollTop+el.clientHeight>=el.scrollHeight-30;el.innerHTML=c.map(m=>'<div><b>'+esc(m.name)+(m.role?' ['+esc(m.role)+']':'')+':</b> '+esc(m.text)+'</div>').join('');if(stick)el.scrollTop=el.scrollHeight;}
+async function sendChat(){const i=$('ci'),t=i.value.trim();if(!t)return;i.value='';try{await api('POST','/rooms/'+ROOM+'/chat',{text:t});tick();}catch(e){showErr(e)}}
+$('cs').onclick=sendChat;$('ci').onkeydown=e=>{if(e.key==='Enter')sendChat()};
+// ---------- kick / mute
+function canAct(m){if(m.uid===ME)return false;if(myRank>=1)return myRank>(m.rank||0);return isHost&&(m.rank||0)===0;}
+function tileMenu(uid){const m=room.members.find(x=>x.uid===uid);if(!m||!canAct(m))return;
+ $('acttitle').textContent=m.name+(m.rank?' ('+m.role+')':'');$('amute').textContent=m.forced?'BUKA MUTE':'MUTE';
+ $('asheet').style.display='flex';
+ $('amute').onclick=async()=>{try{await api('POST','/rooms/'+ROOM+'/mute',{uid,on:!m.forced});toast(m.forced?'Mute dicabut':'Dimute');}catch(e){showErr(e)}$('asheet').style.display='none';tick();};
+ $('akick').onclick=async()=>{if(!confirm('Keluarkan '+m.name+'?'))return;try{await api('POST','/rooms/'+ROOM+'/kick',{uid});toast('Dikeluarkan');}catch(e){showErr(e)}$('asheet').style.display='none';tick();};}
+$('aclose').onclick=()=>{$('asheet').style.display='none'};
 // ---------- buttons
-$('mic').onclick=()=>{if(!stream){mic().then(()=>{if(stream)Object.values(peers).forEach(p=>stream.getTracks().forEach(t=>p.pc.addTrack(t,stream)));});return}muted=!muted;stream.getAudioTracks().forEach(t=>t.enabled=!muted);$('mic').classList.toggle('off',muted);$('mic').textContent=muted?'🔇':'🎙';paint();};
-$('spk').onclick=()=>{spkOn=!spkOn;Object.values(peers).forEach(p=>{if(p.audio)p.audio.muted=!spkOn});$('spk').classList.toggle('off',!spkOn);$('spk').textContent=spkOn?'🔊':'🔈';};
+$('mic').onclick=()=>{if(forced){toast('Kamu dimute oleh host/admin.');return}if(!stream){muted=false;mic().then(()=>{setIcons();if(stream)Object.values(peers).forEach(p=>stream.getTracks().forEach(t=>p.pc.addTrack(t,stream)));});return}muted=!muted;stream.getAudioTracks().forEach(t=>t.enabled=!muted);setIcons();paint();};
+$('spk').onclick=()=>{spkOn=!spkOn;Object.values(peers).forEach(p=>{if(p.audio)p.audio.muted=!spkOn});setIcons();};
 $('end').onclick=()=>{if(isHost&&room&&room.members.length>1){if(!confirm('Tutup room untuk semua?')){leave();return}api('DELETE','/rooms/'+ROOM).catch(()=>{});}leave();};
 $('mus').onclick=()=>{$('sheet').style.display='flex'};$('mcancel').onclick=()=>{$('sheet').style.display='none'};
 $('mgo').onclick=async()=>{try{await api('POST','/rooms/'+ROOM+'/music',{url:$('murl').value.trim()});$('sheet').style.display='none';$('murl').value='';tick();}catch(e){showErr(e)}};
@@ -136,5 +161,5 @@ let st=null;$('msearch').oninput=()=>{clearTimeout(st);const q=$('msearch').valu
 $('mstop').onclick=async()=>{try{await api('POST','/rooms/'+ROOM+'/music',{url:''});$('sheet').style.display='none';tick();}catch(e){showErr(e)}};
 $('vbtn').onclick=()=>{if(room&&room.anime)B.openPlayer(JSON.stringify(room.anime));};
 window.addEventListener('beforeunload',()=>{});
-(async()=>{loadYT();await mic();tick();setInterval(tick,1000);})();
+(async()=>{setIcons();loadYT();await mic();setIcons();tick();setInterval(tick,1000);})();
 </script></body></html>

@@ -34,8 +34,11 @@ final class Net {
 
     private Net() {}
 
+    static Context appCtx;
+
     static void init(Context c) {
         if (sp != null) return;
+        appCtx = c.getApplicationContext();
         sp = c.getApplicationContext().getSharedPreferences("anibu_net", Context.MODE_PRIVATE);
         String def = DEFAULT_BASE;
         if (def.isEmpty()) def = assetBase(c);

@@ -119,7 +119,7 @@ final class Session {
         pr.fx = p.fx;
         Profiles.put(p.uid, pr);
         if (save) Net.saveMe(u.toString());
-        if (changedUser) ChatRepo.onAuth(p.uid);
+        if (changedUser) { ChatRepo.onAuth(p.uid); if (Net.appCtx != null) History.restore(Net.appCtx); }
         fire();
     }
 

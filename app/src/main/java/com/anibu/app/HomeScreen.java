@@ -448,6 +448,16 @@ final class HomeScreen extends Screen {
         tx.addView(t("Global Chat", 17, Color.WHITE, true));
         tx.addView(t("Ngobrol dengan semua pengguna Anibu", 12, 0xFFCCCCCC, false));
         card.addView(tx, new LinearLayout.LayoutParams(0, -2, 1));
+        int unreadChat = Session.loggedIn() ? ChatRepo.unread(act) : 0;
+        if (unreadChat > 0) {
+            TextView dot = t(unreadChat > 99 ? "99+" : unreadChat + " baru", 11, Color.WHITE, true);
+            dot.setGravity(Gravity.CENTER);
+            dot.setPadding(dp(8), dp(3), dp(8), dp(3));
+            dot.setBackground(Ui.round(0xFFE53935, 10, 0, 0));
+            LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-2, -2);
+            dl.rightMargin = dp(8);
+            card.addView(dot, dl);
+        }
         card.addView(new IconView(act, IconView.CHEVRON, 0xFFDFDFDF),
                 new LinearLayout.LayoutParams(dp(22), dp(22)));
         card.setOnClickListener(v -> act.showTab("chat"));
@@ -486,7 +496,7 @@ final class HomeScreen extends Screen {
         if (trendRow == null) return;
         trending.clear();
         HashSet<String> have = new HashSet<>();
-        for (Anime a : statsList) { trending.add(a); have.add(a.slug); }
+        for (Anime a : statsList) { if (Catalog.isHidden(a.slug)) continue; trending.add(a); have.add(a.slug); }
         if (trending.size() < 12) trending.addAll(Catalog.dailyPick(12 - trending.size(), have));
         trendRow.removeAllViews();
         if (trending.isEmpty()) {
@@ -575,7 +585,7 @@ final class HomeScreen extends Screen {
             for (int i = 0; arr != null && i < arr.length(); i++) {
                 org.json.JSONObject d = arr.optJSONObject(i);
                 String slug = d.optString("slug"), title = d.optString("title");
-                if (slug.isEmpty() || title.isEmpty()) continue;
+                if (slug.isEmpty() || title.isEmpty() || Catalog.isHidden(slug)) continue;
                 Anime a = new Anime(title, d.optString("poster"), slug, "", "");
                 a.views = d.optLong("views");
                 statsList.add(a);

@@ -539,7 +539,7 @@ function roomSweep() {
   }
 }
 const roomOut = (r) => ({ id: r.id, name: r.name, kind: r.kind, host: r.host, hostName: r.hostName, anime: r.anime || null, play: r.play || null, music: r.music || null, bot: r.bot ? { idleSince: r.bot.idleSince } : null,
-  members: Object.keys(r.members).map((k) => ({ uid: k, name: r.members[k].name, photo: r.members[k].photo || '', muted: !!r.members[k].muted, role: r.members[k].role || '' })) });
+  members: Object.keys(r.members).map((k) => ({ uid: k, name: r.members[k].name, photo: r.members[k].photo || '', muted: !!r.members[k].muted || !!r.members[k].forced, forced: !!r.members[k].forced, role: r.members[k].role || '', rank: rank(r.members[k].role) })) });
 function iceOf() { const S = db.settings, ice = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }]; if (S.turnUrl) ice.push({ urls: S.turnUrl.split(',').map((x) => x.trim()).filter(Boolean), username: S.turnUser, credential: S.turnPass }); return ice; }
 // ---- Spotify search (client-credentials; the secret lives only in db.settings, never in the repo)
 const httpsJson = (opt, body) => new Promise((resolve, reject) => {
@@ -581,16 +581,18 @@ route('POST', '/rooms/:id/sync', (req, p, b) => {
   const u = auth(req); notBanned(u); const r = db.rooms[p.id]; if (!r) throw nf('Room sudah ditutup.');
   const S = db.settings, t = now();
   if (!r.members[u.id]) {
+    if (r.left && r.left[u.id] && t - r.left[u.id] < 8000) throw deny('Kamu baru keluar dari room ini.');
+    if (r.kicked && r.kicked[u.id] && t - r.kicked[u.id] < 600000 && rank(u.role) < 1) throw deny('Kamu dikeluarkan dari room ini.');
     if (Object.keys(r.members).length >= (S.voiceMax || 6)) throw bad('Room penuh (maks ' + (S.voiceMax || 6) + ').');
     r.members[u.id] = { name: u.username, photo: '', role: u.role || '', joined: t, last: t, muted: false };
   }
-  const me = r.members[u.id]; me.last = t; if (b.muted !== undefined) me.muted = !!b.muted;
+  const me = r.members[u.id]; me.last = t; me.role = u.role || ''; if (b.muted !== undefined && !me.forced) me.muted = !!b.muted;
   if (Array.isArray(b.signals)) for (const sg of b.signals.slice(0, 40)) { const to = String(sg.to); if (r.members[to] && to !== u.id) { (r.sig[to] = r.sig[to] || []).push({ from: u.id, type: str(sg.type, 12), data: sg.data, id: nid() }); if (r.sig[to].length > 200) r.sig[to].splice(0, 100); } }
   if (r.host === u.id && b.play && typeof b.play === 'object') r.play = { pos: Math.max(0, Number(b.play.pos) || 0), playing: !!b.play.playing, at: t, ep: str(b.play.ep, 150), epTitle: str(b.play.epTitle, 80) };
   if (r.host === u.id && r.kind === 'nobar' && r.anime && b.play && b.play.ep) { r.anime.ep = str(b.play.ep, 150); r.anime.epTitle = str(b.play.epTitle, 80); }
   const mine = r.sig[u.id] || []; r.sig[u.id] = [];
   roomSweep();
-  return { ok: true, now: t, me: u.id, room: db.rooms[p.id] ? roomOut(db.rooms[p.id]) : null, signals: mine, ice: iceOf(), isHost: r.host === u.id };
+  return { ok: true, now: t, me: u.id, room: db.rooms[p.id] ? roomOut(db.rooms[p.id]) : null, signals: mine, ice: iceOf(), isHost: r.host === u.id, chat: (r.chat || []).slice(-30), forced: !!(db.rooms[p.id] && db.rooms[p.id].members[u.id] && db.rooms[p.id].members[u.id].forced), myRank: rank(u.role) };
 });
 route('POST', '/rooms/:id/music', (req, p, b) => {
   const u = auth(req); const r = db.rooms[p.id]; if (!r) throw nf('Room sudah ditutup.');
@@ -603,9 +605,31 @@ route('POST', '/rooms/:id/music', (req, p, b) => {
   r.bot = { idleSince: 0 };
   return { ok: true, music: r.music };
 });
-route('POST', '/rooms/:id/leave', (req, p) => { const u = auth(req), r = db.rooms[p.id]; if (r) { delete r.members[u.id]; delete r.sig[u.id]; roomSweep(); } return { ok: true }; });
+route('POST', '/rooms/:id/leave', (req, p) => { const u = auth(req), r = db.rooms[p.id]; if (r) { r.left = r.left || {}; r.left[u.id] = now(); delete r.members[u.id]; delete r.sig[u.id]; roomSweep(); } return { ok: true }; });
+route('GET', '/rooms/:id/chat', (req, p) => { auth(req); const r = db.rooms[p.id]; if (!r) throw nf('Room sudah ditutup.'); return { ok: true, chat: (r.chat || []).slice(-30) }; });
+route('POST', '/rooms/:id/chat', (req, p, b) => {
+  const u = auth(req); notBanned(u); const r = db.rooms[p.id]; if (!r) throw nf('Room sudah ditutup.');
+  const text = str(b.text, 200); if (!text) throw bad('Pesan kosong.'); throttle('rc:' + u.id, 5, 5000);
+  r.chat = r.chat || []; r.chat.push({ id: nid(), uid: u.id, name: u.username, role: u.role || '', text, t: now() }); if (r.chat.length > 60) r.chat.splice(0, r.chat.length - 60);
+  return { ok: true };
+});
 route('DELETE', '/rooms/:id', (req, p) => { const u = auth(req), r = db.rooms[p.id]; if (!r) return { ok: true }; if (r.host !== u.id && rank(u.role) < 2) throw deny('Bukan host.'); delete db.rooms[p.id]; logA(u, 'tutup room ' + p.id); return { ok: true }; });
-route('POST', '/rooms/:id/kick', (req, p, b) => { const u = auth(req), r = db.rooms[p.id]; if (!r) throw nf('Room tidak ada.'); if (r.host !== u.id && rank(u.role) < 2) throw deny('Bukan host.'); delete r.members[String(b.uid)]; return { ok: true }; });
+function roomPerm(u, r, tid) {
+  const tu = db.users.find((x) => x.id === tid); if (!r.members[tid]) throw nf('Orang itu tidak ada di room.');
+  const ar = rank(u.role), tr = tu ? rank(tu.role) : 0;
+  if (tid === u.id) throw bad('Tidak bisa pada diri sendiri.');
+  if (ar >= 1) { if (ar > tr) return; throw deny('Dia punya role setara atau lebih tinggi darimu.'); }
+  if (r.host === u.id) { if (tr === 0) return; throw deny('Pemilik role kebal dari host.'); }
+  throw deny('Hanya host atau staff.');
+}
+route('POST', '/rooms/:id/kick', (req, p, b) => {
+  const u = auth(req), r = db.rooms[p.id]; if (!r) throw nf('Room tidak ada.'); const tid = String(b.uid); roomPerm(u, r, tid);
+  r.kicked = r.kicked || {}; r.kicked[tid] = now(); delete r.members[tid]; delete r.sig[tid]; logA(u, 'kick dari room ' + p.id); return { ok: true };
+});
+route('POST', '/rooms/:id/mute', (req, p, b) => {
+  const u = auth(req), r = db.rooms[p.id]; if (!r) throw nf('Room tidak ada.'); const tid = String(b.uid); roomPerm(u, r, tid);
+  const m = r.members[tid]; m.forced = !!b.on; if (m.forced) m.muted = true; return { ok: true, forced: m.forced };
+});
 route('GET', '/chat/pinned', (req) => { auth(req); return { ok: true, pinned: db.pinned }; });
 route('POST', '/chat/pin', (req, p, b) => {
   const u = auth(req); if (rank(u.role) < 1) throw deny('Khusus yang punya role.');
@@ -633,6 +657,8 @@ route('POST', '/chat', (req, p, b) => {
   addMission(u, 'chat', 1);
   const m = { id: nid(), uid: u.id, name: u.username, clan: u.clanTag || '', text, sticker, time: now(), reply: replyOf(db.chat, b.replyTo) };
   db.chat.push(m); if (db.chat.length > 2000) db.chat.splice(0, db.chat.length - 2000);
+  const tagged = new Set(); String(text).replace(/(?<![A-Za-z0-9_])@([0-9]{1,9})/g, (_, n) => { tagged.add(n); return _; });
+  for (const n of [...tagged].slice(0, 5)) { const t = db.users.find((x) => String(x.numId) === n); if (t && t.id !== u.id) notify(t, u.username + ' menyebutmu di Global Chat', String(text).slice(0, 100), 'mention'); }
   save();
   return { ok: true, message: m };
 });
@@ -921,7 +947,7 @@ route('POST', '/announcements', (req, p, b) => {
 });
 route('DELETE', '/announcements/:id', (req, p) => { staff(req, 'admin'); db.announcements = db.announcements.filter((a) => String(a.id) !== p.id); save(); return { ok: true }; });
 
-route('GET', '/stats/top', () => ({ ok: true, items: Object.values(db.stats).sort((a, b) => b.views - a.views).slice(0, 12) }));
+route('GET', '/stats/top', () => { const hid = new Set(db.hidden.map((h) => h.id)); return { ok: true, items: Object.values(db.stats).filter((s) => !hid.has(s.slug)).sort((a, b) => b.views - a.views).slice(0, 12) }; });
 route('POST', '/stats/view', (req, p, b) => {
   auth(req);
   const slug = str(b.slug, 150);
@@ -1273,8 +1299,18 @@ route('DELETE', '/market/items/:id', (req, p) => {
   if (rank(me.role) < rank(MIN_ROLE[it.type])) throw deny('Perannya belum cukup untuk menghapus jenis ini.');
   db.market = db.market.filter((x) => x !== it);
   if (it.file) fs.unlink(path.join(UPLOADS, it.file), () => {});
-  logA(me, 'hapus item market ' + it.type + ' "' + it.name + '"'); save();
-  return { ok: true };
+  let refunded = 0, owners = 0;
+  for (const o of db.users) {
+    const had = o.inv && (o.inv[it.type] || []).includes(it.id); const wore = o.eq && o.eq[it.type] === it.id;
+    if (!had && !wore) continue;
+    if (o.inv && o.inv[it.type]) o.inv[it.type] = o.inv[it.type].filter((x) => x !== it.id);
+    if (wore) delete o.eq[it.type];
+    if (had && it.price > 0) { o.anicoin = (o.anicoin || 0) + it.price; refunded += it.price; }
+    owners++;
+    notify(o, 'Item market dihapus', '"' + it.name + '" ditarik dari Market' + (had && it.price > 0 ? ', ' + it.price + ' koin dikembalikan.' : '.'), 'market');
+  }
+  logA(me, 'hapus item market ' + it.type + ' "' + it.name + '" (refund ' + refunded + ' koin ke ' + owners + ' orang)'); save();
+  return { ok: true, refunded, owners };
 });
 route('POST', '/market/buy', (req, p, b) => {
   const u = auth(req); notBanned(u);

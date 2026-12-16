@@ -39,6 +39,28 @@ final class History {
         }
     }
 
+    /** After a reinstall the local list is empty: pull the watched list the server kept for this account. */
+    static void restore(Context c) {
+        final Context app = c.getApplicationContext();
+        if (!Session.loggedIn() || Session.me == null || !Net.hasBase()) return;
+        Net.get("/users/" + Session.me.numId + "/tab/watched", (res, err) -> {
+            try {
+                if (err != null || res == null) return;
+                JSONArray srv = res.optJSONArray("items");
+                if (srv == null || srv.length() == 0) return;
+                JSONArray cur = new JSONArray(prefs(app).getString("items", "[]"));
+                java.util.HashSet<String> have = new java.util.HashSet<>();
+                JSONArray all = new JSONArray();
+                java.util.ArrayList<JSONObject> list = new java.util.ArrayList<>();
+                for (int i = 0; i < cur.length(); i++) { JSONObject o = cur.getJSONObject(i); list.add(o); }
+                for (int i = 0; i < srv.length(); i++) { JSONObject o = srv.getJSONObject(i); list.add(o); }
+                java.util.Collections.sort(list, (a, b) -> Long.compare(b.optLong("at"), a.optLong("at")));
+                for (JSONObject o : list) { if (all.length() >= 15) break; if (have.add(o.optString("slug"))) all.put(o); }
+                prefs(app).edit().putString("items", all.toString()).apply();
+            } catch (Exception ignored) { /* convenience only */ }
+        });
+    }
+
     static ArrayList<Item> load(Context c) {
         ArrayList<Item> list = new ArrayList<>();
         try {

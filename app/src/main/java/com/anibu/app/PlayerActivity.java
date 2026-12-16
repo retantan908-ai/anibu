@@ -298,11 +298,65 @@ public class PlayerActivity extends Activity {
         } catch (Exception e) { Ui.toast(this, "Gagal membuat nobar."); }
     }
 
+    // ---- nobar chat under the video (both host and followers)
+    private LinearLayout chatBox; private TextView chatText; private int chatSig;
+    private void ensureChat() {
+        if (chatBox != null || root == null) return;
+        chatBox = new LinearLayout(this);
+        chatBox.setOrientation(LinearLayout.VERTICAL);
+        chatBox.setPadding(Ui.dp(12), Ui.dp(6), Ui.dp(12), Ui.dp(6));
+        chatText = Ui.text(this, "Chat nobar — belum ada pesan.", 13, 0xFFE0E0E0, false);
+        chatText.setMaxLines(6);
+        chatBox.addView(chatText);
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        final android.widget.EditText in = new android.widget.EditText(this);
+        in.setHint("Ketik pesan…"); in.setTextSize(13); in.setSingleLine(true);
+        in.setTextColor(android.graphics.Color.WHITE); in.setHintTextColor(0xFF9A9A9A);
+        in.setBackground(Ui.round(0xFF111111, 12, 1, 0x66585858));
+        in.setPadding(Ui.dp(12), 0, Ui.dp(12), 0);
+        row.addView(in, new LinearLayout.LayoutParams(0, Ui.dp(40), 1));
+        TextView send = Ui.text(this, "KIRIM", 12, android.graphics.Color.WHITE, true);
+        send.setGravity(android.view.Gravity.CENTER);
+        send.setBackground(Ui.round(0xFF4A4A4A, 12, 1, 0xFFCCCCCC));
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(Ui.dp(70), Ui.dp(40));
+        sp.leftMargin = Ui.dp(8);
+        row.addView(send, sp);
+        send.setOnClickListener(v -> {
+            String t = in.getText().toString().trim();
+            if (t.isEmpty() || nobarRoom.isEmpty()) return;
+            in.setText("");
+            try { Net.post("/rooms/" + nobarRoom + "/chat", new JSONObject().put("text", t), (r, e) -> { if (e != null) Ui.toast(this, e); else pollChat(); }); } catch (Exception ignored) { }
+        });
+        chatBox.addView(row);
+        root.addView(chatBox, Math.min(root.getChildCount(), root.indexOfChild(stage) + 1), new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    private void pollChat() {
+        if (nobarRoom.isEmpty()) return;
+        ensureChat();
+        Net.get("/rooms/" + nobarRoom + "/chat", (r, e) -> {
+            if (r == null || chatText == null) return;
+            org.json.JSONArray a = r.optJSONArray("chat");
+            if (a == null || a.length() == 0) return;
+            int sig = a.length() * 31 + (int) a.optJSONObject(a.length() - 1).optLong("id");
+            if (sig == chatSig) return;
+            chatSig = sig;
+            StringBuilder sb = new StringBuilder();
+            for (int i = Math.max(0, a.length() - 6); i < a.length(); i++) {
+                JSONObject m = a.optJSONObject(i);
+                if (m != null) sb.append(m.optString("name")).append(": ").append(m.optString("text")).append("\n");
+            }
+            chatText.setText(sb.toString().trim());
+        });
+    }
+
     // ---- nobar: the host publishes position, followers sync to it
     private String nobarRoom = "", nobarHost = "";
     private final Runnable nobarLoop = new Runnable() {
         @Override public void run() {
             if (nobarRoom.isEmpty()) return;
+            pollChat();
             if (!nobarHost.isEmpty()) {
                 if (player != null) {
                     try {
@@ -992,6 +1046,7 @@ public class PlayerActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        VoiceChip.sync(this);
         if (player != null && player.isPlaying()) { recordView(); syncWatchPlayback(true); }
         if (webView != null) { webView.onResume(); startEmbedMonitor(active, webView); }
     }
