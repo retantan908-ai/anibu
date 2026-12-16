@@ -9,7 +9,7 @@
         android:allowBackup="false"
         android:icon="@drawable/ic_launcher"
         android:roundIcon="@drawable/ic_launcher"
-        android:label="Anibu"
+        android:label="NexaStream"
         android:theme="@style/AppTheme"
         android:usesCleartextTraffic="true">
         <activity android:name=".AuthActivity" android:exported="false"
