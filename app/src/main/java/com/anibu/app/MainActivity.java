@@ -59,6 +59,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        CrashLog.install(this);
         startedAt = System.currentTimeMillis();
         Ui.edgeToEdge(this);
         Session.start(this);
@@ -100,6 +101,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        CrashLog.showIfAny(this);
         VoiceChip.sync(this);
         updateBadge();
         Notifier.start(this);
