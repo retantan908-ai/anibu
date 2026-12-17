@@ -132,15 +132,38 @@ final class Catalog {
     // ---- keeps pulling more titles: deeper trending/ongoing pages, then a sweep of short searches
     static boolean moreLoading, moreExhausted;
     private static int nextPage = 4, nextTerm = 0;
-    private static final String[] TERMS = {"b", "c", "d", "g", "h", "l", "n", "r", "t", "w", "y", "z", "an", "ka", "ma", "sa", "ta", "na", "ha", "ra",
+    private static final String[] BASE_TERMS = {"b", "c", "d", "g", "h", "l", "n", "r", "t", "w", "y", "z", "an", "ka", "ma", "sa", "ta", "na", "ha", "ra",
             "yo", "ju", "sh", "ch", "re", "ai", "ou", "ni", "to", "ki", "ho", "mi", "su", "shi", "ko", "no", "fu", "mo", "se", "ba", "de", "da", "ke", "ro",
             "he", "ne", "so", "the", "of", "no ", "wa", "ga", "ri", "ya", "yu", "ze", "ji", "po", "pa", "pi", "va", "fa", "ex", "lo", "li", "bo", "gi"};
+
+    private static final String[] TERMS;
+    static {
+        ArrayList<String> t = new ArrayList<>(java.util.Arrays.asList(BASE_TERMS));
+        for (char c1 = 'a'; c1 <= 'z'; c1++) for (char c2 = 'a'; c2 <= 'z'; c2++) { String x = "" + c1 + c2; if (!t.contains(x)) t.add(x); }
+        TERMS = t.toArray(new String[0]);
+    }
+    private static boolean autoOn;
+    private static final android.os.Handler autoH = new android.os.Handler(android.os.Looper.getMainLooper());
+
+    /** Keeps pulling titles in the background until the sweep is exhausted, so the whole catalogue ends up listed. */
+    static void autoSweep() {
+        if (autoOn || !loaded) return;
+        autoOn = true;
+        final Runnable[] step = new Runnable[1];
+        step[0] = new Runnable() {
+            @Override public void run() {
+                if (moreExhausted) { autoOn = false; return; }
+                loadMore(() -> autoH.postDelayed(step[0], 600));
+            }
+        };
+        autoH.postDelayed(step[0], 2500);
+    }
 
     static void loadMore(final Runnable done) {
         if (!loaded || moreLoading || moreExhausted) { if (done != null) done.run(); return; }
         moreLoading = true;
         final ArrayList<String> paths = new ArrayList<>();
-        if (nextPage <= 30) {
+        if (nextPage <= 60) {
             for (int p = nextPage; p < nextPage + 3; p++) { paths.add("/api/trending?page=" + p); paths.add("/api/ongoing?page=" + p); }
             nextPage += 3;
         }
@@ -161,7 +184,7 @@ final class Catalog {
                     }
                     if (--pending[0] > 0) return;
                     moreLoading = false;
-                    if (added[0] == 0 && nextPage > 30 && nextTerm >= TERMS.length) moreExhausted = true;
+                    if (added[0] == 0 && nextPage > 60 && nextTerm >= TERMS.length) moreExhausted = true;
                     buildGenres();
                     fire();
                     enrich();
@@ -222,6 +245,7 @@ final class Catalog {
                             ? "Format katalog tidak dikenali. Kunci respons: " + keysSeen[0] : firstError[0];
                     fire();
                     expand();
+                    autoSweep();
                 }
             });
         }
