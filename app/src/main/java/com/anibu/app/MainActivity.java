@@ -89,6 +89,7 @@ public class MainActivity extends Activity {
         Catalog.listen(catalogChanged);
         ChatRepo.listen(chatChanged);
         Session.listen(chatChanged);
+        Catalog.restore(getApplicationContext());
         Catalog.load(false);
         Catalog.loadHidden();
         showTab("home");

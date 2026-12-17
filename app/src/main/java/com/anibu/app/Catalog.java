@@ -94,7 +94,7 @@ final class Catalog {
                             if (a.type.isEmpty()) { /* type/status stay as listed */ }
                         }
                         done[0]++;
-                        if (done[0] % 8 == 0 || done[0] == todo.size()) { buildGenres(); fire(); }
+                        if (done[0] % 8 == 0 || done[0] == todo.size()) { buildGenres(); fireSoon(); saveSoon(); }
                         if (done[0] == todo.size()) { enriching = false; enrich(); }
                         worker[0].run();
                     }
@@ -142,18 +142,83 @@ final class Catalog {
         for (char c1 = 'a'; c1 <= 'z'; c1++) for (char c2 = 'a'; c2 <= 'z'; c2++) { String x = "" + c1 + c2; if (!t.contains(x)) t.add(x); }
         TERMS = t.toArray(new String[0]);
     }
+    // ---- disk cache: the catalogue is saved, so the next launch has it instantly (no re-sweeping)
+    private static java.io.File cacheFile;
+    private static boolean saveQueued;
+    static void restore(android.content.Context c) {
+        if (cacheFile != null) return;
+        cacheFile = new java.io.File(c.getFilesDir(), "catalog.json");
+        try {
+            java.io.FileInputStream in = new java.io.FileInputStream(cacheFile);
+            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[16384]; int n;
+            while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+            in.close();
+            JSONObject root = new JSONObject(bo.toString("UTF-8"));
+            JSONArray arr = root.optJSONArray("a");
+            HashSet<String> have = new HashSet<>();
+            for (int i = 0; arr != null && i < arr.length(); i++) {
+                JSONArray r = arr.optJSONArray(i);
+                if (r == null || r.length() < 5) continue;
+                Anime a = new Anime(r.optString(0), r.optString(1), r.optString(2), r.optString(3), r.optString(4));
+                if (a.slug.isEmpty() || hidden.contains(a.slug) || !have.add(a.slug)) continue;
+                JSONArray g = r.optJSONArray(5);
+                for (int k = 0; g != null && k < g.length(); k++) a.genres.add(g.optString(k));
+                a.genresTried = r.optBoolean(6);
+                all.add(a);
+            }
+            nextPage = Math.max(nextPage, root.optInt("p", 4));
+            nextTerm = Math.max(nextTerm, root.optInt("t", 0));
+            moreExhausted = root.optBoolean("x", false);
+            if (!all.isEmpty()) { loaded = true; buildGenres(); }
+        } catch (Exception ignored) { }
+    }
+
+    private static void saveSoon() {
+        if (saveQueued || cacheFile == null) return;
+        saveQueued = true;
+        autoH.postDelayed(new Runnable() { @Override public void run() {
+            saveQueued = false;
+            final ArrayList<Anime> snap = new ArrayList<>(all);
+            final int p = nextPage, t = nextTerm; final boolean x = moreExhausted;
+            new Thread(new Runnable() { @Override public void run() {
+                try {
+                    JSONArray arr = new JSONArray();
+                    for (Anime a : snap) {
+                        JSONArray r = new JSONArray();
+                        r.put(a.title).put(a.poster).put(a.slug).put(a.type).put(a.status).put(new JSONArray(a.genres)).put(a.genresTried);
+                        arr.put(r);
+                    }
+                    JSONObject root = new JSONObject().put("a", arr).put("p", p).put("t", t).put("x", x);
+                    java.io.File tmp = new java.io.File(cacheFile.getPath() + ".tmp");
+                    java.io.FileOutputStream o = new java.io.FileOutputStream(tmp);
+                    o.write(root.toString().getBytes("UTF-8")); o.close();
+                    tmp.renameTo(cacheFile);
+                } catch (Exception ignored) { }
+            } }).start();
+        } }, 4000);
+    }
+
+    private static boolean fireQueued;
+    /** Coalesces rapid catalogue updates so the screens rebuild at most every ~2.5 s while the sweep runs. */
+    private static void fireSoon() {
+        if (fireQueued) return;
+        fireQueued = true;
+        autoH.postDelayed(new Runnable() { @Override public void run() { fireQueued = false; fire(); } }, 2500);
+    }
+
     private static boolean autoOn;
     private static final android.os.Handler autoH = new android.os.Handler(android.os.Looper.getMainLooper());
 
     /** Keeps pulling titles in the background until the sweep is exhausted, so the whole catalogue ends up listed. */
     static void autoSweep() {
-        if (autoOn || !loaded) return;
+        if (autoOn || !loaded || moreExhausted) return;
         autoOn = true;
         final Runnable[] step = new Runnable[1];
         step[0] = new Runnable() {
             @Override public void run() {
                 if (moreExhausted) { autoOn = false; return; }
-                loadMore(() -> autoH.postDelayed(step[0], 600));
+                loadMore(() -> autoH.postDelayed(step[0], 3500));
             }
         };
         autoH.postDelayed(step[0], 2500);
@@ -185,9 +250,8 @@ final class Catalog {
                     if (--pending[0] > 0) return;
                     moreLoading = false;
                     if (added[0] == 0 && nextPage > 60 && nextTerm >= TERMS.length) moreExhausted = true;
-                    buildGenres();
-                    fire();
-                    enrich();
+                    if (added[0] > 0) { buildGenres(); fireSoon(); enrich(); saveSoon(); }
+                    else if (moreExhausted) saveSoon();
                     if (done != null) done.run();
                 }
             });
@@ -207,8 +271,9 @@ final class Catalog {
         for (Runnable r : new ArrayList<>(listeners)) r.run();
     }
 
+    private static boolean fresh;
     static void load(boolean force) {
-        if (loading || (loaded && !force)) return;
+        if (loading || (loaded && fresh && !force)) return;
         loading = true;
         failed = false;
         // no "full list" endpoint in this API: the catalog is trending + ongoing (search is live, see searchRemote)
@@ -235,11 +300,16 @@ final class Catalog {
                     }
                     if (--pending[0] > 0) return;
                     loading = false;
+                    HashSet<String> inMerged = new HashSet<>();
+                    for (Anime a : merged) inMerged.add(a.slug);
+                    ArrayList<Anime> keep = new ArrayList<>(merged);
+                    for (Anime a : all) if (!inMerged.contains(a.slug)) keep.add(a); // cached titles stay
                     all.clear();
-                    all.addAll(merged);
+                    all.addAll(keep);
+                    saveSoon();
                     prune();
-                    loaded = true;
-                    failed = merged.isEmpty();
+                    loaded = true; fresh = true;
+                    failed = merged.isEmpty() && all.isEmpty();
                     buildGenres();
                     if (failed) error = firstError[0].isEmpty()
                             ? "Format katalog tidak dikenali. Kunci respons: " + keysSeen[0] : firstError[0];
