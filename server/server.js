@@ -1207,7 +1207,7 @@ async function filmDetail(id) {
     runtime: j.runtime_minutes || 0, genres: (j.genre_names || []).slice(0, 8), rating: j.user_rating || 0, age: j.us_rating || '', sources };
   db.filmCache[id] = v; save(); return v;
 }
-route('GET', '/films', async (req, p, b, q) => {
+route('GET', '/wm/films', async (req, p, b, q) => {
   auth(req);
   const page = Math.max(1, Math.min(50, parseInt(q.get('page'), 10) || 1)), term = str(q.get('q') || '', 60);
   let raw, pages = 1;
@@ -1222,9 +1222,46 @@ route('GET', '/films', async (req, p, b, q) => {
   for (let i = 0; i < todo.length; i += 5) await Promise.all(todo.slice(i, i + 5).map((x) => filmDetail(x.id).catch(() => null)));
   return { ok: true, page, pages, items: raw.filter((x) => x.id && x.title).map((x) => { const c = db.filmCache[x.id]; return { id: x.id, title: x.title, year: x.year, poster: (c && c.poster) || x.poster || '' }; }) };
 });
-route('GET', '/films/:id', async (req, p) => {
+route('GET', '/wm/films/:id', async (req, p) => {
   auth(req); if (!/^\d{1,10}$/.test(p.id)) throw bad('ID film tidak valid.');
   const d = await filmDetail(p.id); const o = Object.assign({}, d); delete o.t; return { ok: true, film: o };
+});
+
+// ------------------------------------------------------------------ films from the Free Movie DB (IMDb data, posters and trailers; no key needed)
+const FMDB = { host: process.env.FM_HOST || 'imdb.iamidiotareyoutoo.com', plain: process.env.FM_PLAIN === '1', port: Number(process.env.FM_PORT) || 0 };
+const fmMem = new Map();
+function fmFetch(pathq) {
+  return new Promise((resolve, reject) => {
+    const rq = require(FMDB.plain ? 'http' : 'https').request({ host: FMDB.host, port: FMDB.port || (FMDB.plain ? 80 : 443), method: 'GET', path: pathq, headers: { Accept: 'application/json', 'User-Agent': 'NexaStream' } }, (r) => {
+      let d = ''; r.on('data', (c) => { d += c; if (d.length > 3e6) rq.destroy(); });
+      r.on('end', () => { try { const j = JSON.parse(d || '{}'); if (r.statusCode !== 200) return reject(bad('Film DB: HTTP ' + r.statusCode)); resolve(j); } catch (e) { reject(bad('Balasan Film DB tidak valid.')); } });
+    });
+    rq.on('error', () => reject(bad('Tidak bisa menghubungi Film DB.'))); rq.setTimeout(15000, () => rq.destroy(new Error('lambat'))); rq.end();
+  });
+}
+async function fmCached(pathq, ttl) {
+  const hit = fmMem.get(pathq); if (hit && now() - hit.t < ttl) return hit.v;
+  const v = await fmFetch(pathq); fmMem.set(pathq, { t: now(), v }); if (fmMem.size > 300) fmMem.delete(fmMem.keys().next().value); return v;
+}
+const fmPoster = (id, p) => (typeof p === 'string' && /^https?:\/\//.test(p) ? p : 'https://' + FMDB.host + '/photo/' + id + '?w=300');
+const fmArr = (x) => (Array.isArray(x) ? x : x ? [x] : []);
+route('GET', '/films', async (req, p, b, q) => {
+  auth(req); const term = str(q.get('q') || '', 60); if (!term) throw bad('Ketik judul film.');
+  const j = await fmCached('/search?q=' + encodeURIComponent(term), 3600000);
+  const list = fmArr(j.description || j.results || j.titles);
+  const items = list.map((x) => ({ id: String(x['#IMDB_ID'] || x.id || ''), title: String(x['#TITLE'] || x.title || ''), year: Number(x['#YEAR'] || x.year) || 0, poster: fmPoster(String(x['#IMDB_ID'] || x.id || ''), x['#IMG_POSTER'] || x.poster) }))
+    .filter((x) => /^tt\d{5,10}$/.test(x.id) && x.title).slice(0, 30);
+  return { ok: true, items };
+});
+route('GET', '/films/:id', async (req, p) => {
+  auth(req); if (!/^tt\d{5,10}$/.test(p.id)) throw bad('ID film tidak valid.');
+  const j = await fmCached('/search?tt=' + p.id, 7 * 86400000), sh = j.short || j.main || {};
+  const dur = /PT(?:(\d+)H)?(?:(\d+)M)?/.exec(String(sh.duration || ''));
+  const names = (x) => fmArr(x).map((a) => (a && (a.name || a)) || '').filter((a) => typeof a === 'string' && a).slice(0, 8);
+  return { ok: true, film: { id: p.id, title: String(sh.name || sh.alternateName || '').slice(0, 160), year: Number(String(sh.datePublished || '').slice(0, 4)) || 0, poster: fmPoster(p.id, sh.image),
+    plot: String(sh.description || '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').slice(0, 1500), genres: fmArr(sh.genre).map(String).slice(0, 8), runtime: dur ? (Number(dur[1] || 0) * 60 + Number(dur[2] || 0)) : 0,
+    rating: Number(sh.aggregateRating && sh.aggregateRating.ratingValue) || 0, age: String(sh.contentRating || ''), actors: names(sh.actor), directors: names(sh.director), hasTrailer: !!sh.trailer,
+    trailer: 'https://' + FMDB.host + '/media/' + p.id } };
 });
 route('GET', '/admin/users/:id/linked', (req, p) => {
   staff(req, 'admin'); const u = userById(p.id); if (!u) throw nf();

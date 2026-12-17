@@ -15,10 +15,10 @@ import org.json.JSONObject;
 
 /** One film: poster, facts, plot and the streaming services where it can be watched (opened in the browser or the service's app). */
 final class FilmDetailScreen extends Screen {
-    private final long id;
+    private final String id;
     private final String title;
 
-    FilmDetailScreen(MainActivity a, long id, String title) { super(a); this.id = id; this.title = title; }
+    FilmDetailScreen(MainActivity a, String id, String title) { super(a); this.id = id; this.title = title; }
 
     @Override View create() {
         ScrollView sv = new ScrollView(act);
@@ -89,27 +89,32 @@ final class FilmDetailScreen extends Screen {
         syn.setLineSpacing(Ui.dp(3), 1f);
         b.addView(syn);
         Rows.gap(b, 18);
-        b.addView(Ui.text(act, "Tonton di", 17, Color.WHITE, true));
+        JSONArray ac = f.optJSONArray("actors");
+        if (ac != null && ac.length() > 0) {
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < ac.length(); i++) sb.append(i > 0 ? ", " : "").append(ac.optString(i));
+            TextView at = Ui.text(act, "Pemeran: " + sb, 12.5f, Ui.MUTED, false);
+            b.addView(at);
+            Rows.gap(b, 12);
+        }
+        final String ft = f.optString("title", title);
+        if (f.optBoolean("hasTrailer")) {
+            b.addView(Rows.button(act, "▶  Putar trailer", () -> {
+                Intent i = new Intent(act, PlayerActivity.class);
+                i.putExtra("slugs", new String[]{"fm-" + id});
+                i.putExtra("titles", new String[]{"Trailer: " + ft});
+                i.putExtra("index", 0);
+                act.startActivity(i);
+            }));
+        } else {
+            b.addView(Rows.note(act, "Trailer film ini belum tersedia."));
+        }
         Rows.gap(b, 6);
-        JSONArray src = f.optJSONArray("sources");
-        if (src == null || src.length() == 0) {
-            b.addView(Rows.note(act, "Belum ada layanan streaming yang tercatat untuk film ini di wilayah yang diatur."));
-            return;
-        }
-        b.addView(Ui.text(act, "Film diputar di layanan resminya, bukan di dalam NexaStream.", 11.5f, Ui.MUTED, false));
-        Rows.gap(b, 8);
-        for (int i = 0; i < src.length(); i++) {
-            final JSONObject s = src.optJSONObject(i);
-            String label = s.optString("name") + "  •  " + typeLabel(s.optString("type"))
-                    + (s.optDouble("price", 0) > 0 ? "  $" + s.optDouble("price") : "")
-                    + (s.optString("format").isEmpty() ? "" : "  " + s.optString("format"))
-                    + (s.optString("region").isEmpty() ? "" : "  [" + s.optString("region") + "]");
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-            lp.bottomMargin = Ui.dp(6);
-            b.addView(Rows.softButton(act, label, () -> {
-                try { act.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(s.optString("url")))); }
-                catch (Exception e) { Ui.toast(act, "Tidak bisa membuka link."); }
-            }), lp);
-        }
+        b.addView(Rows.softButton(act, "Cari tempat nonton (JustWatch)", () -> {
+            try { act.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.justwatch.com/id/pencarian?q=" + Uri.encode(ft)))); }
+            catch (Exception e) { Ui.toast(act, "Tidak bisa membuka link."); }
+        }));
+        Rows.gap(b, 6);
+        b.addView(Ui.text(act, "Film lengkap diputar di layanan resminya, bukan di dalam NexaStream.", 11.5f, Ui.MUTED, false));
     }
 }

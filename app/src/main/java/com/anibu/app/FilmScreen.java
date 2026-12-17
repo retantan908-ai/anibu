@@ -14,8 +14,8 @@ import org.json.JSONObject;
 /** Films (data from Watchmode through our server): popular list, search, and a detail page that links to where each film can be watched. */
 final class FilmScreen extends Screen {
     private LinearLayout list, status;
-    private int page = 1, pages = 1;
     private String query = "";
+    private static final String[] SEEDS = {"Marvel", "Batman", "Star Wars", "Harry Potter", "Fast", "Horror", "Disney", "Ghibli", "Love", "War"};
     private boolean loading;
     private int token;
 
@@ -34,7 +34,16 @@ final class FilmScreen extends Screen {
         pad.setPadding(Ui.dp(16), 0, Ui.dp(16), 0);
         col.addView(pad, new LinearLayout.LayoutParams(-1, -2));
         pad.addView(Rows.searchBar(act, "Cari judul film…", s -> { query = s.trim(); reload(); }), new LinearLayout.LayoutParams(-1, -2));
+        Rows.gap(pad, 10);
+        FlowLayout chips = new FlowLayout(act);
+        for (final String sd : SEEDS) {
+            TextView c = Rows.chip(act, sd, false);
+            c.setOnClickListener(v -> { query = sd; reload(); });
+            chips.addView(c);
+        }
+        pad.addView(chips, new LinearLayout.LayoutParams(-1, -2));
         Rows.gap(pad, 12);
+        query = SEEDS[0];
         status = new LinearLayout(act);
         status.setOrientation(LinearLayout.VERTICAL);
         pad.addView(status);
@@ -47,7 +56,6 @@ final class FilmScreen extends Screen {
 
     private void reload() {
         token++;
-        page = 1; pages = 1;
         list.removeAllViews();
         loadPage();
     }
@@ -58,7 +66,8 @@ final class FilmScreen extends Screen {
         final int my = token;
         status.removeAllViews();
         status.addView(Rows.note(act, "Memuat film…"));
-        String path = "/films?page=" + page + (query.isEmpty() ? "" : "&q=" + android.net.Uri.encode(query));
+        if (query.isEmpty()) { loading = false; status.removeAllViews(); status.addView(Rows.note(act, "Ketik judul film atau pilih kategori di atas.")); return; }
+        String path = "/films?q=" + android.net.Uri.encode(query);
         Net.get(path, (res, err) -> {
             loading = false;
             if (my != token) return;
@@ -68,13 +77,9 @@ final class FilmScreen extends Screen {
                 status.addView(Rows.button(act, "Coba lagi", this::loadPage));
                 return;
             }
-            pages = Math.max(1, res.optInt("pages", 1));
             JSONArray items = res.optJSONArray("items");
-            if ((items == null || items.length() == 0) && page == 1) { status.addView(Rows.note(act, "Film tidak ditemukan.")); return; }
+            if (items == null || items.length() == 0) { status.addView(Rows.note(act, "Film tidak ditemukan.")); return; }
             append(items);
-            if (page < pages && query.isEmpty()) {
-                status.addView(Rows.softButton(act, "Tampilkan lebih banyak", () -> { page++; loadPage(); }));
-            }
         });
     }
 
@@ -101,14 +106,14 @@ final class FilmScreen extends Screen {
         poster.setBackground(Ui.round(0xFF252525, 14, 0, 0));
         c.addView(poster, new LinearLayout.LayoutParams(-1, 0, 1));
         Ui.clip(poster, 14);
-        Ui.poster(poster, new Anime(f.optString("title"), f.optString("poster"), "film-" + f.optLong("id"), "", ""), Ui.dp(140));
+        Ui.poster(poster, new Anime(f.optString("title"), f.optString("poster"), "film-" + f.optString("id"), "", ""), Ui.dp(140));
         String y = f.optInt("year") > 0 ? "  (" + f.optInt("year") + ")" : "";
         TextView t = Ui.text(act, f.optString("title") + y, 11.5f, Color.WHITE, true);
         t.setMaxLines(2);
         t.setEllipsize(android.text.TextUtils.TruncateAt.END);
         t.setPadding(Ui.dp(2), Ui.dp(5), Ui.dp(2), 0);
         c.addView(t, new LinearLayout.LayoutParams(-1, -2));
-        c.setOnClickListener(v -> act.push(new FilmDetailScreen(act, f.optLong("id"), f.optString("title"))));
+        c.setOnClickListener(v -> act.push(new FilmDetailScreen(act, f.optString("id"), f.optString("title"))));
         return c;
     }
 }

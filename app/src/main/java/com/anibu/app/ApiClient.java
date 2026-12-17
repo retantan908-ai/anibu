@@ -51,6 +51,17 @@ public class ApiClient {
 
     /** GET [path]; when [ttlMs] > 0 a fresh in-memory copy is returned without hitting the network. */
     public void get(final String path, final long ttlMs, final JsonCallback callback) {
+        if (path.startsWith("/api/episode/fm-")) {   // film trailer from the Free Movie DB: one direct MP4, no network lookup needed
+            final String id = path.substring("/api/episode/fm-".length()).replaceAll("[^A-Za-z0-9]", "");
+            main.post(new Runnable() { @Override public void run() {
+                try {
+                    JSONObject vd = new JSONObject().put("provide", "Trailer").put("reso", "720p").put("data", "https://imdb.iamidiotareyoutoo.com/media/" + id);
+                    JSONObject st = new JSONObject().put("reso", "720p").put("video_data", new org.json.JSONArray().put(vd));
+                    callback.onResult(new JSONObject().put("data", new JSONObject().put("stream", new org.json.JSONArray().put(st))), null);
+                } catch (Exception e) { callback.onResult(null, e); }
+            } });
+            return;
+        }
         if (ttlMs > 0) {
             Object[] hit;
             synchronized (jsonCache) { hit = jsonCache.get(path); }
