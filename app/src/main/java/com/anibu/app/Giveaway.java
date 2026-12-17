@@ -156,7 +156,7 @@ final class Giveaway {
         LinearLayout.LayoutParams sump = new LinearLayout.LayoutParams(-1, -2);
         sump.topMargin = Ui.dp(12);
         p.addView(sum, sump);
-        final double[] inf = {0, 0, 0, 0}; // tax%, coins, premium days, free(1)
+        final double[] inf = {0, 0, 0, 0, 0, 2, 3000, 0}; // tax%, coins, premium days, free(1), exp/day, coins/exp, cap, expToday
         final boolean[] loaded = {false};
         final Runnable recalc = () -> {
             if (!loaded[0]) return;
@@ -164,13 +164,16 @@ final class Giveaway {
             try { a = Long.parseLong(amount.getText().toString().trim()); } catch (Exception ignored) { }
             try { w = Long.parseLong(winners.getText().toString().trim()); } catch (Exception ignored) { }
             long cost = a * w, tax = (long) Math.ceil(cost * inf[0] / 100.0), total = cost + tax;
+            long wantExp = premium[0] ? (long) (a * w * inf[4]) : (long) (cost / Math.max(1, inf[5]));
+            long gainExp = Math.max(0, Math.min(wantExp, (long) (inf[6] - inf[7])));
+            String expTxt = "\nEXP yang kamu dapat: +" + gainExp + " (jika semua diambil)" + (gainExp < wantExp ? ", dibatasi batas harian" : "");
             if (premium[0]) {
                 String t = inf[3] == 1 ? "GRATIS (role tertinggi)" : total + " hari";
                 sum.setText("Total biaya: " + t + "  (hadiah " + cost + " + pajak " + tax + ")\nPremium kamu: " + inf[2] + " hari"
-                        + (inf[3] == 1 ? "" : "\nSisa setelah giveaway: " + Math.round((inf[2] - total) * 10) / 10.0 + " hari"));
+                        + (inf[3] == 1 ? "" : "\nSisa setelah giveaway: " + Math.round((inf[2] - total) * 10) / 10.0 + " hari") + expTxt);
             } else {
                 sum.setText("Total biaya: " + total + " koin  (hadiah " + cost + " + pajak " + tax + ")\nKoin kamu: " + (long) inf[1]
-                        + "\nSisa setelah giveaway: " + ((long) inf[1] - total) + " koin");
+                        + "\nSisa setelah giveaway: " + ((long) inf[1] - total) + " koin" + expTxt);
             }
         };
         android.text.TextWatcher tw = new android.text.TextWatcher() {
@@ -182,7 +185,7 @@ final class Giveaway {
         winners.addTextChangedListener(tw);
         Net.get("/giveaways/info", (r, e) -> {
             if (r == null) { sum.setText("Info biaya tidak tersedia. Update server."); return; }
-            inf[0] = r.optDouble("tax"); inf[1] = r.optDouble("coins"); inf[2] = r.optDouble("premiumDays"); inf[3] = r.optBoolean("free") ? 1 : 0;
+            inf[0] = r.optDouble("tax"); inf[1] = r.optDouble("coins"); inf[2] = r.optDouble("premiumDays"); inf[3] = r.optBoolean("free") ? 1 : 0; inf[4] = r.optDouble("expPerDay"); inf[5] = r.optDouble("coinsPerExp"); inf[6] = r.optDouble("expCap"); inf[7] = r.optDouble("expToday");
             loaded[0] = true; recalc.run();
         });
 

@@ -535,7 +535,7 @@ route('POST', '/giveaways', (req, p, b) => {
 });
 route('GET', '/giveaways/info', (req) => {
   const u = auth(req), S = db.settings;
-  return { ok: true, tax: S.gaTax || 0, maxWinners: S.gaMaxWinners || 50, minutes: S.gaMinutes || 10, coins: u.anicoin || 0, premiumDays: Math.floor(Math.max(0, (u.premiumUntil || 0) - now()) / 8640000) / 10, free: rank(u.role) >= ROLES.length };
+  return { ok: true, tax: S.gaTax || 0, maxWinners: S.gaMaxWinners || 50, minutes: S.gaMinutes || 10, coins: u.anicoin || 0, premiumDays: Math.floor(Math.max(0, (u.premiumUntil || 0) - now()) / 8640000) / 10, free: rank(u.role) >= ROLES.length, expPerDay: S.gaExpPerPremiumDay || 0, coinsPerExp: Math.max(1, S.gaCoinsPerExp || 2), expCap: S.gaExpDailyCap || 3000, expToday: (u.gaExp && u.gaExp.d === dayKey()) ? u.gaExp.n : 0 };
 });
 route('GET', '/giveaways', (req) => { const u = auth(req); gaSweep(); save(); return { ok: true, items: db.giveaways.filter((g) => !g.done || now() - g.ends < 120000 || (g.claimed.length && now() - g.claimed[g.claimed.length - 1].time < 120000)).slice(-6).map((g) => gaOut(g, u.id)) }; });
 route('POST', '/giveaways/:id/claim', (req, p) => {
