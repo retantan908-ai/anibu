@@ -1245,9 +1245,27 @@ async function fmCached(pathq, ttl) {
 }
 const fmPoster = (id, p) => (typeof p === 'string' && /^https?:\/\//.test(p) ? p : 'https://' + FMDB.host + '/photo/' + id + '?w=300');
 const fmArr = (x) => (Array.isArray(x) ? x : x ? [x] : []);
+const fmBasic = new Map();   // id -> basic info seen in search results, used when the detail endpoint is down
+async function imdbSuggest(term) {   // IMDb's public suggestion feed: titles, years and posters only
+  const t = term.toLowerCase().replace(/[^a-z0-9 ]/g, '').trim(); if (!t) return [];
+  const hit = fmMem.get('sg:' + t); if (hit && now() - hit.t < 3600000) return hit.v;
+  const j = await new Promise((resolve, reject) => {
+    const rq = require('https').request({ host: 'v3.sg.media-imdb.com', path: '/suggestion/' + t[0] + '/' + encodeURIComponent(t) + '.json', headers: { 'User-Agent': 'Mozilla/5.0' } }, (r) => {
+      let d = ''; r.on('data', (c) => { d += c; }); r.on('end', () => { try { resolve(JSON.parse(d)); } catch (e) { reject(new Error('bad')); } });
+    }); rq.on('error', reject); rq.setTimeout(10000, () => rq.destroy(new Error('slow'))); rq.end();
+  });
+  const v = fmArr(j.d).filter((x) => /^tt\d{5,10}$/.test(x.id || '') && (!x.qid || x.qid === 'movie' || x.qid === 'tvMovie' || x.qid === 'short')).map((x) => ({ id: x.id, title: String(x.l || ''), year: Number(x.y) || 0, poster: (x.i && x.i.imageUrl) || '' })).filter((x) => x.title);
+  fmMem.set('sg:' + t, { t: now(), v }); return v;
+}
 route('GET', '/films', async (req, p, b, q) => {
   auth(req); const term = str(q.get('q') || '', 60); if (!term) throw bad('Ketik judul film.');
-  const j = await fmCached('/search?q=' + encodeURIComponent(term) + '&v=1', 3600000);
+  let j;
+  try { j = await fmCached('/search?q=' + encodeURIComponent(term) + '&v=1', 3600000); }
+  catch (e) {
+    let alt = []; try { alt = await imdbSuggest(term); } catch (e2) { /* both sources down */ }
+    if (!alt.length) throw e;
+    alt.forEach((x) => fmBasic.set(x.id, x)); return { ok: true, items: alt.slice(0, 30), fallback: true };
+  }
   const list = fmArr(j.description || j.results || j.titles);
   const items = list.map((x) => ({ id: String(x['#IMDB_ID'] || x.id || ''), title: String(x['#TITLE'] || x.title || ''), year: Number(x['#YEAR'] || x.year) || 0, poster: fmPoster(String(x['#IMDB_ID'] || x.id || ''), x['#IMG_POSTER'] || x.poster) }))
     .filter((x) => /^tt\d{5,10}$/.test(x.id) && x.title).slice(0, 30);
@@ -1255,7 +1273,13 @@ route('GET', '/films', async (req, p, b, q) => {
 });
 route('GET', '/films/:id', async (req, p) => {
   auth(req); if (!/^tt\d{5,10}$/.test(p.id)) throw bad('ID film tidak valid.');
-  const j = await fmCached('/search?tt=' + p.id + '&v=1', 7 * 86400000), sh = j.short || j.main || {};
+  let j;
+  try { j = await fmCached('/search?tt=' + p.id + '&v=1', 7 * 86400000); }
+  catch (e) {
+    const x = fmBasic.get(p.id); if (!x) throw e;
+    return { ok: true, film: { id: x.id, title: x.title, year: x.year, poster: x.poster, plot: '', genres: [], runtime: 0, rating: 0, age: '', actors: [], directors: [], hasTrailer: false, trailer: '' } };
+  }
+  const sh = j.short || j.main || {};
   const dur = /PT(?:(\d+)H)?(?:(\d+)M)?/.exec(String(sh.duration || ''));
   const names = (x) => fmArr(x).map((a) => (a && (a.name || a)) || '').filter((a) => typeof a === 'string' && a).slice(0, 8);
   return { ok: true, film: { id: p.id, title: String(sh.name || sh.alternateName || '').slice(0, 160), year: Number(String(sh.datePublished || '').slice(0, 4)) || 0, poster: fmPoster(p.id, sh.image),
