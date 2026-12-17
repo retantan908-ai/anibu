@@ -303,7 +303,15 @@ final class ChatScreen extends Screen {
             TextView t = Ui.text(act, "📌 " + p.optString("name") + ": " + p.optString("text"), 12.5f, android.graphics.Color.WHITE, true);
             t.setMaxLines(2);
             t.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            pinBar.addView(t);
+            pinBar.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            pinBar.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
+            if (!Session.role.isEmpty()) {
+                TextView x = Ui.text(act, "✕", 16, android.graphics.Color.WHITE, true);
+                x.setPadding(Ui.dp(14), Ui.dp(4), Ui.dp(6), Ui.dp(4));
+                x.setOnClickListener(v -> new AlertDialog.Builder(act).setTitle("Hapus pesan tersemat?").setNegativeButton("Batal", null)
+                        .setPositiveButton("Hapus", (d, w) -> Net.delete("/chat/pin", (r2, e2) -> loadPinned())).show());
+                pinBar.addView(x);
+            }
             pinBar.setOnLongClickListener(v -> {
                 if (Session.role.isEmpty()) return false;
                 new AlertDialog.Builder(act).setTitle("Lepas sematan?").setNegativeButton("Batal", null)

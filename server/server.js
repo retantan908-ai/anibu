@@ -22,7 +22,7 @@ const DEFAULTS = { spotifyId: '', spotifySecret: '', voiceOpen: true, nobarOpen:
 db.settings = Object.assign({}, DEFAULTS, db.settings || {});
 delete db.settings.watchCoins; delete db.settings.watchExp;
 db.market = db.market || []; db.donations = db.donations || [];
-db.qris = db.qris || []; db.dm = db.dm || {}; db.hidden = db.hidden || []; db.bannedHw = db.bannedHw || [];
+db.customAnime = db.customAnime || []; db.synOver = db.synOver || {}; db.qris = db.qris || []; db.dm = db.dm || {}; db.hidden = db.hidden || []; db.bannedHw = db.bannedHw || [];
 const UPLOADS = path.join(DATA_DIR, 'uploads'); fs.mkdirSync(UPLOADS, { recursive: true });
 db.clanChat = db.clanChat || {}; db.audit = db.audit || [];
 let saveTimer = null;
@@ -69,7 +69,7 @@ const levelOf = (u) => 1 + Math.floor((u.exp || 0) / 300);
 function rankIdx(lv) { let r = -1; TIERS.forEach((t, i) => { if (lv >= t[0]) r = i; }); return r; }
 db.fishLog = db.fishLog || [];
 function logFish(u, type, detail) { db.fishLog.push({ id: nid(), t: now(), uid: u.id, n: u.numId, name: u.username, type, detail: String(detail || '').slice(0, 200) }); if (db.fishLog.length > 1500) db.fishLog.splice(0, db.fishLog.length - 1500); }
-function notify(u, title, body, kind) { u.notifs = u.notifs || []; u.notifs.push({ id: nid(), title: String(title).slice(0, 80), body: String(body || '').slice(0, 240), kind: kind || 'info', time: now(), read: false }); if (u.notifs.length > 60) u.notifs.splice(0, u.notifs.length - 60); }
+function notify(u, title, body, kind, data) { u.notifs = u.notifs || []; u.notifs.push({ id: nid(), title: String(title).slice(0, 80), body: String(body || '').slice(0, 240), kind: kind || 'info', time: now(), read: false, data: data || undefined }); if (u.notifs.length > 60) u.notifs.splice(0, u.notifs.length - 60); }
 const isPrem = (u) => (u.premiumUntil || 0) > now() || !!u.role;
 const itemById = (id) => db.market.find((i) => i.id === Number(id));
 function eqItem(u, type) { const it = u.eq && itemById(u.eq[type]); return it && it.type === type ? it : null; }
@@ -672,7 +672,7 @@ route('POST', '/chat/pin', (req, p, b) => {
   logA(u, 'sematkan chat #' + m.id); db.users.forEach((x) => notify(x, '📌 Pesan disematkan', m.name + ': ' + db.pinned.text, 'pin')); save();
   return { ok: true, pinned: db.pinned };
 });
-route('DELETE', '/chat/pin', (req) => { const u = auth(req); if (rank(u.role) < 1) throw deny('Khusus yang punya role.'); db.pinned = null; logA(u, 'lepas sematan chat'); save(); return { ok: true }; });
+route('DELETE', '/chat/pin', (req) => { const u = auth(req); if (rank(u.role) < 1) throw deny('Khusus yang punya role.'); db.pinned = null; db.users.forEach((x) => { if (x.notifs) x.notifs = x.notifs.filter((n) => n.kind !== 'pin'); }); logA(u, 'lepas sematan chat'); save(); return { ok: true }; });
 route('GET', '/chat', (req, p, b, q) => { auth(req); return { ok: true, messages: chatPage(db.chat, q).map(decoMsg), pinned: db.pinned }; });
 route('POST', '/chat', (req, p, b) => {
   const u = auth(req); notBanned(u);
@@ -1095,6 +1095,77 @@ route('GET', '/admin/users', (req, p, b, q) => {
   const list = db.users.filter((u) => String(u.numId) === s || u.email === s || u.username.toLowerCase().includes(s)).slice(0, 10);
   return { ok: true, users: list.map(priv) };
 });
+
+// ------------------------------------------------------------- admin-made anime (custom titles + episodes + synopsis edits)
+const MEDIA_EXT = /^[a-z0-9]{2,5}$/;
+const caOut = (c) => ({ slug: c.slug, title: c.title, poster: c.poster, synopsis: c.synopsis, type: c.type, status: c.status, genres: c.genres, eps: c.eps.length, created: c.created, updated: c.updated || c.created });
+const absUrl = (req, u) => (/^\/media\//.test(u) ? ((req.headers['x-forwarded-proto'] || 'http') + '://' + req.headers.host + u) : u);
+const caFind = (slug) => db.customAnime.find((x) => x.slug === slug);
+function notifyAll(title, body, kind, data, exceptId) { db.users.forEach((x) => { if (x.id !== exceptId && !x.banned) notify(x, title, body, kind, data); }); }
+function caFields(c, b) {
+  if (b.title !== undefined) c.title = str(b.title, 120) || c.title;
+  if (b.poster !== undefined) c.poster = str(b.poster, 400);
+  if (b.synopsis !== undefined) c.synopsis = String(b.synopsis).slice(0, 4000);
+  if (b.type !== undefined) c.type = str(b.type, 30);
+  if (b.status !== undefined) c.status = str(b.status, 30);
+  if (b.genres !== undefined) c.genres = (Array.isArray(b.genres) ? b.genres : String(b.genres).split(',')).map((g) => str(g, 30)).filter(Boolean).slice(0, 12);
+}
+route('POST', '/admin/anime', (req, p, b) => {
+  const me = staff(req, 'admin'); const title = str(b.title, 120); if (!title) throw bad('Judul wajib diisi.');
+  const id = nid(), c = { slug: 'nx-' + id, title, poster: '', synopsis: '', type: 'TV', status: 'Ongoing', genres: [], eps: [], created: now() };
+  caFields(c, b); db.customAnime.push(c);
+  if (b.notify === true) notifyAll('🆕 Anime baru: ' + c.title, 'Sudah bisa ditonton sekarang di NexaStream!', 'anime', { slug: c.slug, title: c.title, poster: c.poster }, me.id);
+  logA(me, 'tambah anime ' + c.title); save(); return { ok: true, anime: caOut(c) };
+});
+route('PUT', '/admin/anime/:slug', (req, p, b) => {
+  const me = staff(req, 'admin'), c = caFind(p.slug); if (!c) throw nf('Anime tidak ada.');
+  caFields(c, b); c.updated = now(); logA(me, 'ubah anime ' + c.title); save(); return { ok: true, anime: caOut(c) };
+});
+route('DELETE', '/admin/anime/:slug', (req, p) => {
+  const me = staff(req, 'admin'), c = caFind(p.slug); if (!c) throw nf('Anime tidak ada.');
+  db.customAnime = db.customAnime.filter((x) => x !== c);
+  c.eps.forEach((e) => { if (/^\/media\//.test(e.url)) fs.unlink(path.join(UPLOADS, path.basename(e.url)), () => {}); });
+  logA(me, 'hapus anime ' + c.title); save(); return { ok: true };
+});
+route('GET', '/admin/anime/:slug', (req, p) => { staff(req, 'admin'); const c = caFind(p.slug); if (!c) throw nf('Anime tidak ada.'); return { ok: true, anime: caOut(c), eps: c.eps }; });
+route('POST', '/admin/anime/:slug/eps', (req, p, b) => {
+  const me = staff(req, 'admin'), c = caFind(p.slug); if (!c) throw nf('Anime tidak ada.');
+  const url = str(b.url, 600); if (!/^(https?:\/\/|\/media\/)/.test(url)) throw bad('Isi link video (http/https) atau unggah file.');
+  const e = { id: nid(), title: str(b.title, 80) || 'Episode ' + (c.eps.length + 1), url, created: now() };
+  const first = c.eps.length === 0; c.eps.push(e); c.updated = now();
+  if (b.notify !== false) notifyAll(first ? '🆕 Anime baru: ' + c.title : '▶ ' + c.title, first ? e.title + ' sudah bisa ditonton sekarang!' : e.title + ' sudah tayang!', 'anime', { slug: c.slug, title: c.title, poster: c.poster }, me.id);
+  logA(me, 'tambah episode ' + c.title + ' / ' + e.title); save(); return { ok: true, ep: e };
+});
+route('PUT', '/admin/anime/:slug/eps/:eid', (req, p, b) => {
+  staff(req, 'admin'); const c = caFind(p.slug), e = c && c.eps.find((x) => String(x.id) === p.eid); if (!e) throw nf('Episode tidak ada.');
+  if (b.title !== undefined) e.title = str(b.title, 80) || e.title;
+  if (b.url !== undefined) { const u = str(b.url, 600); if (!/^(https?:\/\/|\/media\/)/.test(u)) throw bad('Link tidak valid.'); e.url = u; }
+  save(); return { ok: true };
+});
+route('DELETE', '/admin/anime/:slug/eps/:eid', (req, p) => {
+  staff(req, 'admin'); const c = caFind(p.slug), e = c && c.eps.find((x) => String(x.id) === p.eid); if (!e) throw nf('Episode tidak ada.');
+  c.eps = c.eps.filter((x) => x !== e); if (/^\/media\//.test(e.url)) fs.unlink(path.join(UPLOADS, path.basename(e.url)), () => {}); save(); return { ok: true };
+});
+// synopsis edit for ANY anime (also the ones that come from the outside API)
+route('PUT', '/admin/synopsis', (req, p, b) => {
+  const me = staff(req, 'admin'), slug = str(b.slug, 200); if (!slug) throw bad('Slug kosong.');
+  const t = String(b.text || '').trim().slice(0, 4000);
+  if (t) db.synOver[slug] = t; else delete db.synOver[slug];
+  const c = caFind(slug); if (c) c.synopsis = t;
+  logA(me, 'ubah sinopsis ' + slug); save(); return { ok: true };
+});
+route('GET', '/anime/over/:slug', (req, p) => { return { ok: true, synopsis: db.synOver[p.slug] || '' }; });
+route('GET', '/anime/custom', (req) => { return { ok: true, items: db.customAnime.slice().reverse().map(caOut) }; });
+// the next two answer in the shape of the outside anime API, so the detail screen and the player work unchanged
+route('GET', '/anime/series/:slug', (req, p) => {
+  const c = caFind(p.slug); if (!c) throw nf('Anime tidak ada.');
+  return { ok: true, data: { title: c.title, poster: c.poster, synopsis: db.synOver[c.slug] || c.synopsis, type: c.type, status: c.status, genres: c.genres, total_episode: c.eps.length,
+    episodes: c.eps.slice().reverse().map((e) => ({ eps_title: e.title, eps_slug: c.slug + '~' + e.id })) } };
+});
+route('GET', '/anime/episode/:eslug', (req, p) => {
+  const [slug, eid] = p.eslug.split('~'), c = caFind(slug), e = c && c.eps.find((x) => String(x.id) === eid); if (!e) throw nf('Episode tidak ada.');
+  return { ok: true, data: { title: e.title, stream: [{ reso: '720p', video_data: [{ provide: 'NexaStream', reso: '720p', data: absUrl(req, e.url) }] }] } };
+});
 route('GET', '/admin/users/:id/linked', (req, p) => {
   staff(req, 'admin'); const u = userById(p.id); if (!u) throw nf();
   if (!u.hw) return { ok: true, tracked: false, users: [] };
@@ -1132,6 +1203,14 @@ route('PUT', '/admin/users/:id', (req, p, b) => {
     if (rank(me.role) < 2) throw deny('Hanya admin.');
     const mn = Math.max(0, Math.min(5256000, Math.floor(Number(b.premiumSetMinutes)) || 0));
     u.premiumUntil = mn > 0 ? now() + mn * 60000 : 0; notify(u, '👑 Premium diatur admin', mn > 0 ? 'Sisa premium: ' + mn + ' menit' : 'Premium dihentikan', 'gift'); logA(me, 'set premium #' + u.numId + ' ' + mn + 'm');
+  }
+  if (b.premiumAddMinutes !== undefined) {
+    if (rank(me.role) < 2) throw deny('Hanya admin.');
+    const mn = Math.floor(Number(b.premiumAddMinutes)) || 0;
+    if (mn < 1 || mn > 5256000) throw bad('Jumlah waktu tidak valid.');
+    u.premiumUntil = Math.max(now(), u.premiumUntil || 0) + mn * 60000;
+    notify(u, '👑 Premium ditambah', 'Ditambah ' + (mn >= 1440 ? (mn / 1440).toFixed(mn % 1440 ? 1 : 0) + ' hari' : mn >= 60 ? (mn / 60).toFixed(mn % 60 ? 1 : 0) + ' jam' : mn + ' menit'), 'gift');
+    logA(me, 'tambah premium #' + u.numId + ' ' + mn + 'm');
   }
   if (b.premiumDays !== undefined) {
     if (rank(me.role) < 2) throw deny('Hanya admin.');
@@ -1722,6 +1801,39 @@ const server = http.createServer((req, res) => {
   if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/admin')) {
     try { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); return res.end(adminPage()); } catch (e) { return send(404, { error: 'admin.html tidak ada' }); }
   }
+  if (req.method === 'GET' && url.pathname.startsWith('/media/')) {
+    const f = path.basename(url.pathname.slice(7));
+    if (!/^[vp]\d+\.[a-z0-9]{2,5}$/.test(f)) return send(404, { error: 'Tidak ada.' });
+    const fp = path.join(UPLOADS, f), ext = f.split('.')[1];
+    const types = { mp4: 'video/mp4', webm: 'video/webm', mkv: 'video/x-matroska', m4v: 'video/mp4', mov: 'video/quicktime', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif' };
+    return fs.stat(fp, (e, st) => {
+      if (e) return send(404, { error: 'Tidak ada.' });
+      const base = { 'Content-Type': types[ext] || 'application/octet-stream', 'Accept-Ranges': 'bytes', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=3600' };
+      const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+      if (m && (m[1] || m[2])) {
+        let a0 = m[1] ? parseInt(m[1], 10) : Math.max(0, st.size - parseInt(m[2], 10)), b0 = m[1] && m[2] ? parseInt(m[2], 10) : st.size - 1;
+        b0 = Math.min(b0, st.size - 1);
+        if (a0 > b0 || a0 >= st.size) { res.writeHead(416, { 'Content-Range': 'bytes */' + st.size }); return res.end(); }
+        res.writeHead(206, Object.assign({ 'Content-Range': 'bytes ' + a0 + '-' + b0 + '/' + st.size, 'Content-Length': b0 - a0 + 1 }, base));
+        return fs.createReadStream(fp, { start: a0, end: b0 }).pipe(res);
+      }
+      res.writeHead(200, Object.assign({ 'Content-Length': st.size }, base));
+      fs.createReadStream(fp).pipe(res);
+    });
+  }
+  if (req.method === 'POST' && url.pathname === '/admin/upload') {   // raw binary stream (video or poster), admin only
+    let me; try { me = staff(req, 'admin'); } catch (e) { req.resume(); return e instanceof HttpError ? send(e.code, { error: e.message }) : send(500, { error: 'Kesalahan server.' }); }
+    const kind = url.searchParams.get('kind') === 'poster' ? 'p' : 'v', ext = String(url.searchParams.get('ext') || (kind === 'p' ? 'jpg' : 'mp4')).toLowerCase().replace(/[^a-z0-9]/g, '');
+    const okExt = kind === 'p' ? ['jpg', 'jpeg', 'png', 'webp', 'gif'] : ['mp4', 'webm', 'mkv', 'm4v', 'mov'];
+    if (!okExt.includes(ext)) { req.resume(); return send(400, { error: 'Format file tidak didukung.' }); }
+    const limit = (kind === 'p' ? 8 : 2048) * 1048576, name = kind + nid() + '.' + ext, fp = path.join(UPLOADS, name);
+    let got = 0, dead = false; const out = fs.createWriteStream(fp);
+    req.on('data', (c) => { got += c.length; if (got > limit && !dead) { dead = true; out.destroy(); fs.unlink(fp, () => {}); send(413, { error: 'File terlalu besar.' }); req.destroy(); } });
+    req.pipe(out);
+    out.on('finish', () => { if (dead) return; if (!got) { fs.unlink(fp, () => {}); return send(400, { error: 'File kosong.' }); } logA(me, 'unggah ' + name + ' (' + Math.round(got / 1048576) + ' MB)'); send(200, { ok: true, file: name, url: '/media/' + name, size: got }); });
+    out.on('error', () => { if (!dead) { dead = true; send(500, { error: 'Gagal menyimpan file.' }); } });
+    return;
+  }
   const chunks = []; let size = 0;
   req.on('data', (c) => { size += c.length; if (size > 3600000) { req.destroy(); } else chunks.push(c); });
   req.on('end', async () => {
@@ -1742,4 +1854,5 @@ const server = http.createServer((req, res) => {
     }
   });
 });
+server.requestTimeout = 0; server.headersTimeout = 60000;
 server.listen(PORT, '0.0.0.0', () => console.log('Anibu server on port ' + PORT + ', data: ' + DB_FILE));

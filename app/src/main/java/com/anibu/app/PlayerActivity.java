@@ -480,6 +480,7 @@ public class PlayerActivity extends Activity {
         if (watchdog != null) handler.removeCallbacks(watchdog);
         stopWeb();
         releasePlayer();
+        curKey = keyFor(idx);
         heading.setText(currentTitle());
         if (comments != null) comments.show(slugs[idx]);
         renderServers();
@@ -647,7 +648,7 @@ public class PlayerActivity extends Activity {
                     else if (st == Player.STATE_READY) {
                         if (!resumedOnce && player != null) {
                             resumedOnce = true;
-                            long sp = getSharedPreferences("resume", 0).getLong(resumeKey(), 0);
+                            long sp = getSharedPreferences("resume2", 0).getLong(resumeKey(), 0);
                             long du = player.getDuration();
                             if (sp > 5000 && (du <= 0 || sp < du - 15000)) {
                                 player.seekTo(sp);
@@ -661,7 +662,7 @@ public class PlayerActivity extends Activity {
                             startSkipTicker();
                         }
                     } else if (st == Player.STATE_ENDED) {
-                        getSharedPreferences("resume", 0).edit().remove(resumeKey()).apply();
+                        getSharedPreferences("resume2", 0).edit().remove(resumeKey()).apply();
                         setStatus("Episode selesai.");
                         if (autoNextSwitch != null && autoNextSwitch.isChecked() && index + 1 < slugs.length) {
                             handler.postDelayed(() -> { if (player != null && player.getPlaybackState() == Player.STATE_ENDED) loadEpisode(index + 1); }, 900);
@@ -1013,16 +1014,19 @@ public class PlayerActivity extends Activity {
     }
 
     private boolean resumedOnce;
-    private String resumeKey() { return index >= 0 && index < slugs.length ? slugs[index] : animeSlug; }
+    /** Key of the episode that is playing NOW; set only after the old player is released, so positions never leak across episodes. */
+    private String curKey = "";
+    private String resumeKey() { return curKey; }
+    private String keyFor(int i) { return animeSlug + "|" + (i >= 0 && i < slugs.length ? slugs[i] : ""); }
     private static String fmtPos(long ms) {
         long t = ms / 1000;
         return t >= 3600 ? String.format(java.util.Locale.US, "%d:%02d:%02d", t / 3600, t / 60 % 60, t % 60)
                 : String.format(java.util.Locale.US, "%02d:%02d", t / 60, t % 60);
     }
     private void savePos() {
-        if (player == null || player.getPlaybackState() == Player.STATE_ENDED || !resumedOnce) return;
+        if (player == null || curKey.isEmpty() || player.getPlaybackState() == Player.STATE_ENDED || !resumedOnce) return;
         long p = player.getCurrentPosition();
-        if (p > 5000) getSharedPreferences("resume", 0).edit().putLong(resumeKey(), p).apply();
+        if (p > 5000) getSharedPreferences("resume2", 0).edit().putLong(resumeKey(), p).apply();
     }
     private final Runnable saveTick = new Runnable() {
         @Override public void run() {

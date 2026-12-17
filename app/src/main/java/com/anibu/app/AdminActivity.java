@@ -836,6 +836,29 @@ public class AdminActivity extends Activity {
             pr.addView(mini("Cabut Premium", new Runnable() {
                 @Override public void run() { Net.put("/admin/users/" + id, j("premiumDays", 0), ok("Premium dicabut.", null)); }
             }));
+            pr.addView(mini("Tambah waktu (custom)", new Runnable() {
+                @Override public void run() {
+                    final android.widget.EditText et = new android.widget.EditText(AdminActivity.this);
+                    et.setHint("Jumlah, mis. 3");
+                    et.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
+                    final android.app.AlertDialog.Builder bd = new android.app.AlertDialog.Builder(AdminActivity.this).setTitle("Tambah Premium (pilih satuan)").setView(et)
+                            .setNegativeButton("Menit", null).setNeutralButton("Jam", null).setPositiveButton("Hari", null);
+                    final android.app.AlertDialog dlg = bd.create();
+                    dlg.show();
+                    final int[] mult = {1, 60, 1440};
+                    final int[] btn = {android.app.AlertDialog.BUTTON_NEGATIVE, android.app.AlertDialog.BUTTON_NEUTRAL, android.app.AlertDialog.BUTTON_POSITIVE};
+                    for (int q = 0; q < 3; q++) {
+                        final int m = mult[q];
+                        dlg.getButton(btn[q]).setOnClickListener(v -> {
+                            double n;
+                            try { n = Double.parseDouble(et.getText().toString().trim()); } catch (Exception e) { n = -1; }
+                            if (!(n > 0)) { Ui.toast(AdminActivity.this, "Isi angka lebih dari 0."); return; }
+                            dlg.dismiss();
+                            Net.put("/admin/users/" + id, j("premiumAddMinutes", (long) Math.round(n * m)), ok("Premium ditambah.", null));
+                        });
+                    }
+                }
+            }));
             pr.addView(mini("Atur sisa waktu", new Runnable() {
                 @Override public void run() {
                     final android.widget.EditText et = new android.widget.EditText(AdminActivity.this);
