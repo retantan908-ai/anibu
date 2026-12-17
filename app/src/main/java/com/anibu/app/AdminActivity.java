@@ -763,6 +763,28 @@ public class AdminActivity extends Activity {
                             .setPositiveButton("Blokir", (dlg, w) -> Net.post("/admin/users/" + id + "/ban", j("mode", "device"), ok("Perangkat diblokir.", null))).show();
                 }
             }));
+            br.addView(mini("Akun 1 HP", new Runnable() {
+                @Override public void run() {
+                    Net.get("/admin/users/" + id + "/linked", (res, err) -> {
+                        if (err != null || res == null) { Ui.toast(AdminActivity.this, err == null ? "Gagal memuat." : err); return; }
+                        StringBuilder sb = new StringBuilder();
+                        if (!res.optBoolean("tracked")) sb.append("ID perangkat akun ini belum tercatat (dia belum membuka versi app terbaru).");
+                        else {
+                            JSONArray us = res.optJSONArray("users");
+                            if (us == null || us.length() == 0) sb.append("Tidak ada akun lain di HP yang sama.");
+                            for (int k = 0; us != null && k < us.length(); k++) {
+                                JSONObject x = us.optJSONObject(k);
+                                sb.append("• ").append(x.optString("username")).append(" (ID ").append(x.optLong("numId")).append(")")
+                                  .append(x.optString("role").isEmpty() ? "" : " [" + x.optString("role") + "]")
+                                  .append(x.optBoolean("banned") ? " [diblokir]" : "").append("\n  ").append(x.optString("email")).append("\n");
+                            }
+                            if (res.optBoolean("banned")) sb.append("\nHP ini sedang diblokir.");
+                        }
+                        new android.app.AlertDialog.Builder(AdminActivity.this).setTitle("Akun di HP yang sama")
+                                .setMessage(sb.toString()).setPositiveButton("Tutup", null).show();
+                    });
+                }
+            }));
             br.addView(mini("Buka blokir HP", new Runnable() {
                 @Override public void run() { Net.post("/admin/users/" + id + "/ban", j("mode", "unban"), ok("Blokir dibuka.", null)); }
             }));

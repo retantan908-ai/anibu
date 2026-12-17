@@ -1095,6 +1095,12 @@ route('GET', '/admin/users', (req, p, b, q) => {
   const list = db.users.filter((u) => String(u.numId) === s || u.email === s || u.username.toLowerCase().includes(s)).slice(0, 10);
   return { ok: true, users: list.map(priv) };
 });
+route('GET', '/admin/users/:id/linked', (req, p) => {
+  staff(req, 'admin'); const u = userById(p.id); if (!u) throw nf();
+  if (!u.hw) return { ok: true, tracked: false, users: [] };
+  const list = db.users.filter((x) => x.id !== u.id && x.hw === u.hw).map((x) => ({ id: x.id, numId: x.numId, username: x.username, email: x.email, role: x.role || '', banned: !!x.banned, lastSeen: x.lastSeen || 0 }));
+  return { ok: true, tracked: true, banned: db.bannedHw.includes(u.hw), users: list };
+});
 route('PUT', '/admin/users/:id', (req, p, b) => {
   const me = staff(req, 'moderator'), u = userById(p.id);
   if (!u) throw nf();
