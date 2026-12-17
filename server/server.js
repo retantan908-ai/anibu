@@ -1232,9 +1232,9 @@ const FMDB = { host: process.env.FM_HOST || 'imdb.iamidiotareyoutoo.com', plain:
 const fmMem = new Map();
 function fmFetch(pathq) {
   return new Promise((resolve, reject) => {
-    const rq = require(FMDB.plain ? 'http' : 'https').request({ host: FMDB.host, port: FMDB.port || (FMDB.plain ? 80 : 443), method: 'GET', path: pathq, headers: { Accept: 'application/json', 'User-Agent': 'NexaStream' } }, (r) => {
+    const rq = require(FMDB.plain ? 'http' : 'https').request({ host: FMDB.host, port: FMDB.port || (FMDB.plain ? 80 : 443), method: 'GET', path: pathq, headers: { Accept: 'application/json', 'User-Agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36' } }, (r) => {
       let d = ''; r.on('data', (c) => { d += c; if (d.length > 3e6) rq.destroy(); });
-      r.on('end', () => { try { const j = JSON.parse(d || '{}'); if (r.statusCode !== 200) return reject(bad('Film DB: HTTP ' + r.statusCode)); resolve(j); } catch (e) { reject(bad('Balasan Film DB tidak valid.')); } });
+      r.on('end', () => { try { if (r.statusCode !== 200) return reject(bad('Film DB: HTTP ' + r.statusCode + ' ' + d.replace(/\s+/g, ' ').slice(0, 140))); resolve(JSON.parse(d || '{}')); } catch (e) { reject(bad('Balasan Film DB tidak valid.')); } });
     });
     rq.on('error', () => reject(bad('Tidak bisa menghubungi Film DB.'))); rq.setTimeout(15000, () => rq.destroy(new Error('lambat'))); rq.end();
   });
@@ -1247,7 +1247,7 @@ const fmPoster = (id, p) => (typeof p === 'string' && /^https?:\/\//.test(p) ? p
 const fmArr = (x) => (Array.isArray(x) ? x : x ? [x] : []);
 route('GET', '/films', async (req, p, b, q) => {
   auth(req); const term = str(q.get('q') || '', 60); if (!term) throw bad('Ketik judul film.');
-  const j = await fmCached('/search?q=' + encodeURIComponent(term), 3600000);
+  const j = await fmCached('/search?q=' + encodeURIComponent(term) + '&v=1', 3600000);
   const list = fmArr(j.description || j.results || j.titles);
   const items = list.map((x) => ({ id: String(x['#IMDB_ID'] || x.id || ''), title: String(x['#TITLE'] || x.title || ''), year: Number(x['#YEAR'] || x.year) || 0, poster: fmPoster(String(x['#IMDB_ID'] || x.id || ''), x['#IMG_POSTER'] || x.poster) }))
     .filter((x) => /^tt\d{5,10}$/.test(x.id) && x.title).slice(0, 30);
@@ -1255,7 +1255,7 @@ route('GET', '/films', async (req, p, b, q) => {
 });
 route('GET', '/films/:id', async (req, p) => {
   auth(req); if (!/^tt\d{5,10}$/.test(p.id)) throw bad('ID film tidak valid.');
-  const j = await fmCached('/search?tt=' + p.id, 7 * 86400000), sh = j.short || j.main || {};
+  const j = await fmCached('/search?tt=' + p.id + '&v=1', 7 * 86400000), sh = j.short || j.main || {};
   const dur = /PT(?:(\d+)H)?(?:(\d+)M)?/.exec(String(sh.duration || ''));
   const names = (x) => fmArr(x).map((a) => (a && (a.name || a)) || '').filter((a) => typeof a === 'string' && a).slice(0, 8);
   return { ok: true, film: { id: p.id, title: String(sh.name || sh.alternateName || '').slice(0, 160), year: Number(String(sh.datePublished || '').slice(0, 4)) || 0, poster: fmPoster(p.id, sh.image),
