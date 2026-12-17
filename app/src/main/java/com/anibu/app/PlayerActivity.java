@@ -139,7 +139,24 @@ public class PlayerActivity extends Activity {
 
         stage = new FrameLayout(this) {
             float dx0, dy0, lastY; int mode; // 0 none, 1 brightness, 2 volume, -1 ignore
+            final android.view.GestureDetector tapDet = new android.view.GestureDetector(PlayerActivity.this, new android.view.GestureDetector.SimpleOnGestureListener() {
+                @Override public boolean onDoubleTap(android.view.MotionEvent ev) {
+                    if (player == null) return false;
+                    boolean fwd = ev.getX() > getWidth() / 2f;
+                    long dur = player.getDuration();
+                    long t = player.getCurrentPosition() + (fwd ? 10000 : -10000);
+                    t = Math.max(0, dur > 0 ? Math.min(t, dur) : t);
+                    player.seekTo(t);
+                    hud.setText(fwd ? "+10 dtk ▶▶" : "◀◀ -10 dtk");
+                    hud.setVisibility(View.VISIBLE);
+                    hud.removeCallbacks(hideHud);
+                    hud.postDelayed(hideHud, 700);
+                    return true;
+                }
+            });
+            final Runnable hideHud = new Runnable() { @Override public void run() { hud.setVisibility(View.GONE); } };
             @Override public boolean onInterceptTouchEvent(android.view.MotionEvent e) {
+                tapDet.onTouchEvent(e);
                 switch (e.getActionMasked()) {
                     case android.view.MotionEvent.ACTION_DOWN: dx0 = e.getX(); dy0 = e.getY(); lastY = dy0; mode = 0; break;
                     case android.view.MotionEvent.ACTION_MOVE:
@@ -448,6 +465,7 @@ public class PlayerActivity extends Activity {
     // --------------------------------------------------------------- loading
 
     private void loadEpisode(int idx) {
+        flushRewards();
         syncWatchPlayback(false);
         stopEmbedMonitor();
         index = idx;
@@ -929,7 +947,7 @@ public class PlayerActivity extends Activity {
                 Net.post("/watch/tick", new JSONObject().put("ep", ep).put("session", sid), (r, e) -> {
                     if (r == null || !sid.equals(watchSessionId)) return;
                     JSONObject rw = r.optJSONObject("reward");
-                    if (rw != null) Ui.toast(PlayerActivity.this, "+" + rw.optLong("exp") + " EXP  +" + rw.optLong("anicoin") + " Anicoin");
+                    if (rw != null) { pendExp += rw.optLong("exp"); pendCoin += rw.optLong("anicoin"); }
                     else if (r.optBoolean("capped")) Ui.toast(PlayerActivity.this, "Batas hadiah nonton hari ini sudah tercapai.");
                     if (r.optJSONObject("user") != null) Session.apply(r.optJSONObject("user"), true);
                 });
@@ -938,6 +956,11 @@ public class PlayerActivity extends Activity {
         }
     };
     private boolean tickerOn, embedOpen;
+    private long pendExp, pendCoin;
+    private void flushRewards() {
+        if (pendExp > 0 || pendCoin > 0) Ui.toast(this, "+" + pendExp + " EXP  +" + pendCoin + " Anicoin");
+        pendExp = 0; pendCoin = 0;
+    }
 
     private final Runnable skipTicker = new Runnable() {
         @Override public void run() {
@@ -999,7 +1022,7 @@ public class PlayerActivity extends Activity {
                 if (r == null) return;
                 JSONObject rw = r.optJSONObject("reward");
                 if (rw != null && (rw.optLong("anicoin") > 0 || rw.optLong("exp") > 0)) {
-                    Ui.toast(PlayerActivity.this, "+" + rw.optLong("exp") + " EXP  +" + rw.optLong("anicoin") + " Anicoin");
+                    pendExp += rw.optLong("exp"); pendCoin += rw.optLong("anicoin");
                     Session.refresh(null);
                 }
             });
@@ -1034,6 +1057,7 @@ public class PlayerActivity extends Activity {
     @Override public void onPictureInPictureModeChanged(boolean inPip, android.content.res.Configuration cfg) {
         super.onPictureInPictureModeChanged(inPip, cfg);
         if (gearView != null) gearView.setVisibility(inPip ? View.GONE : View.VISIBLE);
+        if (!inPip && stopped) { closeAfterPip(); return; }
         if (stage == null || !(stage.getParent() instanceof android.view.ViewGroup)) return;
         android.view.ViewGroup par = (android.view.ViewGroup) stage.getParent();
         for (int i = 0; i < par.getChildCount(); i++) { View c = par.getChildAt(i); if (c != stage) c.setVisibility(inPip ? View.GONE : View.VISIBLE); }
@@ -1052,8 +1076,23 @@ public class PlayerActivity extends Activity {
         if (webView != null) { webView.onResume(); startEmbedMonitor(active, webView); }
     }
 
+    private boolean stopped;
+    private void closeAfterPip() {
+        syncWatchPlayback(false);
+        if (player != null) player.pause();
+        releasePlayer();
+        stopWeb();
+        finish();
+    }
+    @Override protected void onStart() { super.onStart(); stopped = false; }
     @Override protected void onStop() {
         super.onStop();
+        stopped = true;
+        if (android.os.Build.VERSION.SDK_INT >= 24 && isInPictureInPictureMode()) {
+            handler.postDelayed(new Runnable() { @Override public void run() {
+                if (stopped && !isInPictureInPictureMode()) closeAfterPip();
+            } }, 600);
+        }
         stopEmbedMonitor();
         syncWatchPlayback(false);
         if (player != null && !(android.os.Build.VERSION.SDK_INT >= 24 && isInPictureInPictureMode())) player.pause();
@@ -1063,6 +1102,7 @@ public class PlayerActivity extends Activity {
     @Override protected void onDestroy() {
         stopEmbedMonitor();
         syncWatchPlayback(false);
+        flushRewards();
         handler.removeCallbacksAndMessages(null);
         if (comments != null) comments.detach();
         releasePlayer();
