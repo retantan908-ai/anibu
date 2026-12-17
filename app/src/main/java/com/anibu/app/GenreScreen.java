@@ -54,7 +54,7 @@ final class GenreScreen extends Screen {
     private LinearLayout host;
     private int lastCount = -1;
     private final Runnable onCat = new Runnable() {
-        @Override public void run() { if (host != null && filter(genre).size() != lastCount) fill(); }
+        @Override public void run() { if (host != null && filter(genre).size() != lastCount) { keepShown = shownRef == null ? 0 : shownRef[0]; fill(); } }
     };
     @Override void onShow() { Catalog.listen(onCat); Catalog.enrich(); }
     @Override void onHide() { Catalog.unlisten(onCat); }
@@ -66,6 +66,7 @@ final class GenreScreen extends Screen {
         lastCount = res.size();
         if (res.isEmpty()) list.addView(Rows.note(act, Catalog.loaded && !Catalog.expanded ? "Memuat lebih banyak anime…" : "Belum ada anime di kategori ini."));
         final int[] shown = {0};
+        final int keep = keepShown;
         final LinearLayout moreHost = new LinearLayout(act);
         moreHost.setOrientation(LinearLayout.VERTICAL);
         final LinearLayout rows = new LinearLayout(act);
@@ -75,7 +76,7 @@ final class GenreScreen extends Screen {
         final Runnable[] showMore = new Runnable[1];
         showMore[0] = new Runnable() {
             @Override public void run() {
-                int end = Math.min(res.size(), shown[0] + 26);
+                int end = Math.min(res.size(), shown[0] + 60);
                 for (int i = shown[0]; i < end; i += 3) {
                     LinearLayout row = new LinearLayout(act);
                     for (int k = 0; k < 3; k++) {
@@ -101,5 +102,9 @@ final class GenreScreen extends Screen {
             }
         };
         showMore[0].run();
+        while (shown[0] < keep && shown[0] < res.size()) showMore[0].run();
+        shownRef = shown;
     }
+    private int keepShown;
+    private int[] shownRef;
 }

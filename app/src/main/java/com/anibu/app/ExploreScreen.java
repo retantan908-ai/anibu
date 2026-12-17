@@ -11,7 +11,7 @@ import java.util.ArrayList;
 
 /** Explore tab: live title search, genre chips and the A–Z list (30 at a time). */
 final class ExploreScreen extends Screen {
-    private static final int PAGE = 30;
+    private static final int PAGE = 60;
 
     private LinearLayout defaultBox, searchBox, genreHost, listHost, status;
     private FlowLayout flow;
