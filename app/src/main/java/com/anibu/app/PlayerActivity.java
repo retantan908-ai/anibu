@@ -645,6 +645,15 @@ public class PlayerActivity extends Activity {
                 @Override public void onPlaybackStateChanged(int st) {
                     if (st == Player.STATE_BUFFERING) setStatus("Buffering " + name + "…");
                     else if (st == Player.STATE_READY) {
+                        if (!resumedOnce && player != null) {
+                            resumedOnce = true;
+                            long sp = getSharedPreferences("resume", 0).getLong(resumeKey(), 0);
+                            long du = player.getDuration();
+                            if (sp > 5000 && (du <= 0 || sp < du - 15000)) {
+                                player.seekTo(sp);
+                                Ui.toast(PlayerActivity.this, "Lanjut dari " + fmtPos(sp));
+                            }
+                        }
                         if (watchdog != null) handler.removeCallbacks(watchdog);
                         setStatus("Memutar • " + name);
                         if (autoSkipSwitch.isChecked()) {
@@ -652,6 +661,7 @@ public class PlayerActivity extends Activity {
                             startSkipTicker();
                         }
                     } else if (st == Player.STATE_ENDED) {
+                        getSharedPreferences("resume", 0).edit().remove(resumeKey()).apply();
                         setStatus("Episode selesai.");
                         if (autoNextSwitch != null && autoNextSwitch.isChecked() && index + 1 < slugs.length) {
                             handler.postDelayed(() -> { if (player != null && player.getPlaybackState() == Player.STATE_ENDED) loadEpisode(index + 1); }, 900);
@@ -661,8 +671,8 @@ public class PlayerActivity extends Activity {
 
                 @Override public void onIsPlayingChanged(boolean isPlaying) {
                     if (active != ix) return;
-                    if (isPlaying) { recordView(); syncWatchPlayback(true); }
-                    else syncWatchPlayback(false);
+                    if (isPlaying) { recordView(); syncWatchPlayback(true); handler.removeCallbacks(saveTick); handler.postDelayed(saveTick, 5000); }
+                    else { syncWatchPlayback(false); savePos(); }
                 }
 
                 @Override public void onPlayerError(final PlaybackException e) {
@@ -1002,7 +1012,26 @@ public class PlayerActivity extends Activity {
         handler.removeCallbacks(ticker);
     }
 
+    private boolean resumedOnce;
+    private String resumeKey() { return index >= 0 && index < slugs.length ? slugs[index] : animeSlug; }
+    private static String fmtPos(long ms) {
+        long t = ms / 1000;
+        return t >= 3600 ? String.format(java.util.Locale.US, "%d:%02d:%02d", t / 3600, t / 60 % 60, t % 60)
+                : String.format(java.util.Locale.US, "%02d:%02d", t / 60, t % 60);
+    }
+    private void savePos() {
+        if (player == null || player.getPlaybackState() == Player.STATE_ENDED || !resumedOnce) return;
+        long p = player.getCurrentPosition();
+        if (p > 5000) getSharedPreferences("resume", 0).edit().putLong(resumeKey(), p).apply();
+    }
+    private final Runnable saveTick = new Runnable() {
+        @Override public void run() {
+            if (player != null && player.isPlaying()) { savePos(); handler.postDelayed(this, 5000); }
+        }
+    };
     private void releasePlayer() {
+        savePos();
+        resumedOnce = false;
         if (player != null) {
             playerView.setPlayer(null);
             player.release();
