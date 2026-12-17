@@ -375,6 +375,7 @@ public class MainActivity extends Activity {
         items.add(new Object[]{IconView.STAR, "Donate", "Dukung NexaStream via QRIS", "donate"});
         items.add(new Object[]{IconView.TROPHY, "Papan Peringkat", "EXP, donatur, dan waktu nonton", "leaderboard"});
         items.add(new Object[]{IconView.CHAT, "Pesan", "Chat pribadi", "dm"});
+        items.add(new Object[]{IconView.PLAY, "Film", "Populer & tempat nonton", "film"});
         items.add(new Object[]{IconView.STAR, "NexaFish", "Mini game memancing", "fish"});
         if (Session.isStaff()) items.add(new Object[]{IconView.SHIELD, "Admin Panel", "Khusus staf", "admin"});
 
@@ -445,6 +446,7 @@ public class MainActivity extends Activity {
                 else if ("clans".equals(action)) push(new ClansScreen(MainActivity.this));
                 else if ("notif".equals(action)) push(new AnnouncementsScreen(MainActivity.this));
                 else if ("admin".equals(action)) startActivity(new Intent(MainActivity.this, AdminActivity.class));
+                else if ("film".equals(action)) push(new FilmScreen(MainActivity.this));
                 else if ("fish".equals(action)) startActivity(new Intent(MainActivity.this, FishGameActivity.class));
                 else Ui.toast(MainActivity.this, "Fitur ini segera hadir.");
             }

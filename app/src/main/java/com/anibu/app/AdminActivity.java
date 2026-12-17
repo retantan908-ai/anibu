@@ -572,6 +572,20 @@ public class AdminActivity extends Activity {
                     }
                 }));
                 content.addView(spc);
+                LinearLayout wm = card();
+                wm.addView(Ui.text(this, "Film (Watchmode)", 13, Color.WHITE, true));
+                wm.addView(Ui.text(this, "API key dari watchmode.com. Tidak ditampilkan lagi setelah disimpan. Wilayah: kode negara dipisah koma, mis. ID,US. Kuota gratis terbatas, hasil di-cache 30 hari.", 11, Ui.MUTED, false));
+                final EditText wmk = field("API key (kosongkan jika tidak diubah)", InputType.TYPE_CLASS_TEXT), wmr = field("Wilayah (mis. ID,US)", InputType.TYPE_CLASS_TEXT);
+                wmr.setText(st.optString("watchmodeRegions", "US"));
+                wm.addView(wmk); wm.addView(wmr);
+                wm.addView(mini("Simpan Film", new Runnable() {
+                    @Override public void run() {
+                        JSONObject o = new JSONObject();
+                        try { o.put("watchmodeRegions", wmr.getText().toString().trim()); if (!wmk.getText().toString().trim().isEmpty()) o.put("watchmodeKey", wmk.getText().toString().trim()); } catch (Exception ignored) { }
+                        Net.put("/admin/settings", o, ok("Tersimpan.", null));
+                    }
+                }));
+                content.addView(wm);
                 LinearLayout tg = card();
                 tg.addView(Ui.text(this, "Backup otomatis ke Telegram", 13, Color.WHITE, true));
                 tg.addView(Ui.text(this, "Isi token bot (dari @BotFather), ID Telegram kamu (angka) dan username. Jangan lupa tekan Start di bot kamu dulu.", 11, Ui.MUTED, false));

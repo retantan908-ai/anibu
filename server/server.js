@@ -1060,11 +1060,13 @@ route('PUT', '/admin/server-config', (req, p, b) => {
   return { ok: true, activeServer: value };
 });
 
-route('GET', '/admin/settings', (req) => { const me = staff(req, 'moderator'); const st = Object.assign({}, db.settings); st.trakteerToken = me.role === 'superadmin' ? st.trakteerToken : (st.trakteerToken ? '***' : ''); st.tgToken = st.tgToken ? '***' : ''; st.spotifySecret = st.spotifySecret ? '***' : ''; if (me.role !== 'superadmin') { st.turnPass = st.turnPass ? '***' : ''; st.spotifyId = st.spotifyId ? '***' : ''; } return { ok: true, settings: st }; });
+route('GET', '/admin/settings', (req) => { const me = staff(req, 'moderator'); const st = Object.assign({}, db.settings); st.trakteerToken = me.role === 'superadmin' ? st.trakteerToken : (st.trakteerToken ? '***' : ''); st.tgToken = st.tgToken ? '***' : ''; st.spotifySecret = st.spotifySecret ? '***' : ''; st.watchmodeKey = st.watchmodeKey ? '***' : ''; if (me.role !== 'superadmin') { st.turnPass = st.turnPass ? '***' : ''; st.spotifyId = st.spotifyId ? '***' : ''; } return { ok: true, settings: st }; });
 route('PUT', '/admin/settings', (req, p, b) => {
   const me = staff(req, 'superadmin');
   for (const k of ['registerOpen', 'chatOpen', 'commentsOpen', 'gaOpen', 'voiceOpen', 'nobarOpen', 'ytOpen', 'spotifyOpen']) if (b[k] !== undefined) db.settings[k] = !!b[k];
   for (const k of ['minCoins', 'minExp', 'dayCoinCap', 'dayExpCap', 'dailyCoins', 'clanPrice', 'clanRenamePrice', 'premiumPrice', 'gaTax', 'gaPremiumDayPrice', 'gaMaxWinners', 'gaMinutes', 'gaExpPerPremiumDay', 'gaCoinsPerExp', 'gaExpDailyCap', 'voiceMax']) if (b[k] !== undefined) { const n = Math.floor(Number(b[k])); if (n >= 0 && n <= 100000) db.settings[k] = n; }
+  if (b.watchmodeKey !== undefined && b.watchmodeKey !== '***') db.settings.watchmodeKey = str(b.watchmodeKey, 80);
+  if (b.watchmodeRegions !== undefined) db.settings.watchmodeRegions = str(b.watchmodeRegions, 40).replace(/[^A-Za-z,]/g, '').toUpperCase() || 'US';
   for (const k of ['turnUrl', 'turnUser', 'turnPass', 'spotifyId', 'spotifySecret']) if (b[k] !== undefined) db.settings[k] = str(b[k], 200);
   if (b.trakteerToken !== undefined) db.settings.trakteerToken = str(b.trakteerToken, 100);
   if (b.tgToken !== undefined && b.tgToken !== '***') db.settings.tgToken = str(b.tgToken, 100);
@@ -1165,6 +1167,64 @@ route('GET', '/anime/series/:slug', (req, p) => {
 route('GET', '/anime/episode/:eslug', (req, p) => {
   const [slug, eid] = p.eslug.split('~'), c = caFind(slug), e = c && c.eps.find((x) => String(x.id) === eid); if (!e) throw nf('Episode tidak ada.');
   return { ok: true, data: { title: e.title, stream: [{ reso: '720p', video_data: [{ provide: 'NexaStream', reso: '720p', data: absUrl(req, e.url) }] }] } };
+});
+
+// ------------------------------------------------------------------ films (Watchmode: metadata + where-to-watch links; the key stays on the server)
+const wmMem = new Map();
+function wmFetch(pathq) {
+  const key = db.settings.watchmodeKey; if (!key) throw bad('Kunci Watchmode belum diatur admin.');
+  const plain = process.env.WM_PLAIN === '1';
+  return new Promise((resolve, reject) => {
+    const rq = require(plain ? 'http' : 'https').request({ host: process.env.WM_HOST || 'api.watchmode.com', port: Number(process.env.WM_PORT) || (plain ? 80 : 443), method: 'GET',
+      path: '/v1' + pathq + (pathq.includes('?') ? '&' : '?') + 'apiKey=' + encodeURIComponent(key), headers: { Accept: 'application/json' } }, (r) => {
+      let d = ''; r.on('data', (c) => { d += c; });
+      r.on('end', () => {
+        let j = {}; try { j = JSON.parse(d || '{}'); } catch (e) { return reject(bad('Balasan Watchmode tidak valid.')); }
+        if (r.statusCode === 401 || r.statusCode === 403) return reject(bad('Kunci Watchmode ditolak.'));
+        if (r.statusCode === 429) return reject(bad('Kuota Watchmode habis. Coba lagi nanti.'));
+        if (r.statusCode !== 200) return reject(bad('Watchmode: ' + String(j.statusMessage || j.message || r.statusCode).slice(0, 100)));
+        resolve(j);
+      });
+    });
+    rq.on('error', () => reject(bad('Tidak bisa menghubungi Watchmode.'))); rq.setTimeout(12000, () => rq.destroy(new Error('lambat'))); rq.end();
+  });
+}
+async function wmCached(pathq, ttl) {
+  const hit = wmMem.get(pathq); if (hit && now() - hit.t < ttl) return hit.v;
+  const v = await wmFetch(pathq); wmMem.set(pathq, { t: now(), v }); if (wmMem.size > 400) wmMem.delete(wmMem.keys().next().value); return v;
+}
+db.filmCache = db.filmCache || {};
+const FILM_TTL = 30 * 86400000;
+const wmRegions = () => db.settings.watchmodeRegions || 'US';
+async function filmDetail(id) {
+  const c = db.filmCache[id]; if (c && now() - c.t < FILM_TTL) return c;
+  const j = await wmFetch('/title/' + id + '/details/?append_to_response=sources&regions=' + encodeURIComponent(wmRegions()));
+  const seen = new Set(), order = { free: 0, sub: 1, tv_everywhere: 2, rent: 3, buy: 4 };
+  const sources = (Array.isArray(j.sources) ? j.sources : []).filter((x) => x && x.web_url && /^https?:\/\//.test(x.web_url)).sort((a, b) => (order[a.type] ?? 9) - (order[b.type] ?? 9))
+    .filter((x) => { const k = x.name + '|' + x.type + '|' + x.region; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 24)
+    .map((x) => ({ name: String(x.name || '').slice(0, 40), type: String(x.type || ''), region: String(x.region || ''), url: x.web_url, price: x.price || null, format: x.format || '' }));
+  const v = { t: now(), id: Number(id), title: String(j.title || '').slice(0, 160), year: j.year || 0, poster: j.poster || j.posterLarge || '', backdrop: j.backdrop || '', plot: String(j.plot_overview || '').slice(0, 1500),
+    runtime: j.runtime_minutes || 0, genres: (j.genre_names || []).slice(0, 8), rating: j.user_rating || 0, age: j.us_rating || '', sources };
+  db.filmCache[id] = v; save(); return v;
+}
+route('GET', '/films', async (req, p, b, q) => {
+  auth(req);
+  const page = Math.max(1, Math.min(50, parseInt(q.get('page'), 10) || 1)), term = str(q.get('q') || '', 60);
+  let raw, pages = 1;
+  if (term) {
+    const j = await wmCached('/search/?search_field=name&search_value=' + encodeURIComponent(term) + '&types=movie', 3600000);
+    raw = (j.title_results || []).filter((x) => !x.type || x.type === 'movie').slice(0, 24).map((x) => ({ id: x.id, title: x.name || x.title, year: x.year || 0, poster: x.image_url || '' }));
+  } else {
+    const j = await wmCached('/list-titles/?types=movie&sort_by=popularity_desc&limit=20&page=' + page + '&regions=' + encodeURIComponent(wmRegions()), 6 * 3600000);
+    raw = (j.titles || []).map((x) => ({ id: x.id, title: x.title, year: x.year || 0, poster: '' })); pages = j.total_pages || 1;
+  }
+  const todo = raw.filter((x) => !x.poster && !(db.filmCache[x.id] && db.filmCache[x.id].poster));
+  for (let i = 0; i < todo.length; i += 5) await Promise.all(todo.slice(i, i + 5).map((x) => filmDetail(x.id).catch(() => null)));
+  return { ok: true, page, pages, items: raw.filter((x) => x.id && x.title).map((x) => { const c = db.filmCache[x.id]; return { id: x.id, title: x.title, year: x.year, poster: (c && c.poster) || x.poster || '' }; }) };
+});
+route('GET', '/films/:id', async (req, p) => {
+  auth(req); if (!/^\d{1,10}$/.test(p.id)) throw bad('ID film tidak valid.');
+  const d = await filmDetail(p.id); const o = Object.assign({}, d); delete o.t; return { ok: true, film: o };
 });
 route('GET', '/admin/users/:id/linked', (req, p) => {
   staff(req, 'admin'); const u = userById(p.id); if (!u) throw nf();
