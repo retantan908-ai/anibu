@@ -20,7 +20,7 @@ import java.util.Map;
 /**
  * Public profile mirror (profiles/{uid}: username, photo, border, clanTag, verified) so chat and
  * comments can show other people's avatars without exposing their private user document.
- * Photos are small JPEGs stored as base64 text, and sent to the Anibu server.
+ * Photos are small JPEGs stored as base64 text, and sent to the NexaStream server.
  */
 final class Profiles {
     static final class Prof {

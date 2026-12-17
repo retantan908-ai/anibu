@@ -47,7 +47,7 @@ final class DonorsScreen extends Screen {
             LinearLayout t = new LinearLayout(act);
             t.setGravity(Gravity.CENTER_VERTICAL);
             t.addView(new IconView(act, IconView.HEART, 0xFFA7A7A7), new LinearLayout.LayoutParams(Ui.dp(24), Ui.dp(24)));
-            TextView tt = Ui.text(act, "Dukung Anibu", 17, Color.WHITE, true);
+            TextView tt = Ui.text(act, "Dukung NexaStream", 17, Color.WHITE, true);
             tt.setPadding(Ui.dp(8), 0, 0, 0);
             t.addView(tt);
             hero.addView(t);

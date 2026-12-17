@@ -57,7 +57,7 @@ final class ProfileScreen extends Screen {
             card.setPadding(Ui.dp(20), Ui.dp(24), Ui.dp(20), Ui.dp(20));
             card.setBackground(Ui.glass(22, false));
             card.addView(new ProfileAvatarView(act), new LinearLayout.LayoutParams(Ui.dp(84), Ui.dp(84)));
-            TextView t = Ui.text(act, "Selamat datang di Anibu", 19, Color.WHITE, true);
+            TextView t = Ui.text(act, "Selamat datang di NexaStream", 19, Color.WHITE, true);
             t.setPadding(0, Ui.dp(14), 0, Ui.dp(4));
             card.addView(t);
             TextView s = Ui.text(act, "Masuk atau daftar untuk membuat profil, ikut Global Chat, dan bergabung dengan komunitas.",
@@ -244,7 +244,7 @@ chips.addView(chip("ID " + (p.numId > 0 ? String.valueOf(p.numId) : "—"), 0x66
 
     private void suggest() {
         final EditText in = new EditText(act);
-        in.setHint("Saran untuk Anibu…");
+        in.setHint("Saran untuk NexaStream…");
         in.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(500)});
         in.setMinLines(3);
         new android.app.AlertDialog.Builder(act).setTitle("Kirim saran").setView(in)

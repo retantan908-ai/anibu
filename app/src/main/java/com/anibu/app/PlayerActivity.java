@@ -86,6 +86,7 @@ public class PlayerActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        Theme.init(this);
         Ui.edgeToEdge(this);
         Session.start(this);
         Intent in = getIntent();

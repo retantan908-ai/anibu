@@ -59,6 +59,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        Theme.init(this);
         CrashLog.install(this);
         startedAt = System.currentTimeMillis();
         Ui.edgeToEdge(this);
@@ -101,6 +102,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        Theme.enforce(this);
         CrashLog.showIfAny(this);
         VoiceChip.sync(this);
         updateBadge();
@@ -355,11 +357,11 @@ public class MainActivity extends Activity {
         gp.gravity = Gravity.CENTER_HORIZONTAL;
         panel.addView(grab, gp);
 
-        TextView title = Ui.text(this, "Menu Anibu", 20, Color.WHITE, true);
+        TextView title = Ui.text(this, "Menu NexaStream", 20, Color.WHITE, true);
         LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-2, -2);
         tp.topMargin = Ui.dp(14);
         panel.addView(title, tp);
-        panel.addView(Ui.text(this, "Jelajahi semua fitur komunitas Anibu", 12, Ui.MUTED, false));
+        panel.addView(Ui.text(this, "Jelajahi semua fitur komunitas NexaStream", 12, Ui.MUTED, false));
 
         ArrayList<Object[]> items = new ArrayList<>();
         items.add(new Object[]{IconView.CHAT, "Global Chat", "Ngobrol bareng", "chat"});
@@ -369,10 +371,10 @@ public class MainActivity extends Activity {
         items.add(new Object[]{IconView.BAG, "Market", "Border, badge, stiker", "market"});
         items.add(new Object[]{IconView.TARGET, "Misi", "Harian & mingguan", "missions"});
         items.add(new Object[]{IconView.STAR, "Pangkat", "16 tingkatan rank", "rank"});
-        items.add(new Object[]{IconView.STAR, "Donate", "Dukung Anibu via QRIS", "donate"});
+        items.add(new Object[]{IconView.STAR, "Donate", "Dukung NexaStream via QRIS", "donate"});
         items.add(new Object[]{IconView.TROPHY, "Papan Peringkat", "EXP, donatur, dan waktu nonton", "leaderboard"});
         items.add(new Object[]{IconView.CHAT, "Pesan", "Chat pribadi", "dm"});
-        items.add(new Object[]{IconView.STAR, "Anibu Fish", "Mini game memancing", "fish"});
+        items.add(new Object[]{IconView.STAR, "NexaFish", "Mini game memancing", "fish"});
         if (Session.isStaff()) items.add(new Object[]{IconView.SHIELD, "Admin Panel", "Khusus staf", "admin"});
 
         LinearLayout row = null;
@@ -417,15 +419,13 @@ public class MainActivity extends Activity {
         s.setPadding(0, Ui.dp(2), 0, 0);
         tx.addView(s);
         t.addView(tx, new LinearLayout.LayoutParams(0, -2, 1));
-        if ("chat".equals(action) && Session.loggedIn()) {
-            int un = ChatRepo.unread(this);
-            if (un > 0) {
-                TextView dot = Ui.text(this, un > 99 ? "99+" : String.valueOf(un), 10.5f, Color.WHITE, true);
-                dot.setGravity(Gravity.CENTER);
-                dot.setPadding(Ui.dp(6), Ui.dp(2), Ui.dp(6), Ui.dp(2));
-                dot.setBackground(Ui.round(0xFFE53935, 10, 0, 0));
-                t.addView(dot, new LinearLayout.LayoutParams(-2, -2));
-            }
+        int un = !Session.loggedIn() ? 0 : "chat".equals(action) ? ChatRepo.unread(this) : "clans".equals(action) && ClanUnread.has ? 1 : 0;
+        if (un > 0) {
+            TextView dot = Ui.text(this, "clans".equals(action) ? "BARU" : (un > 99 ? "99+" : String.valueOf(un)), 10.5f, Color.WHITE, true);
+            dot.setGravity(Gravity.CENTER);
+            dot.setPadding(Ui.dp(6), Ui.dp(2), Ui.dp(6), Ui.dp(2));
+            dot.setBackground(Ui.round(0xFFE53935, 10, 0, 0));
+            t.addView(dot, new LinearLayout.LayoutParams(-2, -2));
         }
         LinearLayout.LayoutParams m = new LinearLayout.LayoutParams(0, -1, 1);
         t.setLayoutParams(m);
@@ -497,7 +497,7 @@ public class MainActivity extends Activity {
         pulse(ring, 0.92f, 1.18f, 1f, 0f, 1800);
         pulse(disc, 1f, 1.06f, 1f, 1f, 1100);
 
-        TextView brand = Ui.text(this, "ANIBU", 48, Color.WHITE, true);
+        TextView brand = Ui.text(this, "NEXASTREAM", 36, Color.WHITE, true);
         brand.setTypeface(Typeface.create("sans-serif-black", Typeface.ITALIC));
         brand.setLetterSpacing(0.06f);
         Ui.gradientText(brand, 180, 0xFFFFFFFF, 0xFFA5A5A5);

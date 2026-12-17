@@ -9,7 +9,7 @@ import org.json.JSONObject;
 
 import java.util.ArrayList;
 
-/** Who is signed in. The account lives on the Anibu server; this keeps a copy that refreshes every 30 s. */
+/** Who is signed in. The account lives on the NexaStream server; this keeps a copy that refreshes every 30 s. */
 final class Session {
     static final class Profile {
         String uid = "", username = "", email = "", bio = "", clanTag = "", border = "";

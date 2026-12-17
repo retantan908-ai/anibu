@@ -31,6 +31,7 @@ public final class VoiceRoomActivity extends Activity {
         super.onCreate(b);
         roomId = getIntent().getStringExtra("roomId");
         if (roomId == null) { finish(); return; }
+        Theme.init(this);
         activeRoom = roomId;
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         web = new WebView(this);
@@ -93,6 +94,7 @@ public final class VoiceRoomActivity extends Activity {
         @JavascriptInterface public String username() { return Session.me == null ? "Tamu" : Session.me.username; }
         @JavascriptInterface public String role() { return Session.role == null ? "" : Session.role; }
         @JavascriptInterface public String playState() { return playState; }
+        @JavascriptInterface public String theme() { return Theme.blue ? "blue" : "comic"; }
         @JavascriptInterface public void close() { runOnUiThread(() -> finish()); }
         /** Leave the room screen but stay in the room: go back to the app and keep voice running. */
         @JavascriptInterface public void minimize() {

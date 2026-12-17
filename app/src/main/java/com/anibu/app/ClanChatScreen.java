@@ -77,6 +77,7 @@ final class ClanChatScreen extends Screen {
         sp.leftMargin = Ui.dp(8);
         row.addView(send, sp);
         send.setOnClickListener(v -> send());
+        col.addView(MentionSuggest.attach(act, input), new LinearLayout.LayoutParams(-1, -2));
         col.addView(row);
         list.addView(Rows.note(act, "Memuat chat clan…"));
         return col;
@@ -109,6 +110,7 @@ final class ClanChatScreen extends Screen {
             String sig = a == null ? "" : a.length() + (a.length() > 0 ? a.optJSONObject(a.length() - 1).optString("id") : "");
             if (sig.equals(lastSig)) return;
             lastSig = sig;
+            if (a != null && a.length() > 0) ClanUnread.seen(act, a.optJSONObject(a.length() - 1).optString("id"));
             boolean near = scroll.getChildAt(0).getBottom() - (scroll.getScrollY() + scroll.getHeight()) < Ui.dp(120);
             if (a == null || a.length() == 0) {
                 shown.clear(); list.removeAllViews();

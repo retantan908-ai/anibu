@@ -28,7 +28,7 @@ final class CrashLog {
                 try {
                     StringWriter sw = new StringWriter();
                     e.printStackTrace(new PrintWriter(sw));
-                    String head = "Anibu 0.11.4 | " + Build.MANUFACTURER + " " + Build.MODEL + " | Android " + Build.VERSION.RELEASE
+                    String head = "NexaStream 0.12.0 | " + Build.MANUFACTURER + " " + Build.MODEL + " | Android " + Build.VERSION.RELEASE
                             + " (API " + Build.VERSION.SDK_INT + ") | thread " + t.getName() + "\n\n";
                     FileOutputStream o = new FileOutputStream(file(app));
                     o.write((head + sw).getBytes("UTF-8"));

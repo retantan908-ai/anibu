@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="id"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Anibu Room</title>
+<title>Nexa Room</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
 html,body{margin:0;height:100%;background:#050505;color:#fff;font-family:system-ui,sans-serif;overflow:hidden}
@@ -45,6 +45,18 @@ body{background-image:radial-gradient(#ffffff22 1.2px,transparent 1.4px);backgro
 .sheet h2{margin:0 0 10px;font:900 18px Impact,sans-serif}
 .sheet input{width:100%;padding:12px;border-radius:10px;border:3px solid #fff;background:#000;color:#fff;font:700 14px system-ui;margin-bottom:10px;user-select:text}
 .row{display:flex;gap:10px}.row .pill{flex:1;text-align:center}
+html.blue body{background:#061230 radial-gradient(circle at 85% 0,#2f7de155,transparent 60%);background-size:auto}
+html.blue .pill,html.blue .btn,html.blue .tile,html.blue .chat,html.blue .nobar,html.blue .sheet .box,html.blue .sheet input,html.blue .cin input,html.blue .nobar img{border-color:#3e7bd6;box-shadow:none}
+html.blue .tile,html.blue .chat,html.blue .nobar,html.blue .sheet .box{background:#0b1d42;border-radius:18px;border-width:1.5px}
+html.blue .pill,html.blue .btn{background:#0b1d42;border-width:1.5px}
+html.blue .pill.red,html.blue .btn.off,html.blue .btn.end,html.blue .cin button{background:#2e7be6;color:#fff;border-color:#2e7be6}
+html.blue .tile.talk{background:#14336b;color:#fff;border-color:#6db3ff}
+html.blue .tile.talk .av{background:#2e7be6;border-color:#6db3ff}
+html.blue .tag{background:#2e7be6;color:#fff;border-color:#2e7be6;transform:none}
+html.blue .sheet input,html.blue .cin input{background:#061230}
+html.blue #toast{background:#2e7be6;color:#fff;border-color:#6db3ff}
+html.blue .av{border-color:#3e7bd6;background:#12295a}
+html.blue .cin,html.blue .sheet .box{border-top-color:#3e7bd6}
 </style></head><body>
 <div class="top"><h1 id="title">Room<small id="sub">menyambung…</small></h1><button class="pill" id="minbtn">KECIL</button><button class="pill" id="vbtn" style="display:none">TONTON</button></div>
 <div class="nobar" id="nobar"><img id="nbimg"><div style="flex:1;min-width:0"><div class="t" id="nbt"></div><div class="s" id="nbs"></div></div></div>
@@ -56,7 +68,8 @@ body{background-image:radial-gradient(#ffffff22 1.2px,transparent 1.4px);backgro
 <div class="sheet" id="asheet"><div class="box"><h2 id="acttitle"></h2><div class="row"><button class="pill" id="amute">MUTE</button><button class="pill red" id="akick">KICK</button><button class="pill" id="aclose">BATAL</button></div></div></div>
 <div class="sheet" id="sheet"><div class="box"><h2>Bot Musik</h2><input id="msearch" placeholder="Cari judul lagu (Spotify)"><div id="mres" style="max-height:34vh;overflow:auto;margin-bottom:10px"></div><input id="murl" placeholder="atau tempel link YouTube / Spotify"><div class="row"><button class="pill" id="mgo">PUTAR</button><button class="pill red" id="mstop">STOP</button><button class="pill" id="mcancel">BATAL</button></div></div></div>
 <script>
-const B=window.AnibuBridge||null,ROOM=B.roomId(),ME=B.uid(),MYNAME=B.username();
+const B=window.AnibuBridge||null;try{if(B.theme()==='blue')document.documentElement.classList.add('blue')}catch(e){}
+const ROOM=B.roomId(),ME=B.uid(),MYNAME=B.username();
 let seq=0;const pend={};
 window.__apiDone=(id,ok,p)=>{const f=pend[id];if(!f)return;delete pend[id];let d=p;try{d=JSON.parse(p)}catch(e){}ok?f.res(d):f.rej(new Error(typeof d==='string'?d:(d&&d.error)||'Gagal'));};
 const api=(m,path,body)=>new Promise((res,rej)=>{const id=++seq;pend[id]={res,rej};setTimeout(()=>{if(pend[id]){delete pend[id];rej(new Error('Server lambat'))}},12000);B.request(id,m,path,body?JSON.stringify(body):'');});
@@ -101,8 +114,8 @@ function paintBot(){const slot=$('botslot'),m=room.music,sig=room.bot?(m?'m'+m.s
  if(sig!==lastSig){lastSig=sig;slot.innerHTML=room.bot?botTile():'';slot.style.paddingBottom=room.bot?'14px':'0';ycur='';spcur='';
   const v=$('vol');if(v)v.oninput=()=>{if(yp&&yp.setVolume)yp.setVolume(+v.value);vol=+v.value;};}
  const idl=$('idl');if(idl&&room.bot){const left=Math.max(0,300-Math.floor((Date.now()+skew-room.bot.idleSince)/1000));idl.textContent='Bot keluar dalam '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+' jika tidak ada lagu baru';}}
-function botTile(){const m=room.music;if(!m){const left=Math.max(0,300-Math.floor((Date.now()+skew-room.bot.idleSince)/1000));return `<div class="tile bot"><div class="av" style="font-size:22px">♪</div><div class="info"><div class="nm" style="font-size:11px;opacity:.7">ANIBU MUSIC</div><div class="t">Menunggu lagu…</div><div class="s" id="idl"></div></div></div>`;}
-return `<div class="tile bot talk"><div class="av" style="background:#000;color:#fff;border-color:#000">♪</div><div class="info"><div class="nm" style="font-size:11px;opacity:.7">ANIBU MUSIC · ${m.kind.toUpperCase()}</div><div class="t" id="mt">${esc(mtitle||'Memuat lagu…')}</div><div class="s">diminta ${esc(m.by)}</div>${m.kind==='youtube'?`<input type="range" id="vol" min="0" max="100" value="${vol}">`:''}<div id="ytbox"></div></div></div>`;}
+function botTile(){const m=room.music;if(!m){const left=Math.max(0,300-Math.floor((Date.now()+skew-room.bot.idleSince)/1000));return `<div class="tile bot"><div class="av" style="font-size:22px">♪</div><div class="info"><div class="nm" style="font-size:11px;opacity:.7">NEXA MUSIC</div><div class="t">Menunggu lagu…</div><div class="s" id="idl"></div></div></div>`;}
+return `<div class="tile bot talk"><div class="av" style="background:#000;color:#fff;border-color:#000">♪</div><div class="info"><div class="nm" style="font-size:11px;opacity:.7">NEXA MUSIC · ${m.kind.toUpperCase()}</div><div class="t" id="mt">${esc(mtitle||'Memuat lagu…')}</div><div class="s">diminta ${esc(m.by)}</div>${m.kind==='youtube'?`<input type="range" id="vol" min="0" max="100" value="${vol}">`:''}<div id="ytbox"></div></div></div>`;}
 // ---------- music bot
 let yp=null,ycur='',mtitle='',yready=false,spcur='';
 function loadYT(){if(window.YT&&YT.Player){yready=true;return}const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';document.head.appendChild(s);window.onYouTubeIframeAPIReady=()=>{yready=true;};}

@@ -32,6 +32,7 @@ public class AuthActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        Theme.init(this);
         Ui.edgeToEdge(this);
         Session.start(this);
         buildUi();
@@ -62,7 +63,7 @@ public class AuthActivity extends Activity {
         brandBox.setGravity(Gravity.CENTER);
         brandBox.setOrientation(LinearLayout.VERTICAL);
         brandBox.addView(new CrownMarkView(this), new LinearLayout.LayoutParams(Ui.dp(52), Ui.dp(43)));
-        TextView brand = Ui.text(this, "ANIBU", 34, Color.WHITE, true);
+        TextView brand = Ui.text(this, "NEXASTREAM", 28, Color.WHITE, true);
         brand.setTypeface(android.graphics.Typeface.create("sans-serif-black", android.graphics.Typeface.ITALIC));
         Ui.gradientText(brand, 130, 0xFFFFFFFF, 0xFFA5A5A5);
         brandBox.addView(brand);
@@ -134,7 +135,7 @@ public class AuthActivity extends Activity {
 
         switchMode = Ui.text(this, "", 1, 0, false);
 
-        TextView note = Ui.text(this, "Akunmu disimpan di server Anibu. Jangan bagikan kata sandimu.",
+        TextView note = Ui.text(this, "Akunmu disimpan di server NexaStream. Jangan bagikan kata sandimu.",
                 11, 0xFF9A9A9A, false);
         note.setGravity(Gravity.CENTER);
         note.setPadding(0, Ui.dp(16), 0, 0);
@@ -174,7 +175,7 @@ public class AuthActivity extends Activity {
     }
 
     private void updateMode() {
-        modeTitle.setText(registerMode ? "Buat akun Anibu" : "Selamat datang kembali");
+        modeTitle.setText(registerMode ? "Buat akun NexaStream" : "Selamat datang kembali");
         modeHint.setText(registerMode ? "Daftar untuk membuat profil dan bergabung." : "Masuk menggunakan email dan kata sandi.");
         submit.setText(registerMode ? "BUAT AKUN" : "MASUK");
         switchMode.setText(registerMode ? "Sudah punya akun?  Masuk" : "Belum punya akun?  Daftar");

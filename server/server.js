@@ -17,7 +17,7 @@ let db = { seq: 0, nextUser: 1, users: [], sessions: {}, chat: [], comments: {},
   stats: {}, reports: [], suggestions: [], devices: [], clanChat: {}, audit: [],
   settings: {} };
 try { db = Object.assign(db, JSON.parse(fs.readFileSync(DB_FILE, 'utf8'))); } catch (e) { /* first run */ }
-const DEFAULTS = { spotifyId: '', spotifySecret: '', voiceOpen: true, nobarOpen: true, ytOpen: true, spotifyOpen: false, voiceMax: 6, turnUrl: '', turnUser: '', turnPass: '', gaOpen: true, gaTax: 25, gaPremiumDayPrice: 100, gaMaxWinners: 50, gaMinutes: 10, registerOpen: true, chatOpen: true, commentsOpen: true, dailyCoins: 20, minCoins: 1, minExp: 2, dayCoinCap: 60, dayExpCap: 240,
+const DEFAULTS = { spotifyId: '', spotifySecret: '', voiceOpen: true, nobarOpen: true, ytOpen: true, spotifyOpen: false, voiceMax: 6, turnUrl: '', turnUser: '', turnPass: '', gaOpen: true, gaExpPerPremiumDay: 150, gaCoinsPerExp: 2, gaExpDailyCap: 3000, gaTax: 25, gaPremiumDayPrice: 100, gaMaxWinners: 50, gaMinutes: 10, registerOpen: true, chatOpen: true, commentsOpen: true, dailyCoins: 20, minCoins: 1, minExp: 2, dayCoinCap: 60, dayExpCap: 240,
   tgToken: '', tgChatId: '', tgUser: '', activeServer: 'http://node-free-sgp-2.hostkita.xyz:20026', backupHours: 6, clanPrice: 500, clanRenamePrice: 300, premiumPrice: 10000, trakteerToken: '', update: null };
 db.settings = Object.assign({}, DEFAULTS, db.settings || {});
 delete db.settings.watchCoins; delete db.settings.watchExp;
@@ -88,6 +88,15 @@ function hwCheck(req, u) {
   const hw = str(req.headers['x-hw'], 64);
   if (hw && db.bannedHw.includes(hw)) throw deny('Perangkat ini diblokir.');
   if (u && hw && u.hw !== hw) { u.hw = hw; }
+}
+function notifyMentions(u, text, where, clanTag) {
+  const seen = new Set();
+  String(text).replace(/(?<![A-Za-z0-9_])@([A-Za-z0-9_.-]{1,20})/g, (_, n) => { seen.add(n.toLowerCase()); return _; });
+  for (const n of [...seen].slice(0, 5)) {
+    const t = /^\d{1,9}$/.test(n) ? db.users.find((x) => String(x.numId) === n) : db.users.find((x) => x.username.toLowerCase() === n);
+    if (!t || t.id === u.id || (clanTag && t.clanTag !== clanTag)) continue;
+    notify(t, u.username + ' menyebutmu di ' + where, String(text).slice(0, 100), 'mention');
+  }
 }
 function auth(req, required = true) {
   const m = /^Bearer (\w+)$/.exec(req.headers.authorization || '');
@@ -321,7 +330,7 @@ route('POST', '/fish/admin', (req, p, b) => {
   if (b.buyRate !== undefined) { const g = Number(b.buyRate); if (!(g >= 0.1 && g <= 100000)) throw bad('Harga beli diamond tidak valid.'); db.settings.fishBuyRate = g; }
   if (b.sellMult !== undefined) { const g = Number(b.sellMult); if (!(g >= 1 && g <= 10000)) throw bad('Pengali jual tidak valid.'); db.settings.fishSellMult = g; }
   if (b.luckRarity !== undefined) db.settings.fishLuckRarity = !!b.luckRarity;
-  logA(u, 'ubah pengaturan Anibu Fish'); save();
+  logA(u, 'ubah pengaturan NexaFish'); save();
   return { ok: true, rates: db.settings.fishRates || FISH_TW, gemRate: db.settings.fishGemRate || 2, buyRate: db.settings.fishBuyRate || 5, sellMult: db.settings.fishSellMult || 100 };
 });
 route('POST', '/fish/luck', (req, p, b) => {
@@ -345,7 +354,7 @@ route('POST', '/fish/give', (req, p, b) => {
   const t = db.users.find((x) => String(x.numId) === String(b.numId).trim()); if (!t) throw nf('ID pengguna tidak ditemukan.');
   fishState(t); t.fishGems = Math.max(0, t.fishGems + n);
   logFish(t, 'admin-give', (n > 0 ? '+' : '') + n + ' gem oleh ' + u.username); logA(u, 'diamond mancing ' + n + ' ke #' + t.numId);
-  notify(t, n > 0 ? 'Kamu dapat ' + n + ' 💎' : 'Diamond dikurangi ' + (-n), 'Dari ' + u.username + ' (Anibu Fish)', 'gift'); save();
+  notify(t, n > 0 ? 'Kamu dapat ' + n + ' 💎' : 'Diamond dikurangi ' + (-n), 'Dari ' + u.username + ' (NexaFish)', 'gift'); save();
   return { ok: true, gems: t.fishGems, name: t.username };
 });
 route('GET', '/fish/user/:numId', (req, p) => {
@@ -483,8 +492,13 @@ function gaSweep() {
     if (g.done) continue;
     if (g.claimed.length >= g.winners || t > g.ends) {
       g.done = true;
+      if (g.exp) { const o2 = db.users.find((x) => x.id === g.by); if (o2) notify(o2, 'Giveaway selesai', 'Kamu dapat +' + g.exp + ' EXP dari giveaway ini.', 'gift'); }
       const left = g.winners - g.claimed.length;
-      if (left > 0) { const own = db.users.find((x) => x.id === g.by); const back = g.kind === 'coin' ? left * g.amount : left * g.amount * g.dayPrice; if (own && back > 0) { own.anicoin = (own.anicoin || 0) + back; notify(own, '🎁 Giveaway selesai', 'Sisa hadiah dikembalikan: +' + back + ' koin (pajak tidak kembali)', 'gift'); } }
+      if (left > 0) {
+        const own = db.users.find((x) => x.id === g.by);
+        if (own && g.kind === 'coin') { const back = left * g.amount; if (back > 0) { own.anicoin = (own.anicoin || 0) + back; notify(own, '🎁 Giveaway selesai', 'Sisa hadiah dikembalikan: +' + back + ' koin (pajak tidak kembali)', 'gift'); } }
+        else if (own && !g.free) { const back = left * g.amount; if (back > 0) { own.premiumUntil = Math.max(now(), own.premiumUntil || 0) + back * 86400000; notify(own, '🎁 Giveaway selesai', 'Sisa hadiah dikembalikan: +' + back + ' hari premium (pajak tidak kembali)', 'gift'); } }
+      }
     }
   }
   if (db.giveaways.length > 100) db.giveaways.splice(0, db.giveaways.length - 100);
@@ -497,11 +511,20 @@ route('POST', '/giveaways', (req, p, b) => {
   if (winners < 1 || winners > (S.gaMaxWinners || 50)) throw bad('Jumlah pemenang 1–' + (S.gaMaxWinners || 50) + '.');
   if (amount < 1 || amount > (kind === 'coin' ? 1000000 : 365)) throw bad(kind === 'coin' ? 'Koin per orang 1–1.000.000.' : 'Premium per orang 1–365 hari.');
   if (db.giveaways.some((g) => g.by === u.id && !g.done)) throw bad('Selesaikan giveaway-mu yang sedang berjalan dulu.');
-  const dayPrice = S.gaPremiumDayPrice || 100, cost = kind === 'coin' ? amount * winners : amount * winners * dayPrice;
+  const dayPrice = S.gaPremiumDayPrice || 100, cost = amount * winners;
   const tax = Math.ceil(cost * (S.gaTax || 0) / 100), total = cost + tax;
-  if ((u.anicoin || 0) < total) throw bad('Koin kurang. Butuh ' + total + ' (hadiah ' + cost + ' + pajak ' + tax + ').');
-  u.anicoin -= total;
-  const g = { id: nid(), by: u.id, byName: u.username, kind, amount, winners, dayPrice, tax, created: now(), ends: now() + (S.gaMinutes || 10) * 60000, claimed: [] };
+  let free = false;
+  if (kind === 'coin') {
+    if ((u.anicoin || 0) < total) throw bad('Koin kurang. Butuh ' + total + ' (hadiah ' + cost + ' + pajak ' + tax + ').');
+    u.anicoin -= total;
+  } else {
+    // premium giveaways are paid with the creator's own premium time (the top role gives it for free)
+    free = rank(u.role) >= ROLES.length;
+    const have = Math.max(0, (u.premiumUntil || 0) - now()) / 86400000;
+    if (!free && have < total) throw bad('Sisa premium kurang. Butuh ' + total + ' hari (hadiah ' + cost + ' + pajak ' + tax + '), sisamu ' + Math.floor(have * 10) / 10 + ' hari.');
+    if (!free) u.premiumUntil = (u.premiumUntil || 0) - total * 86400000;
+  }
+  const g = { id: nid(), by: u.id, byName: u.username, kind, amount, winners, dayPrice, tax, free, created: now(), ends: now() + (S.gaMinutes || 10) * 60000, claimed: [] };
   db.giveaways.push(g);
   const label = kind === 'coin' ? amount + ' koin' : amount + ' hari Premium';
   db.chat.push({ id: nid(), uid: u.id, name: u.username, clan: u.clanTag || '', text: '🎁 GIVEAWAY! ' + label + ' untuk ' + winners + ' orang tercepat. Buka banner di atas dan tekan AMBIL!', sticker: '', time: now() });
@@ -520,6 +543,13 @@ route('POST', '/giveaways/:id/claim', (req, p) => {
   g.claimed.push({ uid: u.id, name: u.username, time: now() });
   if (g.kind === 'coin') u.anicoin = (u.anicoin || 0) + g.amount; else u.premiumUntil = Math.max(now(), u.premiumUntil || 0) + g.amount * 86400000;
   notify(u, '🎉 Kamu menang giveaway!', g.kind === 'coin' ? '+' + g.amount + ' koin dari ' + g.byName : '+' + g.amount + ' hari Premium dari ' + g.byName, 'gift');
+  const giver = db.users.find((x) => x.id === g.by);
+  if (giver) {
+    const S = db.settings, want = g.kind === 'premium' ? g.amount * (S.gaExpPerPremiumDay || 0) : Math.floor(g.amount / Math.max(1, S.gaCoinsPerExp || 2));
+    const dk = dayKey(); if (!giver.gaExp || giver.gaExp.d !== dk) giver.gaExp = { d: dk, n: 0 };
+    const gain = Math.max(0, Math.min(want, (S.gaExpDailyCap || 3000) - giver.gaExp.n));
+    if (gain > 0) { giver.gaExp.n += gain; giver.exp = (giver.exp || 0) + gain; recordLb(giver, 'exp', gain); g.exp = (g.exp || 0) + gain; }
+  }
   gaSweep(); save();
   return { ok: true, giveaway: gaOut(g, u.id) };
 });
@@ -657,8 +687,7 @@ route('POST', '/chat', (req, p, b) => {
   addMission(u, 'chat', 1);
   const m = { id: nid(), uid: u.id, name: u.username, clan: u.clanTag || '', text, sticker, time: now(), reply: replyOf(db.chat, b.replyTo) };
   db.chat.push(m); if (db.chat.length > 2000) db.chat.splice(0, db.chat.length - 2000);
-  const tagged = new Set(); String(text).replace(/(?<![A-Za-z0-9_])@([0-9]{1,9})/g, (_, n) => { tagged.add(n); return _; });
-  for (const n of [...tagged].slice(0, 5)) { const t = db.users.find((x) => String(x.numId) === n); if (t && t.id !== u.id) notify(t, u.username + ' menyebutmu di Global Chat', String(text).slice(0, 100), 'mention'); }
+  notifyMentions(u, text, 'Global Chat', null);
   save();
   return { ok: true, message: m };
 });
@@ -921,6 +950,11 @@ route('GET', '/clanchat', (req, p, b, q) => {
   if (!u.clanTag) throw bad('Kamu belum punya clan.');
   return { ok: true, tag: u.clanTag, messages: chatPage(db.clanChat[u.clanTag] || [], q).map(decoMsg) };
 });
+route('GET', '/clanchat/latest', (req) => {
+  const u = auth(req); if (!u.clanTag) return { ok: true, id: '', uid: '' };
+  const l = db.clanChat[u.clanTag] || [], m = l[l.length - 1];
+  return { ok: true, id: m ? String(m.id) : '', uid: m ? m.uid : '' };
+});
 route('POST', '/clanchat', (req, p, b) => {
   const u = auth(req); notBanned(u);
   if (!u.clanTag) throw bad('Kamu belum punya clan.');
@@ -932,6 +966,7 @@ route('POST', '/clanchat', (req, p, b) => {
   addMission(u, 'chat', 0);
   list.push({ id: nid(), uid: u.id, name: u.username, clan: u.clanTag, text, time: now(), reply: replyOf(list, b.replyTo) });
   if (list.length > 1000) list.splice(0, list.length - 1000);
+  notifyMentions(u, text, 'Chat Clan', u.clanTag);
   save();
   return { ok: true };
 });
@@ -986,7 +1021,7 @@ route('POST', '/suggestions', (req, p, b) => {
 // ------------------------------------------------------------- admin routes
 route('POST', '/admin/device', (req, p, b) => {
   const u = auth(req);
-  if (!u.role) throw deny('Akun ini bukan staf Anibu.');
+  if (!u.role) throw deny('Akun ini bukan staf NexaStream.');
   const deviceId = str(b.deviceId, 80);
   if (!deviceId) throw bad('deviceId kosong');
   let d = db.devices.find((x) => x.uid === u.id && x.deviceId === deviceId);
@@ -1025,7 +1060,7 @@ route('GET', '/admin/settings', (req) => { const me = staff(req, 'moderator'); c
 route('PUT', '/admin/settings', (req, p, b) => {
   const me = staff(req, 'superadmin');
   for (const k of ['registerOpen', 'chatOpen', 'commentsOpen', 'gaOpen', 'voiceOpen', 'nobarOpen', 'ytOpen', 'spotifyOpen']) if (b[k] !== undefined) db.settings[k] = !!b[k];
-  for (const k of ['minCoins', 'minExp', 'dayCoinCap', 'dayExpCap', 'dailyCoins', 'clanPrice', 'clanRenamePrice', 'premiumPrice', 'gaTax', 'gaPremiumDayPrice', 'gaMaxWinners', 'gaMinutes', 'voiceMax']) if (b[k] !== undefined) { const n = Math.floor(Number(b[k])); if (n >= 0 && n <= 100000) db.settings[k] = n; }
+  for (const k of ['minCoins', 'minExp', 'dayCoinCap', 'dayExpCap', 'dailyCoins', 'clanPrice', 'clanRenamePrice', 'premiumPrice', 'gaTax', 'gaPremiumDayPrice', 'gaMaxWinners', 'gaMinutes', 'gaExpPerPremiumDay', 'gaCoinsPerExp', 'gaExpDailyCap', 'voiceMax']) if (b[k] !== undefined) { const n = Math.floor(Number(b[k])); if (n >= 0 && n <= 100000) db.settings[k] = n; }
   for (const k of ['turnUrl', 'turnUser', 'turnPass', 'spotifyId', 'spotifySecret']) if (b[k] !== undefined) db.settings[k] = str(b[k], 200);
   if (b.trakteerToken !== undefined) db.settings.trakteerToken = str(b.trakteerToken, 100);
   if (b.tgToken !== undefined && b.tgToken !== '***') db.settings.tgToken = str(b.tgToken, 100);
@@ -1233,6 +1268,20 @@ route('GET', '/users/:num/tab/:tab', (req, p) => {
   if (tab === 'saved') return { ok: true, items: (u.saved || []).slice(-40).reverse() };
   if (tab === 'clan') { const c = u.clanTag ? db.clans.find((x) => x.tag === u.clanTag) : null; return { ok: true, clan: c ? { tag: c.tag, name: c.name, members: db.users.filter((x) => x.clanTag === c.tag).length, level: clanLevel(c.points) } : null }; }
   return { ok: true, rank: { level: levelOf(u), rank: rankIdx(levelOf(u)), rankName: rankIdx(levelOf(u)) < 0 ? '' : TIERS[rankIdx(levelOf(u))][1], exp: u.exp || 0, role: u.role || '' } };
+});
+route('GET', '/online', (req) => {
+  auth(req, false); const t = now(); const on = db.users.filter((x) => x.lastSeen && t - x.lastSeen < 100000 && !x.banned);
+  return { ok: true, count: on.length };
+});
+route('GET', '/users/search', (req, p, b, q) => {
+  auth(req); const s = String((q && q.get('q')) || '').toLowerCase().replace(/[^a-z0-9_.-]/g, '').slice(0, 20), t = now();
+  const isOn = (x) => !!(x.lastSeen && t - x.lastSeen < 100000);
+  let list = db.users.filter((x) => !x.banned && (!s || x.username.toLowerCase().includes(s)));
+  list.sort((a, c) => {
+    const pa = s && a.username.toLowerCase().startsWith(s) ? 0 : 1, pc = s && c.username.toLowerCase().startsWith(s) ? 0 : 1;
+    return pa - pc || (isOn(c) ? 1 : 0) - (isOn(a) ? 1 : 0) || a.username.length - c.username.length;
+  });
+  return { ok: true, users: list.slice(0, 8).map((x) => ({ numId: x.numId, username: x.username, role: x.role || '', online: isOn(x) })) };
 });
 route('GET', '/users/:num', (req, p) => {
   auth(req);
@@ -1562,7 +1611,7 @@ function backupNow() {
     const stamp = new Date(now() + 7 * 3600000).toISOString().slice(0, 16).replace('T', '_').replace(':', '-');
     const bd = '----anibu' + crypto.randomBytes(8).toString('hex');
     const part = (n, v) => '--' + bd + '\r\nContent-Disposition: form-data; name="' + n + '"\r\n\r\n' + v + '\r\n';
-    const cap = 'Backup Anibu ' + stamp + ' WIB | pengguna ' + db.users.length + (db.settings.tgUser ? ' | ' + db.settings.tgUser : '');
+    const cap = 'Backup NexaStream ' + stamp + ' WIB | pengguna ' + db.users.length + (db.settings.tgUser ? ' | ' + db.settings.tgUser : '');
     const body = Buffer.concat([Buffer.from(part('chat_id', chat) + part('caption', cap) + '--' + bd + '\r\nContent-Disposition: form-data; name="document"; filename="anibu-db-' + stamp + '.json"\r\nContent-Type: application/json\r\n\r\n'),
       data, Buffer.from('\r\n--' + bd + '--\r\n')]);
     const rq = require('https').request({ host: 'api.telegram.org', path: '/bot' + token + '/sendDocument', method: 'POST', timeout: 30000,

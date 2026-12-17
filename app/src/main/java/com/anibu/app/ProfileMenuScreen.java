@@ -16,7 +16,7 @@ import android.widget.TextView;
 
 import org.json.JSONObject;
 
-/** Profile menu, account privacy settings and Anibu legal center. */
+/** Profile menu, account privacy settings and NexaStream legal center. */
 final class ProfileMenuScreen extends Screen {
     ProfileMenuScreen(MainActivity a) { super(a); }
 
@@ -47,7 +47,11 @@ final class ProfileMenuScreen extends Screen {
         section(box, "PERSONALISASI");
         group(box,
             row("🔔", "Pengaturan Notifikasi", "Banner dan notifikasi HP", this::notifDialog),
-            row("💬", "Custom Chat Bubble", "Warna bubble chat kamu", this::bubbleDialog));
+            row("💬", "Custom Chat Bubble", "Warna bubble chat kamu", this::bubbleDialog),
+            row("🎨", "Tema Biru (Premium)", Theme.blue ? "Aktif · ketuk untuk kembali ke tema komik" : "Ganti tampilan komik jadi tema biru", () -> {
+                if (!Theme.allowed()) { Ui.toast(act, "Tema Biru khusus member Premium."); return; }
+                Theme.set(act, !Theme.blue);
+            }));
 
         section(box, "AKUN & KEAMANAN");
         group(box,
@@ -55,12 +59,12 @@ final class ProfileMenuScreen extends Screen {
             row("🔒", "Privasi Akun", "Sembunyikan aktivitas dari profil", () -> act.push(new PrivacyScreen(act))));
 
         section(box, "SPONSOR");
-        group(box, row("💜", "Donatur", "Dukung Anibu & lihat para donatur", () -> act.push(new DonorsScreen(act))));
+        group(box, row("💜", "Donatur", "Dukung NexaStream & lihat para donatur", () -> act.push(new DonorsScreen(act))));
 
         section(box, "LAINNYA");
         group(box,
             row("ℹ", "Credit App", "Developer, teknologi & kontributor", () -> act.push(new LegalScreen(act, LegalScreen.CREDIT))),
-            row("⚖", "Policy · DMCA · Disclaimer", "Kebijakan & informasi legal Anibu", () -> act.push(new LegalScreen(act, LegalScreen.LEGAL))),
+            row("⚖", "Policy · DMCA · Disclaimer", "Kebijakan & informasi legal NexaStream", () -> act.push(new LegalScreen(act, LegalScreen.LEGAL))),
             row("⎋", "Keluar", "Keluar dari akun", () -> new AlertDialog.Builder(act).setTitle("Keluar dari akun?")
                     .setNegativeButton("Batal", null)
                     .setPositiveButton("Keluar", (d, w) -> { Session.logout(); Ui.toast(act, "Kamu sudah keluar."); act.onBackPressed(); }).show()));
@@ -140,42 +144,42 @@ final class LegalScreen extends Screen {
         LinearLayout hero = panel();
         hero.setPadding(Ui.dp(18), Ui.dp(18), Ui.dp(18), Ui.dp(18));
         hero.setBackground(Ui.round(Color.WHITE, 4, 2, Color.BLACK));
-        TextView mark = Ui.text(act, mode == CREDIT ? "ANIBU / CREDITS" : "ANIBU / LEGAL FILES", 12, Color.BLACK, true);
+        TextView mark = Ui.text(act, mode == CREDIT ? "NEXASTREAM / CREDITS" : "NEXASTREAM / LEGAL FILES", 12, Color.BLACK, true);
         mark.setLetterSpacing(0.15f);
         hero.addView(mark);
-        TextView title = Ui.text(act, mode == CREDIT ? "THE PEOPLE\nBEHIND ANIBU." : "READ BEFORE\nYOU EXPLORE.", 28, Color.BLACK, true);
+        TextView title = Ui.text(act, mode == CREDIT ? "THE PEOPLE\nBEHIND NEXASTREAM." : "READ BEFORE\nYOU EXPLORE.", 28, Color.BLACK, true);
         title.setTypeface(Typeface.create("sans-serif-black", Typeface.NORMAL));
         title.setPadding(0, Ui.dp(12), 0, Ui.dp(8));
         hero.addView(title);
         TextView sub = Ui.text(act, mode == CREDIT ? "A project made with curiosity, effort and a love for anime." : "Disclaimer, copyright notice, privacy and terms of use.", 13, 0xFF333333, false);
         hero.addView(sub);
-        TextView stamp = Ui.text(act, "━━━━━━━━━━━━━━━━━━━━\nISSUE NO. 2026  •  ANIBU EDITION", 10, Color.BLACK, true);
+        TextView stamp = Ui.text(act, "━━━━━━━━━━━━━━━━━━━━\nISSUE NO. 2026  •  NEXASTREAM EDITION", 10, Color.BLACK, true);
         stamp.setPadding(0, Ui.dp(14), 0, 0);
         hero.addView(stamp);
         page.addView(hero);
 
         if (mode == CREDIT) {
             addSection(page, "01", "PROJECT DEVELOPER",
-                    "Founder & Lead Developer: Repan.\n\nAnibu is developed through a continuous process of planning, interface design, programming, testing, debugging and improvement. Every feature is built with the goal of making the application easier and more comfortable to use.");
+                    "Founder & Lead Developer: Repan.\n\nNexaStream is developed through a continuous process of planning, interface design, programming, testing, debugging and improvement. Every feature is built with the goal of making the application easier and more comfortable to use.");
             addSection(page, "02", "TECHNOLOGY & TOOLS",
                     "The project may use Android development tools, Java, Kotlin, REST API, Firebase, Node.js, cloud hosting, open-source libraries and other technologies. Credit belongs to the respective creators and maintainers of each tool and library actually used by the project.");
             addSection(page, "03", "CONTENT & RIGHTS HOLDERS",
-                    "Anime titles, characters, artwork, posters, music, trademarks and other third-party materials belong to their respective owners. Anibu does not claim ownership of materials created by studios, authors, artists, publishers or distributors.");
+                    "Anime titles, characters, artwork, posters, music, trademarks and other third-party materials belong to their respective owners. NexaStream does not claim ownership of materials created by studios, authors, artists, publishers or distributors.");
             addSection(page, "04", "COMMUNITY",
-                    "Special thanks to everyone who tests the application, reports bugs, shares feedback, supports development and helps the Anibu community grow. Your feedback helps us identify issues and improve the experience.");
+                    "Special thanks to everyone who tests the application, reports bugs, shares feedback, supports development and helps the NexaStream community grow. Your feedback helps us identify issues and improve the experience.");
             addSection(page, "05", "A FINAL NOTE",
                     "Built with passion. Developed with dedication. Made for anime lovers. Thank you for being part of the journey.");
         } else {
             addSection(page, "01", "DISCLAIMER",
-                    "Anibu provides application features and anime-related discovery information. Catalog details such as titles, descriptions, posters, genres, episode information and availability may be supplied by third-party services. We work to keep information useful, but do not guarantee that every item is complete, accurate or continuously available.\n\nThird-party websites, APIs, embeds and media services operate independently. Their availability, content, privacy practices and terms may change without notice. Anibu does not control those services.\n\nNothing in this notice is intended to exclude responsibility where exclusion is not permitted by applicable law. Please use the application responsibly and contact us when you identify a concern.");
+                    "NexaStream provides application features and anime-related discovery information. Catalog details such as titles, descriptions, posters, genres, episode information and availability may be supplied by third-party services. We work to keep information useful, but do not guarantee that every item is complete, accurate or continuously available.\n\nThird-party websites, APIs, embeds and media services operate independently. Their availability, content, privacy practices and terms may change without notice. NexaStream does not control those services.\n\nNothing in this notice is intended to exclude responsibility where exclusion is not permitted by applicable law. Please use the application responsibly and contact us when you identify a concern.");
             addSection(page, "02", "DMCA & COPYRIGHT",
-                    "Anibu respects copyright and intellectual property rights. Anime, artwork, characters, logos, music and other protected works remain the property of their respective rights holders.\n\nIf you are a rights holder or an authorized representative and believe that material accessible through Anibu infringes your rights, email us with the subject COPYRIGHT / DMCA REQUEST. Include your name and authority, contact details, identification of the protected work, the exact URL or in-app location of the reported material, an explanation of the claim, and a statement that the information is accurate and submitted in good faith.\n\nWe will review sufficiently detailed notices and, where appropriate and within our control, restrict or remove the relevant reference or access. If material is hosted by an external provider, removal from Anibu may not remove it from that provider. We may request clarification for incomplete notices. Knowingly false or misleading claims may have legal consequences.");
+                    "NexaStream respects copyright and intellectual property rights. Anime, artwork, characters, logos, music and other protected works remain the property of their respective rights holders.\n\nIf you are a rights holder or an authorized representative and believe that material accessible through NexaStream infringes your rights, email us with the subject COPYRIGHT / DMCA REQUEST. Include your name and authority, contact details, identification of the protected work, the exact URL or in-app location of the reported material, an explanation of the claim, and a statement that the information is accurate and submitted in good faith.\n\nWe will review sufficiently detailed notices and, where appropriate and within our control, restrict or remove the relevant reference or access. If material is hosted by an external provider, removal from NexaStream may not remove it from that provider. We may request clarification for incomplete notices. Knowingly false or misleading claims may have legal consequences.");
             addSection(page, "03", "PRIVACY POLICY",
-                    "Depending on the features you use, Anibu may process account details such as display name and email address, profile preferences, saved items, viewing-related activity, chat or community information, and technical or diagnostic data. The exact data depends on the features enabled and the services connected to the application.\n\nData may be used to authenticate accounts, operate application features, save preferences, maintain community functions, troubleshoot errors, protect the service and respond to support requests. Data may be processed by infrastructure providers such as authentication, database, hosting and API services when required to operate the application.\n\nWe do not sell personal information. We may disclose information when required by law or when reasonably necessary to protect users, the service or the rights of others. Third-party providers have their own privacy policies and practices.\n\nUsers may contact us to ask about personal information, request correction or deletion where applicable, or raise a privacy concern. We use reasonable safeguards, but no electronic system can be guaranteed completely secure. Retention depends on the feature, operational needs and legal requirements.");
+                    "Depending on the features you use, NexaStream may process account details such as display name and email address, profile preferences, saved items, viewing-related activity, chat or community information, and technical or diagnostic data. The exact data depends on the features enabled and the services connected to the application.\n\nData may be used to authenticate accounts, operate application features, save preferences, maintain community functions, troubleshoot errors, protect the service and respond to support requests. Data may be processed by infrastructure providers such as authentication, database, hosting and API services when required to operate the application.\n\nWe do not sell personal information. We may disclose information when required by law or when reasonably necessary to protect users, the service or the rights of others. Third-party providers have their own privacy policies and practices.\n\nUsers may contact us to ask about personal information, request correction or deletion where applicable, or raise a privacy concern. We use reasonable safeguards, but no electronic system can be guaranteed completely secure. Retention depends on the feature, operational needs and legal requirements.");
             addSection(page, "04", "TERMS OF SERVICE",
-                    "Use Anibu lawfully and respectfully. Do not attempt to disrupt the application, bypass access controls, exploit vulnerabilities, access another person's account without permission, abuse community features, or use the service in a way that harms other users or infrastructure.\n\nWe may modify, suspend or discontinue features for maintenance, security, technical or operational reasons. Access may be restricted when there is a reasonable basis to believe that these terms or applicable law have been violated. These terms do not remove rights that users have under applicable law.");
+                    "Use NexaStream lawfully and respectfully. Do not attempt to disrupt the application, bypass access controls, exploit vulnerabilities, access another person's account without permission, abuse community features, or use the service in a way that harms other users or infrastructure.\n\nWe may modify, suspend or discontinue features for maintenance, security, technical or operational reasons. Access may be restricted when there is a reasonable basis to believe that these terms or applicable law have been violated. These terms do not remove rights that users have under applicable law.");
             addSection(page, "05", "THIRD-PARTY SERVICES",
-                    "The application may interact with external APIs, websites, media providers, hosting platforms and other services. Those services are not controlled by Anibu. Their content, uptime, security and policies are their own responsibility. A link or integration does not mean that Anibu endorses every statement or item available through that service.");
+                    "The application may interact with external APIs, websites, media providers, hosting platforms and other services. Those services are not controlled by NexaStream. Their content, uptime, security and policies are their own responsibility. A link or integration does not mean that NexaStream endorses every statement or item available through that service.");
             addSection(page, "06", "CONTACT & REQUESTS",
                     "For general support, privacy questions, copyright complaints or other legal notices, contact the developer using the email below. Please describe the issue clearly and include relevant links or screenshots where appropriate. We may need additional information to verify a request.");
         }
@@ -199,14 +203,14 @@ final class LegalScreen extends Screen {
         contact.addView(email, ep);
         email.setOnClickListener(v -> {
             Intent intent = new Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:retantan908@gmail.com"));
-            intent.putExtra(Intent.EXTRA_SUBJECT, mode == CREDIT ? "Anibu feedback" : "Anibu support / legal request");
+            intent.putExtra(Intent.EXTRA_SUBJECT, mode == CREDIT ? "NexaStream feedback" : "NexaStream support / legal request");
             try { act.startActivity(intent); } catch (Exception e) { Ui.toast(act, "Tidak ada aplikasi email yang tersedia."); }
         });
         LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, -2);
         cp.topMargin = Ui.dp(14);
         page.addView(contact, cp);
 
-        TextView footer = Ui.text(act, "ANIBU  •  DEVELOPED BY REPAN\n© 2026 ANIBU. ALL RIGHTS RESERVED.\nLAST UPDATED: 15 DECEMBER 2026", 10, Ui.MUTED, true);
+        TextView footer = Ui.text(act, "NEXASTREAM  •  DEVELOPED BY REPAN\n© 2026 NEXASTREAM. ALL RIGHTS RESERVED.\nLAST UPDATED: 15 DECEMBER 2026", 10, Ui.MUTED, true);
         footer.setGravity(Gravity.CENTER);
         footer.setPadding(0, Ui.dp(20), 0, 0);
         page.addView(footer);

@@ -1,4 +1,4 @@
-// Anibu Fish: ikan (sprite, rarity, berat), rod, toko, hotbar, pertarungan tarik
+// NexaFish: ikan (sprite, rarity, berat), rod, toko, hotbar, pertarungan tarik
 window.FX=(()=>{
 'use strict';
 const $=id=>document.getElementById(id), G=()=>window.G, M=window.META||{hero:{},fish:{},rods:{}};
@@ -118,8 +118,8 @@ const host=document.createElement('div');host.id='shopModal';host.innerHTML='<di
 $('shopX').onclick=()=>host.style.display='none';host.addEventListener('pointerdown',e=>{if(e.target===host)host.style.display='none';});
 let tab='jual',sel=new Set(),rodSel='carbon',tabs=[];
 function head(){const s=st();$('shopGems').textContent=num(s.gems||0);$('shopCoins').textContent=num(s.coins||0);}
-function open(t,list){tab=t;tabs=list||[['jual','🐟 Jual Ikan'],['rod','🎣 Toko Rod'],['tukar','💱 Tukar 💎']];if(!list&&st().staff)tabs=tabs.concat([['panel','⚙ AnibuFish']]);host.style.display='flex';draw();}
-function draw(){head();$('shopTtl').textContent=({jual:'Toko Ikan',rod:'Toko Rod',tukar:'Tukar Diamond',tas:'Tas Ikan',idx:'Indeks Ikan',panel:'Panel AnibuFish'})[tab];
+function open(t,list){tab=t;tabs=list||[['jual','🐟 Jual Ikan'],['rod','🎣 Toko Rod'],['tukar','💱 Tukar 💎']];if(!list&&st().staff)tabs=tabs.concat([['panel','⚙ NexaFish']]);host.style.display='flex';draw();}
+function draw(){head();$('shopTtl').textContent=({jual:'Toko Ikan',rod:'Toko Rod',tukar:'Tukar Diamond',tas:'Tas Ikan',idx:'Indeks Ikan',panel:'Panel NexaFish'})[tab];
  const tb=$('shopTabs');tb.innerHTML='';tabs.forEach(([id,label])=>{const b=document.createElement('button');b.className='tab'+(id===tab?' on':'');b.textContent=label;b.onclick=()=>{tab=id;draw();};tb.appendChild(b);});
  const body=$('shopBody');body.innerHTML='';({jual:viewSell,rod:viewRod,tukar:viewExchange,tas:viewBag,idx:viewIndex,panel:viewPanel})[tab](body);}
 function sorted(){return st().fish.slice().sort((a,b)=>(b.tier||0)-(a.tier||0)||kgOf(b)-kgOf(a));}
@@ -145,7 +145,7 @@ function viewRod(body){const s=st();const wrap=document.createElement('div');con
  else{b.textContent='Beli 💎 '+num(r.price);b.onclick=async()=>{b.disabled=true;try{const x=await G().api('/fish/shop/buy','POST',{rod:r.id});syncFx(x.fx);G().toast('Rod '+r.name+' dibeli dan dipakai!');}catch(e){G().toast(e.message);}hotbar();draw();};}
  d.appendChild(b);wrap.appendChild(d);body.appendChild(wrap);}
 function viewExchange(body){const s=st(),rate=s.rate||2,g=s.gems||0;
- body.innerHTML='<p style="font-weight:800;font-size:15px">Tukar diamond jadi koin Anibu.<br><small>1 💎 = '+rate+' 🪙 · minimal 10 💎</small></p>';
+ body.innerHTML='<p style="font-weight:800;font-size:15px">Tukar diamond jadi koin Nexa.<br><small>1 💎 = '+rate+' 🪙 · minimal 10 💎</small></p>';
  const inp=document.createElement('input');inp.type='number';inp.min='10';inp.value=String(Math.min(g,100));const out=document.createElement('div');out.style.cssText='font-weight:900;font-size:16px;margin:8px 0';const chips=document.createElement('div');chips.className='foot';
  const upd=()=>{const n=Math.floor(Number(inp.value)||0);out.textContent='= '+num(n*rate)+' 🪙';};
  [10,100,1000,'Semua'].forEach(v=>{const c=document.createElement('button');c.className='btn alt';c.textContent=v;c.onclick=()=>{inp.value=v==='Semua'?g:v;upd();};chips.appendChild(c);});

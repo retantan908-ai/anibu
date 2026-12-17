@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** Talks to the Anibu server (the Node app that runs on Pterodactyl). Token + address are kept on the phone. */
+/** Talks to the NexaStream server (the Node app that runs on Pterodactyl). Token + address are kept on the phone. */
 final class Net {
     /** Put your server here before building (e.g. "http://123.45.67.89:25565"); users can also change it in the app. */
     static final String DEFAULT_BASE = "http://node-free-sgp-2.hostkita.xyz:20026";

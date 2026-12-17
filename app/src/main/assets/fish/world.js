@@ -1,5 +1,5 @@
 'use strict';
-// Anibu Fish world: tile map, rivers/ponds, bridges, objects and animals drawn from world.png (the supplied sprite sheet).
+// NexaFish world: tile map, rivers/ponds, bridges, objects and animals drawn from world.png (the supplied sprite sheet).
 (function(){
 const R={"board":[34,21,194,207],"shop":[271,14,182,218],"cave":[486,14,295,230],"dock":[803,44,222,203],"bridge":[1035,35,252,214],"portal":[1311,32,210,204],"sign":[30,276,132,137],"lamp":[219,280,48,133],"banner":[560,273,79,140],"ropefence":[312,305,216,93],"chest":[710,304,115,102],"crate":[872,325,95,73],"barrel":[1012,308,94,105],"tub":[1150,335,92,78],"lanternpost":[1286,292,87,121],"rocks":[1425,325,91,73],"oak":[24,427,203,210],"pine":[258,427,141,201],"pine2":[435,428,141,200],"round":[604,451,154,174],"apple":[788,478,132,146],"bush":[948,505,106,101],"flower":[1080,531,66,70],"grass":[1173,520,78,77],"pebbles":[1277,540,79,57],"bigrock":[1379,496,144,112],"pond":[11,665,272,139],"sand":[330,677,84,102],"grassT":[465,680,95,95],"shore":[596,663,139,136],"dirt":[775,677,59,108],"plank":[892,678,55,100],"stone":[1002,678,91,99],"ropepost":[1130,674,108,105],"fence":[1268,676,126,103],"pawsign":[1424,663,91,119],"portalglow":[23,821,192,169],"duck":[253,863,92,94],"chicken":[402,857,95,97],"flower2":[534,875,71,76],"tuna":[634,880,103,62],"crab":[766,873,107,77],"snail":[905,876,85,69],"turtle":[1020,874,103,73],"clown":[1146,881,94,59],"cattail":[1275,820,93,154],"banner2":[1416,804,100,173]};
 const T=64,W=4800,H=3840,GW=W/T,GH=H/T,SPAWN={x:2400,y:1960};
@@ -99,6 +99,27 @@ function stepAnimals(dt){for(const a of animals){a.t-=dt;
  if(a.t<=0){a.t=2+Math.random()*4;const ang=Math.random()*6.283,d=40+Math.random()*110;a.tx=a.x+Math.cos(ang)*d;a.ty=a.y+Math.sin(ang)*d;
   const ok=a.k==='duck'?isWater(a.tx,a.ty):(!isWater(a.tx,a.ty)&&!blocked(a.tx,a.ty));if(!ok){a.tx=a.x;a.ty=a.y;}}
  const dx=a.tx-a.x,dy=a.ty-a.y,l=Math.hypot(dx,dy);if(l>3){const sp=(a.k==='duck'?22:30)*dt,nx=a.x+dx/l*sp,ny=a.y+dy/l*sp;const ok=a.k==='duck'?isWater(nx,ny):!blocked(nx,ny);if(ok){a.x=nx;a.y=ny;if(Math.abs(dx)>2)a.f=dx<0?-1:1;}else a.t=0;}}}
+// ---- baked terrain (smooth water/shore/grass, no tiles)
+const TR=createTerrain({W,H,S:.4,riverA,riverB,riverC,HWA,HWB,HWC,ponds,spawn:SPAWN});
+let trDone=false,wCv=null,lCv=null,shim=null;
+function finishTerrain(){
+ const mk=a=>{const cv=document.createElement('canvas');cv.width=TR.LW;cv.height=TR.LH;cv.getContext('2d').putImageData(new ImageData(a,TR.LW,TR.LH),0,0);return cv;};
+ wCv=mk(TR.water);lCv=mk(TR.land);TR.release();
+ const cv=document.createElement('canvas');cv.width=cv.height=256;const g=cv.getContext('2d'),id=g.createImageData(256,256),k=6.2832/256;
+ for(let y=0;y<256;y++)for(let x=0;x<256;x++){const a=Math.sin(x*k*3+Math.sin(y*k*2)*1.6)*Math.sin(y*k*3+Math.sin(x*k*2)*1.6),v=Math.max(0,(a-.5)/.5),o=(y*256+x)*4;id.data[o]=255;id.data[o+1]=255;id.data[o+2]=255;id.data[o+3]=v*190;}
+ g.putImageData(id,0,0);shim=cv;trDone=true;}
+function drawTerrain(c,x0,y0,VW,VH,tick){
+ const S=TR.S;let sx=x0*S,sy=y0*S,sw=VW*S,sh=VH*S,dx=x0,dy=y0,dw=VW,dh=VH;
+ if(sx<0){const cut=-sx;sx=0;sw-=cut;dx+=cut/S;dw-=cut/S;}if(sy<0){const cut=-sy;sy=0;sh-=cut;dy+=cut/S;dh-=cut/S;}
+ if(sx+sw>TR.LW){const cut=sx+sw-TR.LW;sw-=cut;dw-=cut/S;}if(sy+sh>TR.LH){const cut=sy+sh-TR.LH;sh-=cut;dh-=cut/S;}
+ if(sw<=0||sh<=0)return;
+ c.drawImage(wCv,sx,sy,sw,sh,dx,dy,dw,dh);
+ c.save();c.beginPath();c.rect(dx,dy,dw,dh);c.clip();c.globalCompositeOperation='screen';
+ const pat=c.createPattern(shim,'repeat');c.fillStyle=pat;
+ const layer=(sc,ox,oy,al)=>{c.save();c.globalAlpha=al;c.translate(ox,oy);c.scale(sc,sc);c.fillRect((dx-ox)/sc,(dy-oy)/sc,dw/sc,dh/sc);c.restore();};
+ layer(1.6,tick*22,tick*11,.34);layer(2.4,-tick*15,tick*19,.22);
+ c.restore();
+ c.drawImage(lCv,sx,sy,sw,sh,dx,dy,dw,dh);}
 // ---- rendering
 const sprite=(c,k,x,y,w,h,flip)=>{const r=R[k];if(flip){c.save();c.translate(x,0);c.scale(-1,1);c.drawImage(img,r[0],r[1],r[2],r[3],-w/2,y-h,w,h);c.restore();}else c.drawImage(img,r[0],r[1],r[2],r[3],x-w/2,y-h,w,h);};
 const lastPos=new Map();
@@ -107,18 +128,14 @@ function render(c,VW,VH,cam,tick,o){
  stepAnimals(.016);
  const x0=Math.round(cam.x-VW/2),y0=Math.round(cam.y-VH/2);
  c.fillStyle='#2d86c4';c.fillRect(0,0,VW,VH);
- c.save();c.translate(-x0,-y0);c.imageSmoothingEnabled=true;
+ c.save();c.translate(-x0,-y0);c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';
+ if(!trDone&&TR.bake(9))finishTerrain();
+ if(trDone)drawTerrain(c,x0,y0,VW,VH,tick);else{c.fillStyle='#6aa84f';c.fillRect(x0,y0,VW,VH);}
+ // wooden bridges (only the planks are tiles) with a soft shadow on the water
+ for(const b of bridges){if(b.x+b.w<x0||b.x>x0+VW||b.y+b.h<y0||b.y>y0+VH)continue;c.fillStyle='rgba(0,40,70,.22)';c.fillRect(b.x+8,b.y+12,b.w,b.h);}
  const tx0=Math.max(0,Math.floor(x0/T)),ty0=Math.max(0,Math.floor(y0/T)),tx1=Math.min(GW-1,Math.floor((x0+VW)/T)),ty1=Math.min(GH-1,Math.floor((y0+VH)/T));
  for(let ty=ty0;ty<=ty1;ty++)for(let tx=tx0;tx<=tx1;tx++){
-  const t=grid[ty*GW+tx],X=tx*T,Y=ty*T;
-  if(t===1){c.fillStyle=((tx+ty)&1)?'#2f8bc9':'#2b82c0';c.fillRect(X,Y,T,T);
-   c.fillStyle='rgba(255,255,255,.16)';const ph=tick*1.3+tx*.9+ty*.7;c.fillRect(X+10+Math.sin(ph)*8,Y+16,22,2);c.fillRect(X+28+Math.cos(ph*.8)*8,Y+44,18,2);
-   const land=[[0,-1],[0,1],[-1,0],[1,0]].map(d=>{const n=tt(tx+d[0],ty+d[1]);return n!==1&&n!==5;});
-   c.fillStyle='rgba(225,247,255,.75)';const wv=Math.sin(tick*2+tx+ty)*1.5;
-   if(land[0])c.fillRect(X,Y,T,5+wv);if(land[1])c.fillRect(X,Y+T-5-wv,T,5+wv);if(land[2])c.fillRect(X,Y,5+wv,T);if(land[3])c.fillRect(X+T-5-wv,Y,5+wv,T);}
-  else{const key=t===2?'stone':t===3?'dirt':t===4?'sand':t===5?'plank':'grassT',r=R[key];
-   c.drawImage(img,r[0],r[1],r[2],r[3],X,Y,T+1,T+1);
-   if(t===0&&((tx*7+ty*13)%5===0)){c.fillStyle='rgba(0,50,0,.07)';c.fillRect(X,Y,T,T);}}}
+  if(grid[ty*GW+tx]!==5)continue;const r=R.plank;c.drawImage(img,r[0],r[1],r[2],r[3],tx*T,ty*T,T+1,T+1);}
  // bridge rails
  for(const b of bridges){if(b.x+b.w<x0||b.x>x0+VW||b.y+b.h<y0||b.y>y0+VH)continue;
   const pts=b.v?[[b.x+6,b.y+10],[b.x+b.w-6,b.y+10],[b.x+6,b.y+b.h-6],[b.x+b.w-6,b.y+b.h-6]]:[[b.x+10,b.y+4],[b.x+b.w-10,b.y+4],[b.x+10,b.y+b.h+4],[b.x+b.w-10,b.y+b.h+4]];

@@ -27,9 +27,9 @@ import java.util.HashSet;
 final class HomeScreen extends Screen {
     // eyebrow, title, subtitle, button, action
     private static final String[][] SLIDES = {
-            {"Welcome to", "ANIBU", "Your Ultimate Anime Hub", "Explore Now", "explore"},
+            {"Welcome to", "NEXASTREAM", "Your Ultimate Anime Hub", "Explore Now", "explore"},
             {"Lagi ramai", "Trending Anime", "Anime paling banyak ditonton", "Lihat Anime", "explore"},
-            {"Komunitas", "Clan Anibu", "Gabung, bersaing, dan naik peringkat", "Lihat Clan", "clans"},
+            {"Komunitas", "Clan NexaStream", "Gabung, bersaing, dan naik peringkat", "Lihat Clan", "clans"},
             {"Ngobrol", "Global Chat", "Diskusi anime bareng pengguna lain", "Buka Chat", "chat"},
             {"Koleksi", "Collection Point", "Kumpulkan poin dari aktivitasmu", "Profil Saya", "profile"},
             {"Streaming", "Nonton Sekarang", "Pilih anime, pilih server, langsung putar", "Mulai", "explore"}
@@ -117,7 +117,7 @@ final class HomeScreen extends Screen {
         FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(dp(24), dp(20), Gravity.TOP | Gravity.START);
         cp.leftMargin = dp(38);
         logo.addView(crown, cp);
-        TextView brand = t("ANIBU", 31, Color.WHITE, true);
+        TextView brand = t("NEXASTREAM", 24, Color.WHITE, true);
         brand.setTypeface(Typeface.create("sans-serif-black", Typeface.ITALIC));
         brand.setLetterSpacing(0.02f);
         Ui.gradientText(brand, 120, 0xFFFFFFFF, 0xFF979797);
@@ -220,7 +220,7 @@ final class HomeScreen extends Screen {
 
         LinearLayout nameRow = new LinearLayout(act);
         nameRow.setGravity(Gravity.CENTER_VERTICAL);
-        TextView name = t(in ? p.username : "Tamu Anibu", 22, Color.WHITE, true);
+        TextView name = t(in ? p.username : "Tamu NexaStream", 22, Color.WHITE, true);
         name.setSingleLine(true);
         name.setEllipsize(TextUtils.TruncateAt.END);
         nameRow.addView(name, new LinearLayout.LayoutParams(-2, -2));
@@ -382,7 +382,7 @@ final class HomeScreen extends Screen {
             bannerText.addView(t("Welcome to", 18, Color.WHITE, true));
             LinearLayout row = new LinearLayout(act);
             row.setGravity(Gravity.TOP);
-            TextView brand = t("ANIBU", 40, Color.WHITE, true);
+            TextView brand = t("NEXASTREAM", 32, Color.WHITE, true);
             brand.setTypeface(Typeface.create("sans-serif-black", Typeface.ITALIC));
             Ui.gradientText(brand, 150, 0xFF8B8B8B, 0xFF4A4A4A);
             row.addView(brand);
@@ -446,7 +446,7 @@ final class HomeScreen extends Screen {
         tx.setOrientation(LinearLayout.VERTICAL);
         tx.setPadding(dp(13), 0, dp(8), 0);
         tx.addView(t("Global Chat", 17, Color.WHITE, true));
-        tx.addView(t("Ngobrol dengan semua pengguna Anibu", 12, 0xFFCCCCCC, false));
+        tx.addView(t("Ngobrol dengan semua pengguna NexaStream", 12, 0xFFCCCCCC, false));
         card.addView(tx, new LinearLayout.LayoutParams(0, -2, 1));
         int unreadChat = Session.loggedIn() ? ChatRepo.unread(act) : 0;
         if (unreadChat > 0) {

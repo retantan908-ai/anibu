@@ -147,6 +147,16 @@ final class ExploreScreen extends Screen {
                     new Runnable() { @Override public void run() { appendPage(); } });
             more.setTag("more");
             listHost.addView(more);
+        } else if (!Catalog.moreExhausted) {
+            final TextView more = Rows.softButton(act, Catalog.moreLoading ? "Mengambil anime lainnya…" : "Cari anime lainnya", null);
+            more.setTag("more");
+            more.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    more.setText("Mengambil anime lainnya…");
+                    Catalog.loadMore(new Runnable() { @Override public void run() { if (listHost != null) appendPage(); } });
+                }
+            });
+            listHost.addView(more);
         }
     }
 

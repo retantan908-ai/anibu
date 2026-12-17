@@ -3,7 +3,7 @@ package com.anibu.app;
 import android.graphics.Bitmap;
 import android.widget.ImageView;
 
-/** Images the Anibu server hosts under /files/ (market borders, badges, stickers). */
+/** Images the NexaStream server hosts under /files/ (market borders, badges, stickers). */
 final class Remote {
     private Remote() {}
 

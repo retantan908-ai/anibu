@@ -90,6 +90,13 @@ final class GenreScreen extends Screen {
                 shown[0] = end;
                 moreHost.removeAllViews();
                 if (end < res.size()) moreHost.addView(Rows.softButton(act, "Tampilkan lebih (" + (res.size() - end) + " lagi)", showMore[0]));
+                else if (!Catalog.moreExhausted) {
+                    final TextView more = Rows.softButton(act, "Cari anime lain di kategori ini", null);
+                    more.setOnClickListener(new View.OnClickListener() {
+                        @Override public void onClick(View v) { more.setText("Mengambil anime lainnya…"); Catalog.loadMore(null); }
+                    });
+                    moreHost.addView(more);
+                }
             }
         };
         showMore[0].run();

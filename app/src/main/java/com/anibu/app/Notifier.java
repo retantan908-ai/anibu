@@ -38,6 +38,7 @@ final class Notifier {
 
     static void poll(final Activity a) {
         if (!Session.loggedIn() || !Net.hasBase()) return;
+        ClanUnread.check(a.getApplicationContext(), null);
         Net.get("/notifs", (res, err) -> {
             if (res == null || a.isFinishing()) return;
             JSONArray items = res.optJSONArray("items");
@@ -57,7 +58,7 @@ final class Notifier {
     private static void system(Activity a, JSONObject n) {
         try {
             NotificationManager nm = (NotificationManager) a.getSystemService(Context.NOTIFICATION_SERVICE);
-            if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new NotificationChannel("anibu", "Anibu", NotificationManager.IMPORTANCE_HIGH));
+            if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new NotificationChannel("anibu", "NexaStream", NotificationManager.IMPORTANCE_HIGH));
             Intent open = new Intent(a, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
             PendingIntent pi = PendingIntent.getActivity(a, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0));
             Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(a, "anibu") : new Notification.Builder(a);

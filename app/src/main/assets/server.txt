@@ -1,2 +1,2 @@
-# Alamat server pusat Anibu. Anggota tidak perlu mengisi alamat server secara manual.
+# Alamat server pusat NexaStream. Anggota tidak perlu mengisi alamat server secara manual.
 http://node-free-sgp-2.hostkita.xyz:20026

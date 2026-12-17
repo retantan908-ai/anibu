@@ -110,7 +110,7 @@ public class AdminActivity extends Activity {
             @Override public void run() {
                 body.removeAllViews();
                 role = Session.role;
-                if (role.isEmpty()) { info("Akun ini bukan staf Anibu."); return; }
+                if (role.isEmpty()) { info("Akun ini bukan staf NexaStream."); return; }
                 checkDevice();
             }
         });
@@ -517,7 +517,7 @@ public class AdminActivity extends Activity {
             String[][] nums = {{"minCoins", "Anicoin per menit nonton"}, {"minExp", "EXP per menit nonton"}, {"dayCoinCap", "Batas Anicoin nonton per hari"},
                     {"dayExpCap", "Batas EXP nonton per hari"}, {"dailyCoins", "Anicoin absen harian"}, {"clanPrice", "Harga membuat clan (Anicoin)"}, {"clanRenamePrice", "Harga ganti nama / tag clan (Anicoin)"}, {"backupHours", "Backup otomatis tiap berapa jam"},
                     {"premiumPrice", "Donasi minimal untuk Premium 30 hari (Rp)"},
-                    {"gaTax", "Giveaway: pajak admin (%)"}, {"gaPremiumDayPrice", "Giveaway: harga 1 hari premium (Anicoin)"}, {"gaMaxWinners", "Giveaway: maksimal pemenang"}, {"gaMinutes", "Giveaway: durasi (menit)"}, {"voiceMax", "Voice/Nobar: maksimal orang per room"}};
+                    {"gaTax", "Giveaway: pajak admin (%)"}, {"gaPremiumDayPrice", "Giveaway: harga 1 hari premium (Anicoin)"}, {"gaMaxWinners", "Giveaway: maksimal pemenang"}, {"gaExpPerPremiumDay", "Giveaway: EXP pembuat per 1 hari premium"}, {"gaCoinsPerExp", "Giveaway: koin yang dibagikan per 1 EXP pembuat"}, {"gaExpDailyCap", "Giveaway: batas EXP pembuat per hari"}, {"gaMinutes", "Giveaway: durasi (menit)"}, {"voiceMax", "Voice/Nobar: maksimal orang per room"}};
             for (final String[] t : nums) {
                 LinearLayout c = card();
                 c.addView(Ui.text(this, t[1], 13, Color.WHITE, true));

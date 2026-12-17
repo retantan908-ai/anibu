@@ -34,7 +34,7 @@ final class ChatScreen extends Screen {
 
     ChatScreen(MainActivity a) { super(a); }
 
-    private final Runnable onChat = new Runnable() { @Override public void run() { renderList(); } };
+    private final Runnable onChat = new Runnable() { @Override public void run() { renderList(); ClanUnread.check(act, new Runnable() { @Override public void run() { renderClanBar(); } }); } };
     private final Runnable onSession = new Runnable() {
         @Override public void run() { renderInput(); renderList(); }
     };
@@ -42,7 +42,14 @@ final class ChatScreen extends Screen {
     @Override View create() {
         LinearLayout col = new LinearLayout(act);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.addView(Rows.topBar(act, "Global Chat", false));
+        LinearLayout topBar = Rows.topBar(act, "Global Chat", false);
+        onlineView = Ui.text(act, "", 12.5f, 0xFFE0E0E0, true);
+        onlineView.setGravity(Gravity.CENTER);
+        onlineView.setPadding(Ui.dp(10), Ui.dp(5), Ui.dp(10), Ui.dp(5));
+        onlineView.setBackground(Ui.round(0x66383838, 14, 1, 0x886F6F6F));
+        onlineView.setVisibility(View.GONE);
+        topBar.addView(onlineView, new LinearLayout.LayoutParams(-2, -2));
+        col.addView(topBar);
         pinBar = new LinearLayout(act);
         pinBar.setPadding(Ui.dp(12), Ui.dp(8), Ui.dp(12), Ui.dp(8));
         pinBar.setBackground(Ui.glass(6, false));
@@ -153,6 +160,7 @@ final class ChatScreen extends Screen {
         animeSuggestions.setBackground(Ui.round(0xEE1F1F1F, 14, 1, 0x66595959));
         animeSuggestions.setVisibility(View.GONE);
         inputHost.addView(animeSuggestions, new LinearLayout.LayoutParams(-1, -2));
+        inputHost.addView(MentionSuggest.attach(act, input), new LinearLayout.LayoutParams(-1, -2));
         inputHost.addView(row);
         input.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
@@ -239,6 +247,15 @@ final class ChatScreen extends Screen {
         TextView t = Ui.text(act, tag.isEmpty() ? "Kamu belum punya clan — gabung yuk" : "Chat Clan [" + tag + "]", 13, Color.WHITE, true);
         t.setPadding(Ui.dp(8), 0, 0, 0);
         pill.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
+        if (ClanUnread.has) {
+            TextView nb = Ui.text(act, "BARU", 10.5f, Color.WHITE, true);
+            nb.setGravity(Gravity.CENTER);
+            nb.setPadding(Ui.dp(8), Ui.dp(2), Ui.dp(8), Ui.dp(2));
+            nb.setBackground(Ui.round(0xFFE53935, 10, 0, 0));
+            LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(-2, -2);
+            nl.rightMargin = Ui.dp(8);
+            pill.addView(nb, nl);
+        }
         pill.addView(new IconView(act, IconView.CHEVRON, 0xFFCCCCCC), new LinearLayout.LayoutParams(Ui.dp(18), Ui.dp(18)));
         pill.setOnClickListener(v -> act.push(tag.isEmpty() ? new ClansScreen(act) : new ClanChatScreen(act)));
         clanBar.addView(pill, new LinearLayout.LayoutParams(-1, -2));
@@ -262,6 +279,20 @@ final class ChatScreen extends Screen {
         }
     };
     private LinearLayout pinBar;
+    private TextView onlineView;
+    private final android.os.Handler onlineHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private boolean onlineOn;
+    private final Runnable onlineTick = new Runnable() {
+        @Override public void run() {
+            if (!onlineOn) return;
+            Net.get("/online", (res, err) -> {
+                if (res == null || onlineView == null) return;
+                onlineView.setText("● " + res.optInt("count") + " online");
+                onlineView.setVisibility(View.VISIBLE);
+            });
+            onlineHandler.postDelayed(this, 8000);
+        }
+    };
     private void loadPinned() {
         if (pinBar == null) return;
         Net.get("/chat/pinned", (res, err) -> {
@@ -331,6 +362,7 @@ final class ChatScreen extends Screen {
     }
 
     @Override void onShow() {
+        onlineOn = true; onlineHandler.removeCallbacks(onlineTick); onlineHandler.post(onlineTick);
         loadPinned();
         ChatRepo.listen(onChat);
         Session.listen(onSession);
@@ -341,6 +373,7 @@ final class ChatScreen extends Screen {
     }
 
     @Override void onHide() {
+        onlineOn = false; onlineHandler.removeCallbacks(onlineTick);
         ChatRepo.unlisten(onChat);
         Session.unlisten(onSession);
     }

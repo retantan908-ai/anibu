@@ -190,7 +190,7 @@ final class EditProfileScreen extends Screen {
         });
     }
 
-    /** The save did not get an answer: test whether the Anibu server answers at all. */
+    /** The save did not get an answer: test whether the NexaStream server answers at all. */
     private void diagnose() {
         Net.get("/health", (res, err) -> alert(err == null
                 ? "Server terjangkau tetapi penyimpanan lambat. Coba simpan lagi."

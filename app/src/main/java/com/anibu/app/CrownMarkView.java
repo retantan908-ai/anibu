@@ -7,7 +7,7 @@ import android.graphics.Path;
 import android.graphics.RectF;
 import android.view.View;
 
-/** Original Anibu crown mark, drawn in vector paths (no emoji or external asset). */
+/** Original NexaStream crown mark, drawn in vector paths (no emoji or external asset). */
 public final class CrownMarkView extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     public CrownMarkView(Context context) { super(context); setLayerType(View.LAYER_TYPE_SOFTWARE, null); }

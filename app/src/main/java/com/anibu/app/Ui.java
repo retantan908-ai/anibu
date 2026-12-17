@@ -24,15 +24,15 @@ import java.util.Locale;
 
 /** Small shared helpers: colours, dp, text, rounded backgrounds, insets. */
 final class Ui {
-    static final int BG = 0xFF050505;
-    static final int PANEL = 0xFF101010;
-    static final int PANEL_2 = 0xFF1C1C1C;
-    static final int PURPLE = 0xFFFFFFFF;
-    static final int PURPLE_DEEP = 0xFF3A3A3A;
-    static final int LAVENDER = 0xFFEDEDED;
-    static final int MUTED = 0xFFA6A6A6;
-    static final int GOLD = 0xFFFFFFFF;
-    static final int STROKE = 0xFFFFFFFF;
+    static int BG = 0xFF050505;
+    static int PANEL = 0xFF101010;
+    static int PANEL_2 = 0xFF1C1C1C;
+    static int PURPLE = 0xFFFFFFFF;
+    static int PURPLE_DEEP = 0xFF3A3A3A;
+    static int LAVENDER = 0xFFEDEDED;
+    static int MUTED = 0xFFA6A6A6;
+    static int GOLD = 0xFFFFFFFF;
+    static int STROKE = 0xFFFFFFFF;
 
     private Ui() {}
 
@@ -44,7 +44,7 @@ final class Ui {
         TextView t = new TextView(c);
         t.setText(s);
         t.setTextSize(sp);
-        t.setTextColor(color);
+        t.setTextColor(Theme.text(color));
         t.setIncludeFontPadding(false);
         if (bold) t.setTypeface(Typeface.create("sans-serif-black", Typeface.NORMAL));
         return t;
@@ -52,22 +52,30 @@ final class Ui {
 
     static GradientDrawable round(int fill, float radiusDp, float strokeDp, int stroke) {
         GradientDrawable d = new GradientDrawable();
-        d.setColor(fill);
-        d.setCornerRadius(dp(radiusDp * 0.5f));
-        if (strokeDp > 0) d.setStroke(Math.max(dp(1.6f), dp(strokeDp)), stroke);
+        d.setColor(Theme.fill(fill));
+        d.setCornerRadius(dp(Theme.blue ? radiusDp * 0.9f : radiusDp * 0.5f));
+        if (strokeDp > 0) d.setStroke(Theme.blue ? dp(1.3f) : Math.max(dp(1.6f), dp(strokeDp)), Theme.stroke(stroke));
         return d;
     }
 
     static GradientDrawable grad(int[] colors, GradientDrawable.Orientation o, float radiusDp,
                                  float strokeDp, int stroke) {
-        GradientDrawable d = new GradientDrawable(o, colors);
+        int[] cc = colors.clone();
+        for (int i = 0; i < cc.length; i++) cc[i] = Theme.fill(cc[i]);
+        GradientDrawable d = new GradientDrawable(o, cc);
         d.setCornerRadius(dp(radiusDp));
-        if (strokeDp > 0) d.setStroke(Math.max(1, dp(strokeDp)), stroke);
+        if (strokeDp > 0) d.setStroke(Theme.blue ? dp(1.3f) : Math.max(1, dp(strokeDp)), Theme.stroke(stroke));
         return d;
     }
 
     /** "Liquid glass": translucent dark base, soft light sheen from the top-left and a bright rim. */
     static android.graphics.drawable.Drawable glass(float radiusDp, boolean circle) {
+        if (Theme.blue) {
+            GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xE6143266, 0xE60A1B40});
+            if (circle) g.setShape(GradientDrawable.OVAL); else g.setCornerRadius(dp(Math.max(10, radiusDp * 1.6f)));
+            g.setStroke(dp(1.3f), 0xAA4A90E2);
+            return g;
+        }
         GradientDrawable shadow = new GradientDrawable();
         GradientDrawable panel = new GradientDrawable();
         shadow.setColor(0xFF3C3C3C);
@@ -93,8 +101,8 @@ final class Ui {
     static GradientDrawable circle(int fill, float strokeDp, int stroke) {
         GradientDrawable d = new GradientDrawable();
         d.setShape(GradientDrawable.OVAL);
-        d.setColor(fill);
-        if (strokeDp > 0) d.setStroke(Math.max(1, dp(strokeDp)), stroke);
+        d.setColor(Theme.fill(fill));
+        if (strokeDp > 0) d.setStroke(Theme.blue ? dp(1.3f) : Math.max(1, dp(strokeDp)), Theme.stroke(stroke));
         return d;
     }
 

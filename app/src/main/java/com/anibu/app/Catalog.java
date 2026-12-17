@@ -68,7 +68,7 @@ final class Catalog {
     static void enrich() {
         if (enriching || !loaded) return;
         final ArrayList<Anime> todo = new ArrayList<>();
-        for (Anime a : all) if (a.genres.isEmpty() && !a.genresTried && todo.size() < 150) todo.add(a);
+        for (Anime a : all) if (a.genres.isEmpty() && !a.genresTried && todo.size() < 400) todo.add(a);
         if (todo.isEmpty()) return;
         enriching = true;
         final int[] next = {0}, done = {0};
@@ -95,7 +95,7 @@ final class Catalog {
                         }
                         done[0]++;
                         if (done[0] % 8 == 0 || done[0] == todo.size()) { buildGenres(); fire(); }
-                        if (done[0] == todo.size()) enriching = false;
+                        if (done[0] == todo.size()) { enriching = false; enrich(); }
                         worker[0].run();
                     }
                 });
@@ -129,6 +129,48 @@ final class Catalog {
             });
         }
     }
+    // ---- keeps pulling more titles: deeper trending/ongoing pages, then a sweep of short searches
+    static boolean moreLoading, moreExhausted;
+    private static int nextPage = 4, nextTerm = 0;
+    private static final String[] TERMS = {"b", "c", "d", "g", "h", "l", "n", "r", "t", "w", "y", "z", "an", "ka", "ma", "sa", "ta", "na", "ha", "ra",
+            "yo", "ju", "sh", "ch", "re", "ai", "ou", "ni", "to", "ki", "ho", "mi", "su", "shi", "ko", "no", "fu", "mo", "se", "ba", "de", "da", "ke", "ro",
+            "he", "ne", "so", "the", "of", "no ", "wa", "ga", "ri", "ya", "yu", "ze", "ji", "po", "pa", "pi", "va", "fa", "ex", "lo", "li", "bo", "gi"};
+
+    static void loadMore(final Runnable done) {
+        if (!loaded || moreLoading || moreExhausted) { if (done != null) done.run(); return; }
+        moreLoading = true;
+        final ArrayList<String> paths = new ArrayList<>();
+        if (nextPage <= 30) {
+            for (int p = nextPage; p < nextPage + 3; p++) { paths.add("/api/trending?page=" + p); paths.add("/api/ongoing?page=" + p); }
+            nextPage += 3;
+        }
+        for (int k = 0; k < 8 && nextTerm < TERMS.length; k++, nextTerm++) {
+            try { paths.add("/api/search?q=" + java.net.URLEncoder.encode(TERMS[nextTerm], "UTF-8")); } catch (Exception ignored) { }
+        }
+        if (paths.isEmpty()) { moreExhausted = true; moreLoading = false; if (done != null) done.run(); return; }
+        final int[] pending = {paths.size()}, added = {0};
+        final HashSet<String> have = new HashSet<>();
+        for (Anime a : all) have.add(a.slug);
+        for (String p : paths) {
+            ApiClient.shared().get(p, 30 * 60 * 1000L, new ApiClient.JsonCallback() {
+                @Override public void onResult(JSONObject json, Exception e) {
+                    if (json != null) {
+                        ArrayList<Anime> more = new ArrayList<>();
+                        Anime.collect(json.opt("data") != null ? json.opt("data") : json, more, new HashSet<String>(), 0);
+                        for (Anime a : more) if (have.add(a.slug) && !hidden.contains(a.slug)) { all.add(a); added[0]++; }
+                    }
+                    if (--pending[0] > 0) return;
+                    moreLoading = false;
+                    if (added[0] == 0 && nextPage > 30 && nextTerm >= TERMS.length) moreExhausted = true;
+                    buildGenres();
+                    fire();
+                    enrich();
+                    if (done != null) done.run();
+                }
+            });
+        }
+    }
+
     static String error = "";
     private static final ArrayList<Runnable> listeners = new ArrayList<>();
     private static final HashMap<String, ArrayList<Runnable>> posterWaiters = new HashMap<>();
