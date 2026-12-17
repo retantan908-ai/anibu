@@ -15,22 +15,33 @@ final class Theme {
 
     /** Call as early as possible (before any view is built). */
     static void init(Context c) {
-        blue = prefs(c).getBoolean("themeBlue", false);
+        blue = prefs(c).getBoolean(key(c), false);
         applyPalette();
+    }
+
+    /** The choice is kept per account, so switching accounts brings back each account's own theme. */
+    private static String key(Context c) {
+        String uid = Session.me != null ? Session.me.uid : "";
+        if (uid == null || uid.isEmpty()) uid = prefs(c).getString("themeUid", "");
+        else prefs(c).edit().putString("themeUid", uid).apply();
+        return "themeBlue_" + uid;
     }
 
     static boolean allowed() { return Session.me != null && (Session.me.premium || Session.isStaff()); }
 
     static void set(Activity a, boolean on) {
         blue = on;
-        prefs(a).edit().putBoolean("themeBlue", on).apply();
+        prefs(a).edit().putBoolean(key(a), on).apply();
         applyPalette();
         a.recreate();
     }
 
     /** A free account that still has the blue theme saved (premium ran out) goes back to the default look. */
     static void enforce(Activity a) {
-        if (blue && Session.me != null && !allowed()) set(a, false);
+        if (Session.me == null) return;
+        boolean saved = prefs(a).getBoolean(key(a), false) && allowed();
+        if (saved != blue) { set(a, saved); }
+        else if (blue && !allowed()) set(a, false);
     }
 
     static void applyPalette() {

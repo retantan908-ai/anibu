@@ -150,6 +150,42 @@ final class Giveaway {
         wfp.topMargin = Ui.dp(6);
         p.addView(winners, wfp);
 
+        final TextView sum = Ui.text(act, "Memuat info biaya…", 12, ink(), true);
+        sum.setPadding(Ui.dp(10), Ui.dp(10), Ui.dp(10), Ui.dp(10));
+        sum.setBackground(Ui.round(0xFFF0F0F0, 8, 1.5f, ink()));
+        LinearLayout.LayoutParams sump = new LinearLayout.LayoutParams(-1, -2);
+        sump.topMargin = Ui.dp(12);
+        p.addView(sum, sump);
+        final double[] inf = {0, 0, 0, 0}; // tax%, coins, premium days, free(1)
+        final boolean[] loaded = {false};
+        final Runnable recalc = () -> {
+            if (!loaded[0]) return;
+            long a = 0, w = 0;
+            try { a = Long.parseLong(amount.getText().toString().trim()); } catch (Exception ignored) { }
+            try { w = Long.parseLong(winners.getText().toString().trim()); } catch (Exception ignored) { }
+            long cost = a * w, tax = (long) Math.ceil(cost * inf[0] / 100.0), total = cost + tax;
+            if (premium[0]) {
+                String t = inf[3] == 1 ? "GRATIS (role tertinggi)" : total + " hari";
+                sum.setText("Total biaya: " + t + "  (hadiah " + cost + " + pajak " + tax + ")\nPremium kamu: " + inf[2] + " hari"
+                        + (inf[3] == 1 ? "" : "\nSisa setelah giveaway: " + Math.round((inf[2] - total) * 10) / 10.0 + " hari"));
+            } else {
+                sum.setText("Total biaya: " + total + " koin  (hadiah " + cost + " + pajak " + tax + ")\nKoin kamu: " + (long) inf[1]
+                        + "\nSisa setelah giveaway: " + ((long) inf[1] - total) + " koin");
+            }
+        };
+        android.text.TextWatcher tw = new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s1, int a, int b, int c) { }
+            @Override public void onTextChanged(CharSequence s1, int a, int b, int c) { }
+            @Override public void afterTextChanged(android.text.Editable e) { recalc.run(); }
+        };
+        amount.addTextChangedListener(tw);
+        winners.addTextChangedListener(tw);
+        Net.get("/giveaways/info", (r, e) -> {
+            if (r == null) { sum.setText("Info biaya tidak tersedia. Update server."); return; }
+            inf[0] = r.optDouble("tax"); inf[1] = r.optDouble("coins"); inf[2] = r.optDouble("premiumDays"); inf[3] = r.optBoolean("free") ? 1 : 0;
+            loaded[0] = true; recalc.run();
+        });
+
         TextView note = Ui.text(act,
                 "INFO KOMIK: Giveaway koin memotong koinmu, giveaway Premium memotong SISA PREMIUM-mu (hari). Pajak juga dari pembuat. Hadiah diberikan kepada yang tercepat menekan AMBIL. Sisa hadiah dikembalikan saat waktu habis. Notifikasi dikirim untuk 5.000+ koin atau 100+ hari Premium.",
                 11, ink(), false);
@@ -178,12 +214,14 @@ final class Giveaway {
             styleToggle(coin, true);
             styleToggle(prem, false);
             amount.setHint("Jumlah koin");
+            recalc.run();
         });
         prem.setOnClickListener(v -> {
             premium[0] = true;
             styleToggle(coin, false);
             styleToggle(prem, true);
             amount.setHint("Jumlah hari Premium");
+            recalc.run();
         });
         cancel.setOnClickListener(v -> d.dismiss());
         submit.setOnClickListener(v -> {
