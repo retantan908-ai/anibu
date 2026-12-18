@@ -92,6 +92,7 @@ public class MainActivity extends Activity {
         Catalog.restore(getApplicationContext());
         Catalog.load(false);
         Catalog.loadHidden();
+        Catalog.loadCustom();
         showTab("home");
         if (!Net.hasBase()) handler.postDelayed(new Runnable() {
             @Override public void run() { ServerDialog.show(MainActivity.this, null); }
@@ -377,6 +378,7 @@ public class MainActivity extends Activity {
         items.add(new Object[]{IconView.CHAT, "Pesan", "Chat pribadi", "dm"});
         items.add(new Object[]{IconView.PLAY, "Film", "Populer & tempat nonton", "film"});
         items.add(new Object[]{IconView.STAR, "NexaFish", "Mini game memancing", "fish"});
+        items.add(new Object[]{IconView.STAR, "NexaKingdom", "Bangun desa jadi kerajaan", "kingdom"});
         if (Session.isStaff()) items.add(new Object[]{IconView.SHIELD, "Admin Panel", "Khusus staf", "admin"});
 
         LinearLayout row = null;
@@ -447,6 +449,7 @@ public class MainActivity extends Activity {
                 else if ("notif".equals(action)) push(new AnnouncementsScreen(MainActivity.this));
                 else if ("admin".equals(action)) startActivity(new Intent(MainActivity.this, AdminActivity.class));
                 else if ("film".equals(action)) push(new FilmScreen(MainActivity.this));
+                else if ("kingdom".equals(action)) startActivity(new Intent(MainActivity.this, KingdomGameActivity.class));
                 else if ("fish".equals(action)) startActivity(new Intent(MainActivity.this, FishGameActivity.class));
                 else Ui.toast(MainActivity.this, "Fitur ini segera hadir.");
             }

@@ -109,12 +109,5 @@ final class FilmDetailScreen extends Screen {
         } else {
             b.addView(Rows.note(act, "Trailer film ini belum tersedia."));
         }
-        Rows.gap(b, 6);
-        b.addView(Rows.softButton(act, "Cari tempat nonton (JustWatch)", () -> {
-            try { act.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.justwatch.com/id/pencarian?q=" + Uri.encode(ft)))); }
-            catch (Exception e) { Ui.toast(act, "Tidak bisa membuka link."); }
-        }));
-        Rows.gap(b, 6);
-        b.addView(Ui.text(act, "Film lengkap diputar di layanan resminya, bukan di dalam NexaStream.", 11.5f, Ui.MUTED, false));
     }
 }

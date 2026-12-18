@@ -1246,15 +1246,21 @@ async function fmCached(pathq, ttl) {
 const fmPoster = (id, p) => (typeof p === 'string' && /^https?:\/\//.test(p) ? p : 'https://' + FMDB.host + '/photo/' + id + '?w=300');
 const fmArr = (x) => (Array.isArray(x) ? x : x ? [x] : []);
 const fmBasic = new Map();   // id -> basic info seen in search results, used when the detail endpoint is down
-async function imdbSuggest(term) {   // IMDb's public suggestion feed: titles, years and posters only
-  const t = term.toLowerCase().replace(/[^a-z0-9 ]/g, '').trim(); if (!t) return [];
+async function imdbSuggest(term) {   // IMDb's public suggestion feed (8 per query, so a few variations are merged)
+  const base = term.toLowerCase().replace(/[^a-z0-9 ]/g, '').trim(); if (!base) return [];
+  const seen = new Set(), out = [];
+  const lists = await Promise.all([base, base + ' the', base + ' 2', base + ' movie', base + ' man'].map((t) => imdbSuggestOne(t).catch(() => [])));
+  lists.forEach((l) => l.forEach((x) => { if (!seen.has(x.id)) { seen.add(x.id); out.push(x); } }));
+  return out;
+}
+async function imdbSuggestOne(t) {
   const hit = fmMem.get('sg:' + t); if (hit && now() - hit.t < 3600000) return hit.v;
   const j = await new Promise((resolve, reject) => {
     const rq = require('https').request({ host: 'v3.sg.media-imdb.com', path: '/suggestion/' + t[0] + '/' + encodeURIComponent(t) + '.json', headers: { 'User-Agent': 'Mozilla/5.0' } }, (r) => {
       let d = ''; r.on('data', (c) => { d += c; }); r.on('end', () => { try { resolve(JSON.parse(d)); } catch (e) { reject(new Error('bad')); } });
     }); rq.on('error', reject); rq.setTimeout(10000, () => rq.destroy(new Error('slow'))); rq.end();
   });
-  const v = fmArr(j.d).filter((x) => /^tt\d{5,10}$/.test(x.id || '') && (!x.qid || x.qid === 'movie' || x.qid === 'tvMovie' || x.qid === 'short')).map((x) => ({ id: x.id, title: String(x.l || ''), year: Number(x.y) || 0, poster: (x.i && x.i.imageUrl) || '' })).filter((x) => x.title);
+  const v = fmArr(j.d).filter((x) => /^tt\d{5,10}$/.test(x.id || '') && (!x.qid || x.qid === 'movie' || x.qid === 'tvMovie' || x.qid === 'video')).map((x) => ({ id: x.id, title: String(x.l || ''), year: Number(x.y) || 0, poster: (x.i && x.i.imageUrl) || '' })).filter((x) => x.title);
   fmMem.set('sg:' + t, { t: now(), v }); return v;
 }
 route('GET', '/films', async (req, p, b, q) => {

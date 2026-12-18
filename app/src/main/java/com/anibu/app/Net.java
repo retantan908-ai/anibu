@@ -217,6 +217,60 @@ final class Net {
         });
     }
 
+    interface Prog { void on(long sent, long total); }
+
+    /** Streams a local file (video or poster) to the admin upload route; the server returns its /media url. */
+    static void uploadFile(final android.content.Context ctx, final android.net.Uri uri, final String kind, final Prog prog, final Cb cb) {
+        if (base.isEmpty()) { cb.on(null, "Alamat server belum diisi."); return; }
+        new Thread(() -> {
+            HttpURLConnection c = null; JSONObject res = null; String err = null;
+            try {
+                android.content.ContentResolver cr = ctx.getContentResolver();
+                String name = "", mime = cr.getType(uri) == null ? "" : cr.getType(uri);
+                long total = -1;
+                try (android.database.Cursor q = cr.query(uri, null, null, null, null)) {
+                    if (q != null && q.moveToFirst()) {
+                        int ni = q.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME), si = q.getColumnIndex(android.provider.OpenableColumns.SIZE);
+                        if (ni >= 0) name = q.getString(ni) == null ? "" : q.getString(ni);
+                        if (si >= 0 && !q.isNull(si)) total = q.getLong(si);
+                    }
+                } catch (Exception ignored) { }
+                String ext = name.contains(".") ? name.substring(name.lastIndexOf('.') + 1).toLowerCase() : "";
+                if (ext.isEmpty() || ext.length() > 5) ext = mime.contains("webm") ? "webm" : mime.contains("png") ? "png" : mime.contains("webp") ? "webp" : mime.startsWith("image") ? "jpg" : "mp4";
+                c = (HttpURLConnection) new URL(base + "/admin/upload?kind=" + kind + "&ext=" + ext).openConnection();
+                c.setRequestMethod("POST");
+                c.setConnectTimeout(15000);
+                c.setReadTimeout(180000);
+                c.setDoOutput(true);
+                c.setChunkedStreamingMode(64 * 1024);
+                c.setRequestProperty("Content-Type", "application/octet-stream");
+                c.setRequestProperty("Accept", "application/json");
+                if (!token.isEmpty()) c.setRequestProperty("Authorization", "Bearer " + token);
+                c.setRequestProperty("X-Device", sp.getString("device", ""));
+                if (!hw.isEmpty()) c.setRequestProperty("X-Hw", hw);
+                long sent = 0, lastTick = 0;
+                try (InputStream in = cr.openInputStream(uri); OutputStream os = c.getOutputStream()) {
+                    byte[] buf = new byte[64 * 1024]; int n;
+                    while (in != null && (n = in.read(buf)) != -1) {
+                        os.write(buf, 0, n); sent += n;
+                        if (prog != null && sent - lastTick >= 512 * 1024) { lastTick = sent; final long s2 = sent, t2 = total; main.post(() -> prog.on(s2, t2)); }
+                    }
+                }
+                int code = c.getResponseCode();
+                InputStream rin = code >= 400 ? c.getErrorStream() : c.getInputStream();
+                String text = rin == null ? "" : read(rin);
+                try { res = new JSONObject(text); } catch (Exception e) { res = new JSONObject(); }
+                if (code >= 400) err = res.optString("error", "HTTP " + code);
+            } catch (Exception e) {
+                err = "Upload gagal: " + (e.getMessage() == null ? "koneksi terputus" : e.getMessage());
+            } finally { if (c != null) c.disconnect(); }
+            final JSONObject r = res; final String er = err;
+            main.post(() -> cb.on(er == null ? r : null, er));
+        }).start();
+    }
+
+    static String absMedia(String u) { return u != null && u.startsWith("/media/") ? base + u : u; }
+
     static void get(String path, Cb cb) { call("GET", path, null, cb); }
     static void post(String path, JSONObject body, Cb cb) { call("POST", path, body == null ? new JSONObject() : body, cb); }
     static void put(String path, JSONObject body, Cb cb) { call("PUT", path, body, cb); }

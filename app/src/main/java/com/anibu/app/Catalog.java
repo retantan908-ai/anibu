@@ -23,6 +23,29 @@ final class Catalog {
     static boolean isHidden(String slug) { return hidden.contains(slug); }
 
     /** Admin-hidden anime (server list). Removes them from what is already loaded. */
+    /** Titles the admins added themselves (anime and films); always listed first. */
+    static final ArrayList<Anime> custom = new ArrayList<>();
+    static void loadCustom() {
+        Net.get("/anime/custom", (res, err) -> {
+            if (err != null || res == null) return;
+            org.json.JSONArray a = res.optJSONArray("items");
+            custom.clear();
+            for (int i = 0; a != null && i < a.length(); i++) {
+                JSONObject o = a.optJSONObject(i);
+                if (o == null || o.optInt("eps") == 0) continue;   // only titles that already have an episode
+                Anime an = new Anime(o.optString("title"), o.optString("poster"), o.optString("slug"), o.optString("type"), o.optString("status"));
+                org.json.JSONArray g = o.optJSONArray("genres");
+                for (int k = 0; g != null && k < g.length(); k++) an.genres.add(g.optString(k));
+                an.genresTried = true;
+                custom.add(an);
+            }
+            for (int i = all.size() - 1; i >= 0; i--) if (all.get(i).slug.startsWith("nx-")) all.remove(i);
+            all.addAll(0, custom);
+            buildGenres();
+            fireSoon();
+        });
+    }
+
     static void loadHidden() {
         Net.get("/hidden", (res, err) -> {
             if (err != null || res == null) return;

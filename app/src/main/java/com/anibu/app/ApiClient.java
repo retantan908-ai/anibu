@@ -51,6 +51,14 @@ public class ApiClient {
 
     /** GET [path]; when [ttlMs] > 0 a fresh in-memory copy is returned without hitting the network. */
     public void get(final String path, final long ttlMs, final JsonCallback callback) {
+        if (path.startsWith("/api/series/nx-") || path.startsWith("/api/episode/nx-") || path.startsWith("/api/url/nx-")) {   // admin-made anime live on our own server
+            String custom = path.startsWith("/api/series/") ? "/anime/series/" + path.substring("/api/series/".length())
+                    : "/anime/episode/" + path.substring(path.indexOf("nx-"));
+            Net.get(custom, new Net.Cb() { @Override public void on(JSONObject res, String err) {
+                if (res == null) callback.onResult(null, new IllegalStateException(err == null ? "Gagal memuat." : err)); else callback.onResult(res, null);
+            } });
+            return;
+        }
         if (path.startsWith("/api/episode/fm-")) {   // film trailer from the Free Movie DB: one direct MP4, no network lookup needed
             final String id = path.substring("/api/episode/fm-".length()).replaceAll("[^A-Za-z0-9]", "");
             main.post(new Runnable() { @Override public void run() {
