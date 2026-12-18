@@ -2,6 +2,8 @@ package com.anibu.app;
 
 import android.content.Intent;
 import android.graphics.Color;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
@@ -22,6 +24,7 @@ final class DramaBoxScreen extends Screen {
     private LinearLayout list, status;
     private String query = "";
     private int requestToken;
+    private final Handler timeoutHandler = new Handler(Looper.getMainLooper());
 
     DramaBoxScreen(MainActivity a) { super(a); }
 
@@ -60,8 +63,19 @@ final class DramaBoxScreen extends Screen {
         list.removeAllViews();
         status.addView(Rows.note(act, "Memuat katalog DramaBox…"));
         String path = query.isEmpty() ? "/dramabox/latest" : "/dramabox/search?query=" + android.net.Uri.encode(query);
+        final boolean[] finished = {false};
+        Runnable timeout = () -> {
+            if (token != requestToken || finished[0]) return;
+            finished[0] = true;
+            status.removeAllViews();
+            status.addView(Rows.note(act, "Server DramaBox terlalu lama merespons. Periksa koneksi lalu coba lagi."));
+            status.addView(Rows.button(act, "Coba lagi", this::load));
+        };
+        timeoutHandler.postDelayed(timeout, 15000);
         ApiClient.shared().getExternal(API, path, 5 * 60 * 1000L, (json, error) -> {
-            if (token != requestToken) return;
+            if (token != requestToken || finished[0]) return;
+            finished[0] = true;
+            timeoutHandler.removeCallbacks(timeout);
             status.removeAllViews();
             if (error != null || json == null) {
                 status.addView(Rows.note(act, "Katalog tidak dapat dimuat. " + (error == null ? "" : error.getMessage())));
