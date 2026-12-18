@@ -18,7 +18,7 @@ import java.util.Iterator;
 
 /** DramaBox discovery using the documented public catalog endpoints. No VIP unlocking or stream decryption. */
 final class DramaBoxScreen extends Screen {
-    private static final String API = "https://api.sansekai.my.id";
+    private static final String API = "https://dramabox.sansekai.my.id/api";
     private LinearLayout list, status;
     private String query = "";
     private int requestToken;
@@ -59,7 +59,7 @@ final class DramaBoxScreen extends Screen {
         status.removeAllViews();
         list.removeAllViews();
         status.addView(Rows.note(act, "Memuat katalog DramaBox…"));
-        String path = query.isEmpty() ? "/api/dramabox/latest" : "/api/dramabox/search?query=" + android.net.Uri.encode(query);
+        String path = query.isEmpty() ? "/dramabox/latest" : "/dramabox/search?query=" + android.net.Uri.encode(query);
         ApiClient.shared().getExternal(API, path, 5 * 60 * 1000L, (json, error) -> {
             if (token != requestToken) return;
             status.removeAllViews();
@@ -124,7 +124,7 @@ final class DramaBoxScreen extends Screen {
         String title = Anime.str(item, "bookName", "title", "name");
         status.removeAllViews();
         status.addView(Rows.note(act, "Memuat detail " + title + "…"));
-        ApiClient.shared().getExternal(API, "/api/dramabox/detail?bookId=" + android.net.Uri.encode(id),
+        ApiClient.shared().getExternal(API, "/dramabox/detail?bookId=" + android.net.Uri.encode(id),
                 10 * 60 * 1000L, (json, error) -> {
                     status.removeAllViews();
                     if (error != null || json == null) {
@@ -145,7 +145,7 @@ final class DramaBoxScreen extends Screen {
     private void loadEpisodes(String id, String title) {
         status.removeAllViews();
         status.addView(Rows.note(act, "Mengambil daftar episode. Proses dapat memerlukan waktu…"));
-        ApiClient.shared().getExternal(API, "/api/dramabox/allepisode?bookId=" + android.net.Uri.encode(id),
+        ApiClient.shared().getExternal(API, "/dramabox/allepisode?bookId=" + android.net.Uri.encode(id),
                 2 * 60 * 1000L, (json, error) -> {
                     status.removeAllViews();
                     if (error != null || json == null) {
