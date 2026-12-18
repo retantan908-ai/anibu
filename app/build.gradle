@@ -14,18 +14,26 @@ android {
         versionName '0.14.1'
     }
 
+    // Never commit signing passwords or keystore files into the repository.
+    // GitHub Actions supplies these values from repository Secrets when configured.
     signingConfigs {
         anibu {
-            storeFile file('anibu.jks')
-            storePassword '1ub5CHdIniAf5TlyUcDZ'
-            keyAlias 'anibu'
-            keyPassword '1ub5CHdIniAf5TlyUcDZ'
+            def ksFile = System.getenv('ANIBU_KS_FILE')
+            if (ksFile != null && !ksFile.isEmpty()) {
+                storeFile file(ksFile)
+                storePassword System.getenv('ANIBU_KS_PW')
+                keyAlias 'anibu'
+                keyPassword System.getenv('ANIBU_KS_PW')
+            }
         }
     }
 
     buildTypes {
         debug {
-            signingConfig signingConfigs.anibu
+            if (System.getenv('ANIBU_KS_FILE') != null && !System.getenv('ANIBU_KS_FILE').isEmpty()) {
+                signingConfig signingConfigs.anibu
+            }
+            // Otherwise Android Gradle Plugin uses its standard debug keystore.
         }
     }
 
