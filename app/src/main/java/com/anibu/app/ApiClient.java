@@ -122,6 +122,46 @@ public class ApiClient {
         });
     }
 
+    /** Public Sansekai catalog API. Kept separate from the user's NexaStream backend. */
+    public void getExternal(final String baseUrl, final String path, final long ttlMs, final JsonCallback callback) {
+        final String cacheKey = "external:" + baseUrl + path;
+        if (ttlMs > 0) {
+            Object[] hit;
+            synchronized (jsonCache) { hit = jsonCache.get(cacheKey); }
+            if (hit != null && System.currentTimeMillis() - (Long) hit[0] < ttlMs) {
+                final JSONObject cached = (JSONObject) hit[1];
+                main.post(() -> callback.onResult(cached, null));
+                return;
+            }
+        }
+        apiPool.execute(() -> {
+            HttpURLConnection connection = null;
+            try {
+                String cleanBase = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
+                connection = (HttpURLConnection) new URL(cleanBase + path).openConnection();
+                connection.setRequestMethod("GET");
+                connection.setConnectTimeout(10000);
+                connection.setReadTimeout(25000);
+                connection.setRequestProperty("Accept", "application/json");
+                connection.setRequestProperty("User-Agent", USER_AGENT);
+                int code = connection.getResponseCode();
+                InputStream stream = code >= 200 && code < 300 ? connection.getInputStream() : connection.getErrorStream();
+                if (stream == null) throw new IllegalStateException("API tidak mengirim response (HTTP " + code + ").");
+                String body = readAll(stream);
+                if (code < 200 || code >= 300) throw new IllegalStateException("HTTP " + code + ": " + body.substring(0, Math.min(160, body.length())));
+                final JSONObject json = body.trim().startsWith("[")
+                        ? new JSONObject().put("data", new org.json.JSONArray(body)) : new JSONObject(body);
+                if (ttlMs > 0) synchronized (jsonCache) { jsonCache.put(cacheKey, new Object[]{System.currentTimeMillis(), json}); }
+                main.post(() -> callback.onResult(json, null));
+            } catch (Exception e) {
+                final Exception error = e;
+                main.post(() -> callback.onResult(null, error));
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+        });
+    }
+
     private static String readAll(InputStream in) throws java.io.IOException {
         StringBuilder sb = new StringBuilder();
         try (Reader r = new InputStreamReader(in, "UTF-8")) {
