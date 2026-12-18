@@ -39,12 +39,13 @@ final class ProfileMenuScreen extends Screen {
 
         section(box, "MODE & KATEGORI");
         group(box,
+            row("🍥", "Mode Anime", "Kembali ke katalog anime", () -> act.showTab("explore")),
             row("🎬", "Mode Film", "Buka katalog film", () -> act.push(new FilmScreen(act))),
             row("🐉", "Donghua", "Animasi Tiongkok", () -> comingSoon("Donghua")),
-            row("🇨🇳", "Dracin", "Drama China", () -> comingSoon("Dracin")),
+            row("🇨🇳", "Dracin", "Katalog drama pendek", () -> act.push(new DramaBoxScreen(act))),
             row("📚", "Komik", "Manga, manhwa & manhua", () -> comingSoon("Komik")),
             row("🎞", "Short Drama", "Drama pendek", () -> comingSoon("Short Drama")),
-            row("📺", "DramaBox", "Short drama", () -> comingSoon("DramaBox")),
+            row("📺", "DramaBox", "Katalog, pencarian & detail drama", () -> act.push(new DramaBoxScreen(act))),
             row("🎥", "ReelShort", "Short drama", () -> comingSoon("ReelShort")),
             row("🎬", "ShortMax", "Short drama", () -> comingSoon("ShortMax")),
             row("▶", "GoodShort", "Short drama", () -> comingSoon("GoodShort")),
