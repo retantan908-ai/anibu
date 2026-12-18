@@ -38,6 +38,7 @@ public class ApiClient {
 
     private final ExecutorService apiPool = Executors.newFixedThreadPool(3);
     private final ExecutorService imagePool = Executors.newFixedThreadPool(4);
+    private final ExecutorService externalPool = Executors.newFixedThreadPool(2);
     private final Handler main = new Handler(Looper.getMainLooper());
     private final HashMap<String, Object[]> jsonCache = new HashMap<>();
     private final LruCache<String, Bitmap> images = new LruCache<String, Bitmap>(32 * 1024 * 1024) {
@@ -134,14 +135,14 @@ public class ApiClient {
                 return;
             }
         }
-        apiPool.execute(() -> {
+        externalPool.execute(() -> {
             HttpURLConnection connection = null;
             try {
                 String cleanBase = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
                 connection = (HttpURLConnection) new URL(cleanBase + path).openConnection();
                 connection.setRequestMethod("GET");
-                connection.setConnectTimeout(10000);
-                connection.setReadTimeout(25000);
+                connection.setConnectTimeout(7000);
+                connection.setReadTimeout(10000);
                 connection.setRequestProperty("Accept", "application/json");
                 connection.setRequestProperty("User-Agent", USER_AGENT);
                 int code = connection.getResponseCode();
