@@ -37,6 +37,24 @@ final class ProfileMenuScreen extends Screen {
         box.setPadding(Ui.dp(16), Ui.dp(4), Ui.dp(16), 0);
         col.addView(box);
 
+        section(box, "MODE & KATEGORI");
+        group(box,
+            row("🎬", "Mode Film", "Buka katalog film", () -> act.push(new FilmScreen(act))),
+            row("🐉", "Donghua", "Animasi Tiongkok", () -> comingSoon("Donghua")),
+            row("🇨🇳", "Dracin", "Drama China", () -> comingSoon("Dracin")),
+            row("📚", "Komik", "Manga, manhwa & manhua", () -> comingSoon("Komik")),
+            row("🎞", "Short Drama", "Drama pendek", () -> comingSoon("Short Drama")),
+            row("📺", "DramaBox", "Short drama", () -> comingSoon("DramaBox")),
+            row("🎥", "ReelShort", "Short drama", () -> comingSoon("ReelShort")),
+            row("🎬", "ShortMax", "Short drama", () -> comingSoon("ShortMax")),
+            row("▶", "GoodShort", "Short drama", () -> comingSoon("GoodShort")),
+            row("📽", "NetShort", "Short drama", () -> comingSoon("NetShort")),
+            row("🎭", "Melolo", "Short drama", () -> comingSoon("Melolo")),
+            row("🎭", "My Drama", "Short drama", () -> comingSoon("My Drama")),
+            row("🎞", "FlickReels", "Short drama", () -> comingSoon("FlickReels")),
+            row("🎞", "FreeReels", "Short drama", () -> comingSoon("FreeReels")),
+            row("🎬", "MovieBox", "Film & serial", () -> comingSoon("MovieBox")));
+
         section(box, "KONTEN & AKTIVITAS");
         group(box,
             row("🔖", "Tersimpan", "Anime yang kamu simpan", () -> act.push(new SavedScreen(act))),
@@ -102,6 +120,14 @@ final class ProfileMenuScreen extends Screen {
         r.addView(Ui.text(act, "›", 22, Ui.MUTED, true));
         r.setOnClickListener(v -> click.run());
         return r;
+    }
+
+    private void comingSoon(String category) {
+        new AlertDialog.Builder(act)
+                .setTitle(category)
+                .setMessage("Kategori ini sudah disiapkan di menu, tetapi sumber API dan pemutarnya belum dihubungkan.")
+                .setPositiveButton("Mengerti", null)
+                .show();
     }
 
     private void notifDialog() {
