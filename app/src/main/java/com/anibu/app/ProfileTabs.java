@@ -14,9 +14,9 @@ import org.json.JSONObject;
 final class ProfileTabs {
     private ProfileTabs() {}
 
-    private static final String[] KEYS = {"comments", "watched", "saved", "clan", "rank"};
-    private static final String[] ICONS = {"💬", "▶", "🔖", "🛡", "⭐"};
-    private static final String[] LABELS = {"Komentar", "Ditonton", "Disimpan", "Clan", "Pangkat"};
+    private static final String[] KEYS = {"comments", "watched", "saved", "favs", "clan", "rank"};
+    private static final String[] ICONS = {"💬", "▶", "🔖", "❤", "🛡", "⭐"};
+    private static final String[] LABELS = {"Komentar", "Ditonton", "Disimpan", "Favorit", "Clan", "Pangkat"};
 
     static View make(final MainActivity act, final long numId) {
         final LinearLayout wrap = new LinearLayout(act);
@@ -72,8 +72,17 @@ final class ProfileTabs {
             out.addView(card(act, name, "Level " + r.optLong("level") + " · " + r.optLong("exp") + " EXP", () -> act.push(new RankScreen(act))));
             return;
         }
+        if ("favs".equals(key)) {
+            JSONArray ch = res.optJSONArray("chars");
+            if (ch != null && ch.length() > 0) {
+                StringBuilder sb = new StringBuilder();
+                for (int i = 0; i < ch.length(); i++) sb.append(i > 0 ? ", " : "").append(ch.optString(i));
+                out.addView(card(act, "Karakter favorit", sb.toString(), null));
+            }
+        }
         JSONArray items = res.optJSONArray("items");
-        if (items == null || items.length() == 0) { out.addView(Rows.note(act, "Belum ada.")); return; }
+        if (items == null || items.length() == 0) {
+            if ("favs".equals(key) && res.optJSONArray("chars") != null && res.optJSONArray("chars").length() > 0) return; out.addView(Rows.note(act, "Belum ada.")); return; }
         for (int i = 0; i < items.length(); i++) {
             final JSONObject o = items.optJSONObject(i);
             if ("comments".equals(key)) {
@@ -107,6 +116,7 @@ final class ProfileTabs {
             } else {
                 final String slug = o.optString("slug"), title = o.optString("title"), poster = o.optString("poster");
                 String sub = "watched".equals(key) && !o.optString("episode").isEmpty() ? "Terakhir: " + o.optString("episode") : "";
+                if ("favs".equals(key) && !o.optString("note").isEmpty()) sub = "Catatan: " + o.optString("note");
                 out.addView(card(act, title.isEmpty() ? slug : title, sub, () -> act.push(new DetailScreen(act, new Anime(title, poster, slug, "", "")))));
             }
         }

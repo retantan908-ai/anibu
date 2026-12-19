@@ -1512,14 +1512,15 @@ route('GET', '/users/:num/tab/:tab', (req, p) => {
   const me = auth(req), u = db.users.find((x) => String(x.numId) === p.num);
   if (!u) throw nf('Pengguna tidak ada.');
   const tab = p.tab, self = me.id === u.id || rank(me.role) >= 2;
-  if (!['comments', 'watched', 'saved', 'clan', 'rank'].includes(tab)) throw bad('Tab tidak dikenal.');
-  if (!self && u.hide && u.hide[tab]) return { ok: true, hidden: true };
+  if (!['comments', 'watched', 'saved', 'clan', 'rank', 'favs'].includes(tab)) throw bad('Tab tidak dikenal.');
+  if (!self && u.hide && u.hide[tab === 'favs' ? 'saved' : tab]) return { ok: true, hidden: true };
   if (tab === 'comments') {
     const out = [];
     for (const k of Object.keys(db.comments)) for (const c of db.comments[k]) if (c.uid === u.id) out.push({ id: c.id, ep: k, text: c.text, time: c.time, anime: c.anime });
     out.sort((a, c) => c.time - a.time); return { ok: true, items: out.slice(0, 40) };
   }
   if (tab === 'watched') return { ok: true, items: (u.watched || []).slice(0, 40) };
+  if (tab === 'favs') { const l = libOf(u); return { ok: true, chars: l.chars, items: Object.values(l.items).filter((x) => x.fav).sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 40).map((x) => ({ slug: x.slug, title: x.title, poster: x.poster, note: x.note })) }; }
   if (tab === 'saved') return { ok: true, items: (u.saved || []).slice(-40).reverse() };
   if (tab === 'clan') { const c = u.clanTag ? db.clans.find((x) => x.tag === u.clanTag) : null; return { ok: true, clan: c ? { tag: c.tag, name: c.name, members: db.users.filter((x) => x.clanTag === c.tag).length, level: clanLevel(c.points) } : null }; }
   return { ok: true, rank: { level: levelOf(u), rank: rankIdx(levelOf(u)), rankName: rankIdx(levelOf(u)) < 0 ? '' : TIERS[rankIdx(levelOf(u))][1], exp: u.exp || 0, role: u.role || '' } };
