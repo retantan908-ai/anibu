@@ -43,7 +43,6 @@ final class ProfileMenuScreen extends Screen {
             row("🎬", "Mode Film", "Buka katalog film", () -> act.push(new FilmScreen(act))),
             row("🐉", "Donghua", "Katalog & pencarian animasi Tiongkok", () -> act.push(new DiscoveryScreen(act, "donghua"))),
             row("📚", "Komik", "Katalog & pencarian manga", () -> act.push(new DiscoveryScreen(act, "komik"))),
-            row("🎬", "MovieBox", "Film & serial", () -> comingSoon("MovieBox")));
 
         section(box, "KONTEN & AKTIVITAS");
         group(box,
