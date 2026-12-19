@@ -42,17 +42,7 @@ final class ProfileMenuScreen extends Screen {
             row("🍥", "Mode Anime", "Kembali ke katalog anime", () -> act.showTab("explore")),
             row("🎬", "Mode Film", "Buka katalog film", () -> act.push(new FilmScreen(act))),
             row("🐉", "Donghua", "Katalog & pencarian animasi Tiongkok", () -> act.push(new DiscoveryScreen(act, "donghua"))),
-            row("🇨🇳", "Dracin", "Katalog & pencarian drama", () -> act.push(new DiscoveryScreen(act, "dracin"))),
             row("📚", "Komik", "Katalog & pencarian manga", () -> act.push(new DiscoveryScreen(act, "komik"))),
-            row("🎞", "Short Drama", "Drama pendek", () -> comingSoon("Short Drama")),
-            row("🎥", "ReelShort", "Short drama", () -> comingSoon("ReelShort")),
-            row("🎬", "ShortMax", "Short drama", () -> comingSoon("ShortMax")),
-            row("▶", "GoodShort", "Short drama", () -> comingSoon("GoodShort")),
-            row("📽", "NetShort", "Short drama", () -> comingSoon("NetShort")),
-            row("🎭", "Melolo", "Short drama", () -> comingSoon("Melolo")),
-            row("🎭", "My Drama", "Short drama", () -> comingSoon("My Drama")),
-            row("🎞", "FlickReels", "Short drama", () -> comingSoon("FlickReels")),
-            row("🎞", "FreeReels", "Short drama", () -> comingSoon("FreeReels")),
             row("🎬", "MovieBox", "Film & serial", () -> comingSoon("MovieBox")));
 
         section(box, "KONTEN & AKTIVITAS");
