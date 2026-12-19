@@ -20,7 +20,6 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:supportsPictureInPicture="true" android:resizeableActivity="true" />
         <activity android:name=".VoiceRoomActivity" android:exported="false" android:screenOrientation="portrait" android:configChanges="orientation|screenSize|keyboardHidden" />
-        <activity android:name=".KingdomGameActivity" android:exported="false" android:screenOrientation="portrait" android:configChanges="orientation|screenSize|keyboardHidden" />
         <activity android:name=".FishGameActivity" android:exported="false"
             android:screenOrientation="landscape"
             android:supportsPictureInPicture="true" android:resizeableActivity="true"
