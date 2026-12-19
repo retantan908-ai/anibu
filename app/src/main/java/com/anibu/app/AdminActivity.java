@@ -159,7 +159,7 @@ public class AdminActivity extends Activity {
         addTab("Laporan");
         addTab("Terbaru");
         addTab("Market");
-        if (isAdmin()) { addTab("Saran"); addTab("Pengguna"); addTab("Clan"); addTab("Pengumuman"); addTab("Hadiah"); addTab("Donatur"); addTab("Anime"); addTab("Log"); }
+        if (isAdmin()) { addTab("Saran"); addTab("Pengguna"); addTab("Clan"); addTab("Pengumuman"); addTab("Hadiah"); addTab("Donatur"); addTab("Anime"); addTab("Tambah Anime"); addTab("Log"); }
         addTab("Pengaturan");
         if (isSuper()) addTab("Update");
         if (isSuper()) addTab("Staf & Perangkat");
@@ -168,6 +168,12 @@ public class AdminActivity extends Activity {
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == 7711) {
+            FilePick p = pick;
+            pick = null;
+            if (res == RESULT_OK && data != null && data.getData() != null && p != null) p.on(data.getData());
+            return;
+        }
         Upload.onResult(this, req, res, data);
     }
 
@@ -205,6 +211,7 @@ public class AdminActivity extends Activity {
         else if (name.equals("Hadiah")) tabGift();
         else if (name.equals("Donatur")) tabDonors();
         else if (name.equals("Anime")) tabHidden();
+        else if (name.equals("Tambah Anime")) tabCustom();
         else if (name.equals("Log")) tabAudit();
         else if (name.equals("Pengaturan")) tabSettings();
         else tabStaff();
@@ -316,6 +323,130 @@ public class AdminActivity extends Activity {
             }
         }));
     }
+
+    // ---------------------------------------------------- custom anime (admin adds titles + episodes)
+    interface FilePick { void on(android.net.Uri u); }
+    interface StrCb { void on(String s); }
+    private FilePick pick;
+
+    private void pickFile(String mime, FilePick p) {
+        pick = p;
+        Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+        i.setType(mime);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        startActivityForResult(Intent.createChooser(i, "Pilih file"), 7711);
+    }
+
+    private void uploadThen(android.net.Uri u, String kind, final StrCb done) {
+        Ui.toast(this, "Mengunggah… jangan tutup layar ini.");
+        Net.uploadFile(this, u, kind, (sent, total) -> Ui.toast(this, "Terunggah " + (sent / 1048576) + " MB" + (total > 0 ? " / " + (total / 1048576) + " MB" : "")),
+                (res, err) -> { if (err != null) Ui.toast(this, err); else done.on(res.optString("url")); });
+    }
+
+    private void tabCustom() {
+        content.addView(Rows.note(this, "Tambah anime sendiri beserta episodenya (link video atau unggah file). Pengguna akan menerima notifikasi yang bisa diketuk untuk membuka anime-nya."));
+        content.addView(Rows.button(this, "+ Anime baru", () -> animeForm(null, null)));
+        final LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        content.addView(list);
+        loadCustom(list);
+    }
+
+    private void loadCustom(final LinearLayout list) {
+        list.removeAllViews();
+        Net.get("/anime/custom", (res, err) -> {
+            if (err != null) { list.addView(Rows.note(this, "Gagal: " + err)); return; }
+            JSONArray a = res.optJSONArray("items");
+            if (a == null || a.length() == 0) { list.addView(Rows.note(this, "Belum ada anime buatan admin.")); return; }
+            for (int i = 0; i < a.length(); i++) {
+                final JSONObject o = a.optJSONObject(i);
+                LinearLayout c = card();
+                c.addView(Ui.text(this, o.optString("title"), 14, Color.WHITE, true));
+                c.addView(Ui.text(this, o.optString("type") + " · " + o.optString("status") + " · " + o.optInt("eps") + " episode", 11.5f, Ui.MUTED, false));
+                LinearLayout row = new LinearLayout(this);
+                row.addView(mini("Episode", () -> epManager(o.optString("slug"), o.optString("title"), list)));
+                row.addView(mini("Ubah", () -> animeForm(o, list)));
+                row.addView(mini("Hapus", () -> new android.app.AlertDialog.Builder(this).setTitle("Hapus " + o.optString("title") + "?")
+                        .setMessage("Semua episode dan file yang diunggah ikut terhapus.").setNegativeButton("Batal", null)
+                        .setPositiveButton("Hapus", (d, w) -> Net.delete("/admin/anime/" + o.optString("slug"), ok("Dihapus.", () -> loadCustom(list)))).show()));
+                c.addView(row);
+                list.addView(c);
+            }
+        });
+    }
+
+    private void animeForm(final JSONObject cur, final LinearLayout list) {
+        final LinearLayout w = new LinearLayout(this);
+        w.setOrientation(LinearLayout.VERTICAL);
+        w.setPadding(Ui.dp(16), Ui.dp(8), Ui.dp(16), 0);
+        final EditText title = field("Judul", InputType.TYPE_CLASS_TEXT);
+        final EditText poster = field("Link poster (atau unggah)", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        final EditText syn = field("Sinopsis", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        final EditText genres = field("Genre (pisahkan koma)", InputType.TYPE_CLASS_TEXT);
+        final EditText type = field("Tipe (TV / Movie / OVA)", InputType.TYPE_CLASS_TEXT);
+        final EditText status = field("Status (Ongoing / Completed)", InputType.TYPE_CLASS_TEXT);
+        final android.widget.CheckBox notify = new android.widget.CheckBox(this);
+        notify.setText("Kirim notifikasi anime baru ke semua pengguna");
+        notify.setTextColor(Color.WHITE);
+        if (cur != null) {
+            title.setText(cur.optString("title")); poster.setText(cur.optString("poster")); syn.setText(cur.optString("synopsis"));
+            JSONArray g = cur.optJSONArray("genres");
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; g != null && i < g.length(); i++) sb.append(i > 0 ? ", " : "").append(g.optString(i));
+            genres.setText(sb); type.setText(cur.optString("type")); status.setText(cur.optString("status"));
+        } else { type.setText("TV"); status.setText("Ongoing"); }
+        for (View v : new View[]{title, poster}) w.addView(v);
+        w.addView(mini("Unggah poster dari galeri", () -> pickFile("image/*", u -> uploadThen(u, "poster", url -> poster.setText(Net.absMedia(url))))));
+        for (View v : new View[]{syn, genres, type, status}) w.addView(v);
+        if (cur == null) w.addView(notify);
+        ScrollView sv = new ScrollView(this);
+        sv.addView(w);
+        new android.app.AlertDialog.Builder(this).setTitle(cur == null ? "Anime baru" : "Ubah anime").setView(sv).setNegativeButton("Batal", null)
+                .setPositiveButton("Simpan", (d, x) -> {
+                    JSONObject b = j("title", title.getText().toString().trim(), "poster", poster.getText().toString().trim(), "synopsis", syn.getText().toString(),
+                            "genres", genres.getText().toString(), "type", type.getText().toString().trim(), "status", status.getText().toString().trim());
+                    try { if (cur == null) b.put("notify", notify.isChecked()); } catch (Exception ignored) { }
+                    final Runnable after = () -> { if (list != null) loadCustom(list); else open("Tambah Anime"); };
+                    if (cur == null) Net.post("/admin/anime", b, ok("Anime dibuat. Tambahkan episodenya lewat tombol Episode.", after));
+                    else Net.put("/admin/anime/" + cur.optString("slug"), b, ok("Disimpan.", after));
+                }).show();
+    }
+
+    private void epManager(final String slug, final String name, final LinearLayout list) {
+        Net.get("/admin/anime/" + slug, (res, err) -> {
+            if (err != null) { Ui.toast(this, err); return; }
+            final JSONArray eps = res.optJSONArray("eps");
+            final String[] names = new String[eps.length()];
+            for (int i = 0; i < names.length; i++) names[i] = eps.optJSONObject(i).optString("title") + (eps.optJSONObject(i).optString("url").startsWith("/media/") ? "  [file]" : "  [link]");
+            new android.app.AlertDialog.Builder(this).setTitle(name + " (" + names.length + " ep)").setItems(names, (d, i) -> {
+                final JSONObject e = eps.optJSONObject(i);
+                new android.app.AlertDialog.Builder(this).setTitle(e.optString("title")).setItems(new String[]{"Hapus episode ini"}, (d2, k) ->
+                        Net.delete("/admin/anime/" + slug + "/eps/" + e.optLong("id"), ok("Episode dihapus.", () -> loadCustom(list)))).show();
+            }).setNegativeButton("Tutup", null)
+                    .setNeutralButton("+ Link video", (d, w) -> addEp(slug, null, list))
+                    .setPositiveButton("+ Unggah file", (d, w) -> pickFile("video/*", u -> uploadThen(u, "video", url -> addEp(slug, url, list)))).show();
+        });
+    }
+
+    private void addEp(final String slug, final String fileUrl, final LinearLayout list) {
+        final EditText t = field("Judul episode (mis. Episode 1)", InputType.TYPE_CLASS_TEXT);
+        final EditText u = field("Link video (https://…mp4 / m3u8)", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        final android.widget.CheckBox notify = new android.widget.CheckBox(this);
+        notify.setText("Kirim notifikasi episode baru");
+        notify.setTextColor(Color.WHITE);
+        notify.setChecked(true);
+        LinearLayout w = new LinearLayout(this);
+        w.setOrientation(LinearLayout.VERTICAL);
+        w.setPadding(Ui.dp(16), Ui.dp(8), Ui.dp(16), 0);
+        w.addView(t);
+        if (fileUrl == null) w.addView(u);
+        w.addView(notify);
+        new android.app.AlertDialog.Builder(this).setTitle(fileUrl == null ? "Tambah episode (link)" : "Simpan episode (file terunggah)").setView(w).setNegativeButton("Batal", null)
+                .setPositiveButton("Simpan", (d, x) -> Net.post("/admin/anime/" + slug + "/eps",
+                        j("title", t.getText().toString().trim(), "url", fileUrl != null ? fileUrl : u.getText().toString().trim(), "notify", notify.isChecked()),
+                        ok("Episode ditambahkan.", () -> { if (list != null) loadCustom(list); }))).show();
+    }
+
 
     private void tabHidden() {
         content.addView(Rows.note(this, "Anime yang disembunyikan tidak tampil di aplikasi. Untuk menyembunyikan, buka anime itu di aplikasi lalu tekan \"Hapus anime ini dari aplikasi\"."));

@@ -73,8 +73,13 @@ final class AnnouncementsScreen extends Screen {
                 JSONObject d = its.optJSONObject(i);
                 boolean fresh = !d.optBoolean("read");
                 String k = d.optString("kind");
-                String em = "pin".equals(k) ? "📌" : "gift".equals(k) ? "🎁" : "💥";
-                mine.addView(comicCard(em + "  " + d.optString("title"), d.optString("body"), f0.format(new Date(d.optLong("time"))), fresh));
+                String em = "pin".equals(k) ? "📌" : "gift".equals(k) ? "🎁" : "anime".equals(k) ? "🎬" : "💥";
+                View cc = comicCard(em + "  " + d.optString("title"), d.optString("body"), f0.format(new Date(d.optLong("time"))), fresh);
+                final JSONObject nd = d.optJSONObject("data");
+                if (nd != null && !nd.optString("slug").isEmpty()) {
+                    cc.setOnClickListener(v -> act.openDetail(new com.anibu.app.Anime(nd.optString("title"), nd.optString("poster"), nd.optString("slug"), "", "")));
+                }
+                mine.addView(cc);
             }
             list.addView(mine, 0);
             Net.post("/notifs/read", null, (r2, e2) -> { });

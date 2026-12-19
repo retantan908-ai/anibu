@@ -60,7 +60,9 @@ final class Notifier {
             NotificationManager nm = (NotificationManager) a.getSystemService(Context.NOTIFICATION_SERVICE);
             if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new NotificationChannel("anibu", "NexaStream", NotificationManager.IMPORTANCE_HIGH));
             Intent open = new Intent(a, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-            PendingIntent pi = PendingIntent.getActivity(a, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0));
+            JSONObject nd = n.optJSONObject("data");
+            if (nd != null && !nd.optString("slug").isEmpty()) open.putExtra("nx_slug", nd.optString("slug")).putExtra("nx_title", nd.optString("title")).putExtra("nx_poster", nd.optString("poster"));
+            PendingIntent pi = PendingIntent.getActivity(a, (int) (n.optLong("id") % 100000), open, PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0));
             Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(a, "anibu") : new Notification.Builder(a);
             b.setSmallIcon(android.R.drawable.stat_notify_chat).setContentTitle(n.optString("title")).setContentText(n.optString("body"))
                     .setStyle(new Notification.BigTextStyle().bigText(n.optString("body"))).setContentIntent(pi).setAutoCancel(true);
@@ -83,7 +85,13 @@ final class Notifier {
         box.setTranslationY(-Ui.dp(160));
         root.addView(box, lp);
         box.animate().translationY(0).setDuration(260).start();
-        box.setOnClickListener(v -> { root.removeView(box); if (a instanceof MainActivity) ((MainActivity) a).push(new AnnouncementsScreen((MainActivity) a)); });
+        final JSONObject nd = n.optJSONObject("data");
+        box.setOnClickListener(v -> {
+            root.removeView(box);
+            if (!(a instanceof MainActivity)) return;
+            if (nd != null && !nd.optString("slug").isEmpty()) ((MainActivity) a).openDetail(new Anime(nd.optString("title"), nd.optString("poster"), nd.optString("slug"), "", ""));
+            else ((MainActivity) a).push(new AnnouncementsScreen((MainActivity) a));
+        });
         H.postDelayed(() -> box.animate().translationY(-Ui.dp(200)).alpha(0).setDuration(260).withEndAction(() -> root.removeView(box)).start(), 5500);
     }
 }

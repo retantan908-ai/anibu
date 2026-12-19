@@ -254,6 +254,25 @@ final class DetailScreen extends Screen {
         TextView syn = Ui.text(act, synopsis.isEmpty() ? "Sinopsis belum tersedia." : synopsis, 13, 0xFFCECECE, false);
         syn.setLineSpacing(Ui.dp(3), 1f);
         b.addView(syn);
+        final String origSyn = synopsis;
+        Net.get("/anime/over/" + android.net.Uri.encode(anime.slug), (r, e) -> {
+            if (r != null && !r.optString("synopsis").isEmpty()) syn.setText(r.optString("synopsis"));
+        });
+        if (Session.isStaff() && (Session.role.equals("admin") || Session.role.equals("superadmin"))) {
+            b.addView(Rows.softButton(act, "Ubah sinopsis (admin)", () -> {
+                final android.widget.EditText ed = new android.widget.EditText(act);
+                ed.setText(syn.getText());
+                ed.setMinLines(5);
+                ed.setGravity(android.view.Gravity.TOP);
+                new android.app.AlertDialog.Builder(act).setTitle("Ubah sinopsis").setView(ed).setNegativeButton("Batal", null)
+                        .setNeutralButton("Kembalikan asli", (d, w) -> {
+                            try { Net.put("/admin/synopsis", new JSONObject().put("slug", anime.slug).put("text", ""), (r, e) -> { syn.setText(origSyn.isEmpty() ? "Sinopsis belum tersedia." : origSyn); Ui.toast(act, e == null ? "Dikembalikan." : e); }); } catch (Exception ignored) { }
+                        })
+                        .setPositiveButton("Simpan", (d, w) -> {
+                            try { Net.put("/admin/synopsis", new JSONObject().put("slug", anime.slug).put("text", ed.getText().toString()), (r, e) -> { if (e == null) syn.setText(ed.getText().toString()); Ui.toast(act, e == null ? "Sinopsis disimpan." : e); }); } catch (Exception ignored) { }
+                        }).show();
+            }));
+        }
         Rows.gap(b, 18);
 
         b.addView(Ui.text(act, "Daftar episode", 17, Color.WHITE, true));

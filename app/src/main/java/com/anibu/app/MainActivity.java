@@ -94,6 +94,7 @@ public class MainActivity extends Activity {
         Catalog.loadHidden();
         Catalog.loadCustom();
         Lib.autoClean(this);
+        getWindow().getDecorView().post(() -> handleOpen(getIntent()));
         showTab("home");
         if (!Net.hasBase()) handler.postDelayed(new Runnable() {
             @Override public void run() { ServerDialog.show(MainActivity.this, null); }
@@ -184,6 +185,19 @@ public class MainActivity extends Activity {
         for (Screen s : old) s.onDestroy();
         updateNav();
         updateBadge();
+    }
+
+    private void handleOpen(Intent i) {
+        if (i == null || i.getStringExtra("nx_slug") == null) return;
+        String slug = i.getStringExtra("nx_slug");
+        i.removeExtra("nx_slug");
+        openDetail(new Anime(i.getStringExtra("nx_title"), i.getStringExtra("nx_poster"), slug, "", ""));
+    }
+
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        setIntent(i);
+        handleOpen(i);
     }
 
     void push(Screen s) {
