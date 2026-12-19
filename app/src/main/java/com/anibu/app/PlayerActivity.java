@@ -464,7 +464,17 @@ public class PlayerActivity extends Activity {
 
     // --------------------------------------------------------------- loading
 
+    private long pendSecs;
+    private String pendEp = "";
+    private void flushLib() {
+        if (pendSecs > 0 && !animeSlug.isEmpty()) Lib.watch(animeSlug, animeTitle, animePoster, pendEp, pendSecs);
+        pendSecs = 0;
+        Lib.autoPush(this);
+    }
+
     private void loadEpisode(int idx) {
+        flushLib();
+        pendEp = idx >= 0 && idx < titles.length ? titles[idx] : "";
         flushRewards();
         syncWatchPlayback(false);
         stopEmbedMonitor();
@@ -1030,7 +1040,7 @@ public class PlayerActivity extends Activity {
     }
     private final Runnable saveTick = new Runnable() {
         @Override public void run() {
-            if (player != null && player.isPlaying()) { savePos(); handler.postDelayed(this, 5000); }
+            if (player != null && player.isPlaying()) { savePos(); pendSecs += 5; Lib.autoPush(PlayerActivity.this); handler.postDelayed(this, 5000); }
         }
     };
     private void releasePlayer() {
@@ -1136,6 +1146,8 @@ public class PlayerActivity extends Activity {
         stopEmbedMonitor();
         syncWatchPlayback(false);
         flushRewards();
+        savePos();
+        flushLib();
         handler.removeCallbacksAndMessages(null);
         if (comments != null) comments.detach();
         releasePlayer();

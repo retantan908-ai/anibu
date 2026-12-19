@@ -1463,6 +1463,45 @@ route('POST', '/watch/tick', (req, p, b) => {
 
 // ---- ranks, profiles
 route('GET', '/ranks', () => ({ ok: true, tiers: TIERS.map((t) => ({ level: t[0], name: t[1] })) }));
+// ---- personal library, stats, backup/sync
+const LIB_ST = ['watching', 'done', 'hold', 'drop'];
+function libOf(u) { if (!u.lib) u.lib = { items: {}, log: [], resume: {}, secs: 0, chars: [], settings: {} }; const l = u.lib; l.items = l.items || {}; l.log = l.log || []; l.resume = l.resume || {}; l.chars = l.chars || []; l.settings = l.settings || {}; return l; }
+route('GET', '/me/lib', (req) => { const l = libOf(auth(req)); return { ok: true, items: l.items, log: l.log.slice(0, 400), resume: l.resume, secs: l.secs || 0, chars: l.chars, settings: l.settings }; });
+route('POST', '/me/lib/item', (req, p, b) => {
+  const u = auth(req), l = libOf(u), slug = str(b.slug, 150); if (!slug) throw bad('slug kosong');
+  const it = l.items[slug] || { slug, title: '', poster: '', st: '', note: '', fav: false };
+  if (b.title) it.title = str(b.title, 120); if (b.poster) it.poster = str(b.poster, 300);
+  if (b.st !== undefined) { if (b.st && !LIB_ST.includes(b.st)) throw bad('Status tidak valid.'); it.st = b.st || ''; }
+  if (b.note !== undefined) it.note = str(b.note, 500);
+  if (b.fav !== undefined) it.fav = !!b.fav;
+  it.at = now();
+  if (!it.st && !it.note && !it.fav) delete l.items[slug]; else l.items[slug] = it;
+  if (Object.keys(l.items).length > 600) throw bad('Pustaka penuh (600).');
+  save(); return { ok: true, item: l.items[slug] || null };
+});
+route('POST', '/me/lib/watch', (req, p, b) => {
+  const u = auth(req), l = libOf(u), slug = str(b.slug, 150); if (!slug) throw bad('slug kosong');
+  const secs = Math.max(0, Math.min(7200, Math.floor(Number(b.secs) || 0))), ep = str(b.episode, 60), t = now();
+  let e = l.log.find((x) => x.slug === slug && x.ep === ep && t - x.at < 12 * 3600e3);
+  if (e) { e.secs = (e.secs || 0) + secs; e.at = t; l.log = [e].concat(l.log.filter((x) => x !== e)); }
+  else { l.log.unshift({ slug, title: str(b.title, 120), poster: str(b.poster, 300), ep, secs, at: t }); }
+  if (l.log.length > 1500) l.log.length = 1500;
+  l.secs = (l.secs || 0) + secs;
+  const it = l.items[slug]; if (it && it.st === '' ) delete l.items[slug];
+  if (!l.items[slug] && Object.keys(l.items).length < 600) l.items[slug] = { slug, title: str(b.title, 120), poster: str(b.poster, 300), st: 'watching', note: '', fav: false, at: t, auto: true };
+  else if (l.items[slug] && l.items[slug].st === 'watching') l.items[slug].at = t;
+  save(); return { ok: true };
+});
+route('POST', '/me/lib/sync', (req, p, b) => {
+  const u = auth(req), l = libOf(u);
+  if (b.resume && typeof b.resume === 'object') {
+    for (const k of Object.keys(b.resume).slice(0, 400)) { const v = Math.floor(Number(b.resume[k])); if (k.length < 220 && v > 0 && v < 86400000) l.resume[k] = v; else if (v === 0) delete l.resume[k]; }
+    const ks = Object.keys(l.resume); if (ks.length > 400) for (const k of ks.slice(0, ks.length - 400)) delete l.resume[k];
+  }
+  if (Array.isArray(b.chars)) l.chars = b.chars.slice(0, 12).map((x) => str(x, 40)).filter(Boolean);
+  if (b.settings && typeof b.settings === 'object') { const st = {}; for (const k of Object.keys(b.settings).slice(0, 30)) { const v = b.settings[k]; if (['string', 'number', 'boolean'].includes(typeof v)) st[str(k, 40)] = typeof v === 'string' ? str(v, 100) : v; } l.settings = st; }
+  save(); return { ok: true, resume: l.resume, chars: l.chars, settings: l.settings };
+});
 route('POST', '/history', (req, p, b) => {
   const u = auth(req), slug = str(b.slug, 150); if (!slug) throw bad('slug kosong');
   u.watched = (u.watched || []).filter((x) => x.slug !== slug);

@@ -28,6 +28,40 @@ final class DetailScreen extends Screen {
 
     private TextView saveBtn;
 
+    private void libDialog() {
+        if (!Session.loggedIn()) { act.openLogin(); return; }
+        Lib.load(err -> {
+            org.json.JSONObject cur = Lib.item(anime.slug);
+            final int[] sel = {-1};
+            if (cur != null) for (int i = 0; i < Lib.ST.length; i++) if (Lib.ST[i].equals(cur.optString("st"))) sel[0] = i;
+            final boolean[] fav = {cur != null && cur.optBoolean("fav")};
+            LinearLayout w = new LinearLayout(act);
+            w.setOrientation(LinearLayout.VERTICAL);
+            w.setPadding(Ui.dp(20), Ui.dp(8), Ui.dp(20), 0);
+            final android.widget.EditText note = new android.widget.EditText(act);
+            note.setHint("Catatan pribadi");
+            note.setText(cur == null ? "" : cur.optString("note"));
+            w.addView(note);
+            final android.widget.RadioGroup rg = new android.widget.RadioGroup(act);
+            String[] names = new String[Lib.ST_NAME.length + 1];
+            names[0] = "Tanpa status";
+            System.arraycopy(Lib.ST_NAME, 0, names, 1, Lib.ST_NAME.length);
+            for (int i = 0; i < names.length; i++) {
+                android.widget.RadioButton rb = new android.widget.RadioButton(act);
+                rb.setText(names[i]);
+                rb.setId(100 + i);
+                rg.addView(rb);
+            }
+            rg.check(100 + sel[0] + 1);
+            rg.setOnCheckedChangeListener((g, id) -> sel[0] = id - 101);
+            w.addView(rg, 0);
+            new android.app.AlertDialog.Builder(act).setTitle(anime.title).setView(w)
+                    .setNeutralButton(fav[0] ? "Hapus favorit" : "★ Jadikan favorit", (d, i) -> Lib.setItem(anime, sel[0] < 0 ? "" : Lib.ST[sel[0]], note.getText().toString(), !fav[0], e2 -> Ui.toast(act, e2 == null ? "Tersimpan." : e2)))
+                    .setNegativeButton("Batal", null)
+                    .setPositiveButton("Simpan", (d, i) -> Lib.setItem(anime, sel[0] < 0 ? "" : Lib.ST[sel[0]], note.getText().toString(), fav[0], e2 -> Ui.toast(act, e2 == null ? "Tersimpan." : e2))).show();
+        });
+    }
+
     private void setSaved(boolean on) {
         if (saveBtn != null) saveBtn.setText(on ? "Tersimpan (tekan untuk menghapus)" : "Simpan anime");
     }
@@ -53,6 +87,9 @@ final class DetailScreen extends Screen {
         sbp.setMargins(Ui.dp(16), Ui.dp(2), Ui.dp(16), Ui.dp(4));
         col.addView(saveBtn, sbp);
         Saved.check(anime.slug, on -> setSaved(on));
+        LinearLayout.LayoutParams lbp = new LinearLayout.LayoutParams(-1, -2);
+        lbp.setMargins(Ui.dp(16), 0, Ui.dp(16), Ui.dp(4));
+        col.addView(Rows.softButton(act, "Status & catatan pribadi", this::libDialog), lbp);
         if (Session.isStaff() && (Session.role.equals("admin") || Session.role.equals("superadmin"))) {
             LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1, -2);
             hp.setMargins(Ui.dp(16), 0, Ui.dp(16), Ui.dp(4));

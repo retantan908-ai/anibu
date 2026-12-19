@@ -93,6 +93,7 @@ public class MainActivity extends Activity {
         Catalog.load(false);
         Catalog.loadHidden();
         Catalog.loadCustom();
+        Lib.autoClean(this);
         showTab("home");
         if (!Net.hasBase()) handler.postDelayed(new Runnable() {
             @Override public void run() { ServerDialog.show(MainActivity.this, null); }

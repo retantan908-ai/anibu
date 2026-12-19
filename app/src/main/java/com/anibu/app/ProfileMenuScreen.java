@@ -47,6 +47,10 @@ final class ProfileMenuScreen extends Screen {
         section(box, "KONTEN & AKTIVITAS");
         group(box,
             row("🔖", "Tersimpan", "Anime yang kamu simpan", () -> act.push(new SavedScreen(act))),
+            row("📚", "Pustaka Saya", "Status tonton, favorit, riwayat & filter", () -> act.push(new LibraryScreen(act))),
+            row("📊", "Statistik & Wrapped", "Total tontonan, rekomendasi, karakter favorit", () -> act.push(new StatsScreen(act))),
+            row("🗓", "Jadwal Rilis", "Anime yang sedang tayang", () -> act.push(new ScheduleScreen(act))),
+            row("☁", "Backup & Performa", "Sinkron antar device, bersihkan cache", () -> act.push(new SyncScreen(act))),
             row("🪙", "Poin Collection", (Session.me == null ? 0 : Session.me.points) + " poin", () -> Ui.toast(act, "Poin Collection: " + (Session.me == null ? 0 : Session.me.points))),
             row("📈", "Peringkat", "EXP, donatur, dan waktu nonton", () -> act.push(new LeaderboardScreen(act))),
             row("🎯", "Misi", "Harian & mingguan", () -> act.push(new MissionsScreen(act))));
