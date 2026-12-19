@@ -376,7 +376,7 @@ public class MainActivity extends Activity {
         items.add(new Object[]{IconView.STAR, "Donate", "Dukung NexaStream via QRIS", "donate"});
         items.add(new Object[]{IconView.TROPHY, "Papan Peringkat", "EXP, donatur, dan waktu nonton", "leaderboard"});
         items.add(new Object[]{IconView.CHAT, "Pesan", "Chat pribadi", "dm"});
-        // Kategori film dipindahkan ke Profil → Menu → Mode & Kategori.
+        items.add(new Object[]{IconView.STAR, "Mode Film", "Buka katalog film", "film"});
         items.add(new Object[]{IconView.STAR, "NexaFish", "Mini game memancing", "fish"});
         items.add(new Object[]{IconView.STAR, "NexaKingdom", "Bangun desa jadi kerajaan", "kingdom"});
         if (Session.isStaff()) items.add(new Object[]{IconView.SHIELD, "Admin Panel", "Khusus staf", "admin"});
