@@ -251,7 +251,18 @@ const FISH_SP = [
   ['l1', 'Koi Kaisar', 3, 5, 40], ['l0', 'Naga Langit', 3, 400, 3000], ['l2', 'Kraken Kecil', 3, 500, 3500], ['l1', 'Ikan Phoenix', 3, 20, 200],
   ['m0', 'Naga Es', 4, 3000, 25000], ['m1', 'Hydra Laut', 4, 4000, 30000],
   ['s0', 'Hantu Samudra', 5, 8000, 70000],
-  ['d0', 'Dewa Laut', 6, 50000, 250000]
+  ['d0', 'Dewa Laut', 6, 50000, 250000],
+  // +20 spesies lagi
+  ['c4', 'Ikan Wader', 0, 0.01, 0.15], ['c0', 'Ikan Belanak', 0, 0.3, 2], ['c2', 'Ikan Mujair', 0, 0.2, 1.5], ['c3', 'Ikan Sarden', 0, 0.05, 0.4],
+  ['u0', 'Ikan Mandarin', 1, 0.02, 0.3], ['u2', 'Ikan Lionfish', 1, 0.3, 2.5], ['u4', 'Ikan Napoleon', 1, 8, 60], ['u1', 'Ikan Arwana', 1, 1, 8],
+  ['e2', 'Ubur-ubur Neon', 2, 2, 40], ['e1', 'Marlin Hitam', 2, 120, 700], ['e0', 'Hiu Paus', 2, 500, 3000], ['e2', 'Pari Elang', 2, 40, 300],
+  ['l0', 'Naga Petir', 3, 300, 2500], ['l1', 'Koi Surgawi', 3, 10, 80], ['l2', 'Gurita Rubi', 3, 400, 3000], ['l0', 'Pedang Emas', 3, 100, 900],
+  ['m1', 'Leviathan Muda', 4, 5000, 40000], ['m0', 'Naga Badai', 4, 2500, 22000],
+  ['s0', 'Kraken Bayangan', 5, 20000, 120000],
+  ['d0', 'Paus Kosmik', 6, 60000, 300000]
+];
+const FISH_MUT = [ // [nama, peluang %, pengali gem, pengali berat]
+  ['Pelangi', 0.15, 12, 1.6], ['Bayangan', 0.6, 5, 1.4], ['Emas', 1.2, 3, 1.3], ['Neon', 2.5, 2, 1.2], ['Albino', 4, 1.5, 1.1]
 ];
 const FISH_RODS = [
   { id: 'wood', name: 'Kayu', price: 0, power: 1, luck: 0, speed: 0 },
@@ -284,9 +295,54 @@ function fishRoll(u) {
   for (let i = 0; i < w.length; i++) { roll -= w[i]; if (roll <= 0) { tier = i; break; } }
   const list = FISH_SP.filter((s) => s[2] === tier), sp = list[Math.floor(Math.random() * list.length)];
   const fr = Math.pow(Math.random(), 1.6), kg = Math.round((sp[3] + fr * (sp[4] - sp[3])) * 100) / 100;
-  const gem = Math.max(1, Math.round(FISH_GEM[tier] * (0.7 + fr * 0.9)));
-  return { name: sp[1], spr: sp[0], rarity: FISH_TIERS[tier], tier, kg, fr: Math.round(fr * 100) / 100, gem, exp: FISH_EXP[tier] };
+  let gem = Math.max(1, Math.round(FISH_GEM[tier] * (0.7 + fr * 0.9)));
+  let mut = '', mroll = Math.random() * 100, acc = 0, kgm = Math.round(kg * 100) / 100, expm = FISH_EXP[tier];
+  for (const m of FISH_MUT) { acc += m[1]; if (mroll < acc) { mut = m[0]; gem = Math.max(1, Math.round(gem * m[2])); kgm = Math.round(kg * m[3] * 100) / 100; expm = Math.round(expm * Math.min(3, m[2])); break; } }
+  return { name: mut ? mut + ' ' + sp[1] : sp[1], mut, spr: sp[0], rarity: FISH_TIERS[tier], tier, kg: kgm, fr: Math.round(fr * 100) / 100, gem, exp: expm };
 }
+
+// ---- NexaFish: pulau rumah & kebun
+const GARDEN_CROPS = [ // id, nama, harga bibit (gem), waktu tumbuh (detik), hasil panen (gem), exp
+  { id: 'wortel', name: 'Wortel', seed: 5, secs: 120, gem: 10, exp: 2 },
+  { id: 'tomat', name: 'Tomat', seed: 12, secs: 300, gem: 26, exp: 4 },
+  { id: 'bunga', name: 'Bunga Matahari', seed: 20, secs: 480, gem: 44, exp: 5 },
+  { id: 'jagung', name: 'Jagung', seed: 25, secs: 600, gem: 56, exp: 7 },
+  { id: 'semangka', name: 'Semangka', seed: 60, secs: 1200, gem: 135, exp: 14 },
+  { id: 'labu', name: 'Labu', seed: 110, secs: 1800, gem: 250, exp: 25 }
+];
+const GARDEN_PLOTS = 9;
+function gardenOf(u) {
+  if (!Array.isArray(u.garden)) u.garden = [];
+  while (u.garden.length < GARDEN_PLOTS) u.garden.push(null);
+  u.garden.length = GARDEN_PLOTS; return u.garden;
+}
+const gardenView = (u) => ({ plots: gardenOf(u), crops: GARDEN_CROPS, now: now() });
+const cropOf = (id) => GARDEN_CROPS.find((c) => c.id === id);
+const plotIdx = (b) => { const i = Math.floor(Number(b.plot)); if (!(i >= 0 && i < GARDEN_PLOTS)) throw bad('Petak tidak valid.'); return i; };
+const ripeAt = (p) => { const c = cropOf(p.crop); return p.at + c.secs * 1000 * (p.watered ? 0.75 : 1); };
+route('GET', '/garden', (req) => { const u = auth(req); notBanned(u); fishState(u); return Object.assign({ ok: true, fx: fishState(u) }, gardenView(u)); });
+route('POST', '/garden/plant', (req, p, b) => {
+  const u = auth(req); notBanned(u); throttle('garden:' + u.id, 1, 300);
+  const g = gardenOf(u), i = plotIdx(b), c = cropOf(str(b.crop, 20)); if (!c) throw bad('Tanaman tidak dikenal.');
+  if (g[i]) throw bad('Petak ini sudah ditanami.'); fishState(u);
+  if (u.fishGems < c.seed) throw bad('Diamond kurang. Bibit ' + c.name + ' butuh ' + c.seed + ' 💎.');
+  u.fishGems -= c.seed; g[i] = { crop: c.id, at: now(), watered: false }; logFish(u, 'tanam', c.name + ' -' + c.seed + 'gem'); save();
+  return Object.assign({ ok: true, fx: fishState(u) }, gardenView(u));
+});
+route('POST', '/garden/water', (req, p, b) => {
+  const u = auth(req); notBanned(u); const g = gardenOf(u), i = plotIdx(b), pl = g[i];
+  if (!pl) throw bad('Petak kosong.'); if (pl.watered) throw bad('Sudah disiram.'); if (now() >= ripeAt(pl)) throw bad('Tanaman sudah siap panen.');
+  pl.watered = true; save(); return Object.assign({ ok: true }, gardenView(u));
+});
+route('POST', '/garden/harvest', (req, p, b) => {
+  const u = auth(req); notBanned(u); throttle('garden:' + u.id, 1, 300);
+  const g = gardenOf(u); const idx = b.all ? g.map((_, k) => k) : [plotIdx(b)];
+  let gems = 0, exp = 0, n = 0;
+  for (const i of idx) { const pl = g[i]; if (!pl || now() < ripeAt(pl)) continue; const c = cropOf(pl.crop); gems += c.gem; exp += c.exp; n++; g[i] = null; }
+  if (!n) throw bad('Belum ada yang siap dipanen.');
+  fishState(u); u.fishGems += gems; u.exp = (u.exp || 0) + exp; logFish(u, 'panen', n + ' tanaman +' + gems + 'gem'); save();
+  return Object.assign({ ok: true, harvested: n, gems, exp, user: priv(u), fx: fishState(u) }, gardenView(u));
+});
 route('POST', '/fish/flag', (req, p, b) => {
   const u = auth(req); u.fishFlags = (u.fishFlags || 0) + 1; logFish(u, 'auto-click', 'terdeteksi #' + u.fishFlags); u.fishBlockUntil = now() + Math.min(3, u.fishFlags) * 5 * 60000; save();
   return { ok: true, minutes: Math.min(3, u.fishFlags) * 5 };
@@ -304,7 +360,7 @@ route('POST', '/fish/catch', (req, p, b) => {
   if (f) { if (now() - f.t > 180000) f = null; }
   if (!f) f = fishRoll(u);
   u.fishPending = null;
-  const caught = { id: nid(), name: f.name, spr: f.spr, rarity: f.rarity, tier: f.tier, kg: f.kg, gem: f.gem, exp: f.exp, time: now() };
+  const caught = { id: nid(), name: f.name, mut: f.mut || '', spr: f.spr, rarity: f.rarity, tier: f.tier, kg: f.kg, gem: f.gem, exp: f.exp, time: now() };
   u.exp = (u.exp || 0) + f.exp; u.fishCollection = u.fishCollection || []; u.fishCollection.push(caught);
   if (u.fishCollection.length > 3000) u.fishCollection.splice(0, u.fishCollection.length - 3000);
   logFish(u, 'tangkap', caught.name + ' ' + caught.rarity + ' ' + caught.kg + 'kg +' + caught.gem + 'gem');
