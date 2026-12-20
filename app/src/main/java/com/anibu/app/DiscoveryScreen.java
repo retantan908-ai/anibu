@@ -135,9 +135,9 @@ final class DiscoveryScreen extends Screen {
                     JSONObject poster = a.optJSONObject("posterImage");
                     String image = poster == null ? "" : poster.optString("medium", poster.optString("small"));
                     String slug = a.optString("slug");
-                    String link = "https://kitsu.io/" + resource + "/" + slug;
+                    String link = "api.sansekai.my.id" + resource + "/" + slug;
                     String synopsis = a.optString("synopsis");
-                    addCard(name, image, synopsis, link, "Kitsu");
+                    addCard(name, image, synopsis, link, "sansekai");
                     count++;
                 }
                 if (count == 0) empty();
