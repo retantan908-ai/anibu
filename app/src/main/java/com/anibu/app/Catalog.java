@@ -25,7 +25,9 @@ final class Catalog {
     /** Admin-hidden anime (server list). Removes them from what is already loaded. */
     /** Titles the admins added themselves (anime and films); always listed first. */
     static final ArrayList<Anime> custom = new ArrayList<>();
+    private static long lastCustom;
     static void loadCustom() {
+        lastCustom = System.currentTimeMillis();
         Net.get("/anime/custom", (res, err) -> {
             if (err != null || res == null) return;
             org.json.JSONArray a = res.optJSONArray("items");
@@ -356,6 +358,7 @@ final class Catalog {
 
     /** Live title search against /api/search. */
     static void searchRemote(String q, final Results cb) {
+        if (System.currentTimeMillis() - lastCustom > 60000) loadCustom();
         String enc;
         try { enc = java.net.URLEncoder.encode(q.trim(), "UTF-8"); } catch (Exception e) { return; }
         ApiClient.shared().get("/api/search?q=" + enc, 5 * 60 * 1000L, new ApiClient.JsonCallback() {
@@ -363,6 +366,12 @@ final class Catalog {
                 ArrayList<Anime> out = new ArrayList<>();
                 if (json != null) Anime.collect(json.opt("data") != null ? json.opt("data") : json, out, new HashSet<String>(), 0);
                 for (int i = out.size() - 1; i >= 0; i--) if (hidden.contains(out.get(i).slug)) out.remove(i);
+                // anime buatan admin ikut tampil di hasil pencarian (paling atas)
+                String low = q.toLowerCase(Locale.ROOT).trim();
+                ArrayList<Anime> mine = new ArrayList<>();
+                for (Anime c : custom) if (c.title.toLowerCase(Locale.ROOT).contains(low) && !hidden.contains(c.slug)) mine.add(c);
+                for (int i = out.size() - 1; i >= 0; i--) for (Anime c : mine) if (c.slug.equals(out.get(i).slug)) { out.remove(i); break; }
+                out.addAll(0, mine);
                 cb.on(out);
             }
         });

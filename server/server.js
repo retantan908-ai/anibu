@@ -1254,6 +1254,48 @@ route('PUT', '/admin/synopsis', (req, p, b) => {
   const c = caFind(slug); if (c) c.synopsis = t;
   logA(me, 'ubah sinopsis ' + slug); save(); return { ok: true };
 });
+// ---- notifikasi otomatis: judul anime BARU yang muncul di API anime luar (bukan buatan admin)
+db.animeSeen = db.animeSeen || [];
+const ANIME_FEEDS = process.env.ANIME_FEED ? [process.env.ANIME_FEED] : ['https://rest-api-anime-muehehehe.vercel.app', 'http://node-free-sgp-5.hostkita.xyz:20573'];
+function animeCollect(n, out, depth) {
+  if (!n || depth > 6) return;
+  if (Array.isArray(n)) { for (const x of n) animeCollect(x, out, depth + 1); return; }
+  if (typeof n !== 'object') return;
+  const title = n.title || n.name || n.judul, slug = n.slug || n.seriesSlug || n.series_slug || n.animeId || n.id;
+  if (title && slug && typeof title === 'string' && (typeof slug === 'string' || typeof slug === 'number')) out.push({ slug: String(slug), title: String(title).slice(0, 120), poster: String(n.poster || n.image || n.thumbnail || n.cover || '').slice(0, 400) });
+  else for (const k of Object.keys(n)) animeCollect(n[k], out, depth + 1);
+}
+function animeFetch(base, cb) {
+  const lib = base.startsWith('https') ? require('https') : require('http');
+  const rq = lib.get(base + '/api/ongoing', { timeout: 15000, headers: { Accept: 'application/json' } }, (r) => {
+    let d = ''; r.on('data', (c) => { if (d.length < 3e6) d += c; }); r.on('end', () => { try { cb(null, JSON.parse(d)); } catch (e) { cb(e); } });
+  });
+  rq.on('timeout', () => rq.destroy(new Error('timeout'))); rq.on('error', (e) => cb(e));
+}
+function animeWatch() {
+  if (db.settings.animeAutoNotify === false) return;
+  const tryBase = (i) => {
+    if (i >= ANIME_FEEDS.length) return;
+    animeFetch(ANIME_FEEDS[i], (err, j) => {
+      if (err || !j) return tryBase(i + 1);
+      const list = []; animeCollect(j.data !== undefined ? j.data : j, list, 0);
+      if (!list.length) return;
+      const seen = new Set(db.animeSeen), fresh = list.filter((a, k) => !seen.has(a.slug) && list.findIndex((x) => x.slug === a.slug) === k);
+      if (!fresh.length) return;
+      const first = db.animeSeen.length === 0;   // putaran pertama hanya mencatat, tanpa notifikasi
+      for (const a of fresh) db.animeSeen.push(a.slug);
+      if (db.animeSeen.length > 4000) db.animeSeen.splice(0, db.animeSeen.length - 4000);
+      if (!first) {
+        if (fresh.length <= 3) for (const a of fresh) notifyAll('🆕 Anime baru: ' + a.title, 'Anime baru muncul di NexaStream. Ketuk untuk membuka.', 'anime', { slug: a.slug, title: a.title, poster: a.poster });
+        else notifyAll('🆕 ' + fresh.length + ' anime baru', fresh.slice(0, 3).map((a) => a.title).join(', ') + ' dan lainnya.', 'gift', {});
+      }
+      save();
+    });
+  };
+  tryBase(0);
+}
+const ANIME_MS = Number(process.env.ANIME_WATCH_MS) || 10 * 60 * 1000;
+setTimeout(animeWatch, Math.min(90 * 1000, ANIME_MS)); setInterval(animeWatch, ANIME_MS);
 route('GET', '/anime/over/:slug', (req, p) => { return { ok: true, synopsis: db.synOver[p.slug] || '' }; });
 route('GET', '/anime/custom', (req) => { return { ok: true, items: db.customAnime.slice().reverse().map(caOut) }; });
 // the next two answer in the shape of the outside anime API, so the detail screen and the player work unchanged
