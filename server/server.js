@@ -303,12 +303,12 @@ function fishRoll(u) {
 
 // ---- NexaFish: pulau rumah & kebun
 const GARDEN_CROPS = [ // id, nama, harga bibit (gem), waktu tumbuh (detik), hasil panen (gem), exp
-  { id: 'wortel', name: 'Wortel', seed: 5, secs: 120, gem: 10, exp: 2 },
-  { id: 'tomat', name: 'Tomat', seed: 12, secs: 300, gem: 26, exp: 4 },
-  { id: 'bunga', name: 'Bunga Matahari', seed: 20, secs: 480, gem: 44, exp: 5 },
-  { id: 'jagung', name: 'Jagung', seed: 25, secs: 600, gem: 56, exp: 7 },
-  { id: 'semangka', name: 'Semangka', seed: 60, secs: 1200, gem: 135, exp: 14 },
-  { id: 'labu', name: 'Labu', seed: 110, secs: 1800, gem: 250, exp: 25 }
+  { id: 'wortel', name: 'Wortel', seed: 5, secs: 600, gem: 14, exp: 3 },
+  { id: 'tomat', name: 'Tomat', seed: 12, secs: 1800, gem: 40, exp: 6 },
+  { id: 'bunga', name: 'Bunga Matahari', seed: 20, secs: 3600, gem: 75, exp: 10 },
+  { id: 'jagung', name: 'Jagung', seed: 25, secs: 7200, gem: 150, exp: 16 },
+  { id: 'semangka', name: 'Semangka', seed: 60, secs: 14400, gem: 330, exp: 30 },
+  { id: 'labu', name: 'Labu', seed: 110, secs: 28800, gem: 700, exp: 60 }
 ];
 const GARDEN_PLOTS = 9;
 function gardenOf(u) {
