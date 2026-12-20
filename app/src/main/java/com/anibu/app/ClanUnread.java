@@ -17,11 +17,11 @@ final class ClanUnread {
         long t = System.currentTimeMillis();
         if (t - lastCheck < 6000) return;
         lastCheck = t;
-        final String me = Session.me.uid;
+        final String me = Session.me.uid, tag = Session.me.clanTag;
         Net.get("/clanchat/latest", (res, err) -> {
-            if (res == null) return;
+            if (res == null || Session.me == null) return;
             String id = res.optString("id");
-            boolean now = !id.isEmpty() && !res.optString("uid").equals(me) && !id.equals(prefs(c).getString("seen_" + Session.me.clanTag, ""));
+            boolean now = !id.isEmpty() && !res.optString("uid").equals(me) && !id.equals(prefs(c).getString("seen_" + tag, ""));
             if (now != has) { has = now; if (changed != null) changed.run(); }
         });
     }
