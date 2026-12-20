@@ -143,7 +143,7 @@ public class ApiClient {
                 connection.setRequestMethod("GET");
                 connection.setConnectTimeout(7000);
                 connection.setReadTimeout(10000);
-                connection.setRequestProperty("Accept", "application/json");
+                connection.setRequestProperty("Accept", baseUrl.contains("kitsu.io") ? "application/vnd.api+json" : "application/json");
                 connection.setRequestProperty("User-Agent", USER_AGENT);
                 int code = connection.getResponseCode();
                 InputStream stream = code >= 200 && code < 300 ? connection.getInputStream() : connection.getErrorStream();
