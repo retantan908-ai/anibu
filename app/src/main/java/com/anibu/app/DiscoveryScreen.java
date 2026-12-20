@@ -115,7 +115,7 @@ final class DiscoveryScreen extends Screen {
         } else {
             String resource = "donghua".equals(kind) ? "anime" : "manga";
             String q = query.isEmpty() ? defaultQuery() : query;
-            String path = "/api/edge/" + resource + (("komik".equals(kind) && "popular".equals(q)) ? "" : "?filter[text]=" + Uri.encode(q)) + (("komik".equals(kind) && "popular".equals(q)) ? "?page[limit]=24&sort=-userCount" : "&page[limit]=24&sort=-userCount");
+            String path = "/api/edge/" + resource + (("komik".equals(kind) && "popular".equals(q)) ? "" : "?filter[text]=" + Uri.encode(q)) + (("komik".equals(kind) && "popular".equals(q)) ? "?page[limit]=20&sort=-userCount" : "&page[limit]=20&sort=-userCount");
             ApiClient.shared().getExternal("https://kitsu.io", path, 3 * 60 * 1000L, (json, error) -> {
                 if (id != requestId) return;
                 status.removeAllViews();
