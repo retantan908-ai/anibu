@@ -157,7 +157,11 @@ function viewExchange(body){const s=st(),rate=s.rate||2,g=s.gems||0;
  body.append(hd,bi,bo,bg);}
 function viewBag(body){const list=sorted();if(!list.length){body.innerHTML='<p style="text-align:center;padding:30px;font-weight:700">Tas kosong.</p>';return;}
  list.forEach(f=>{const b=document.createElement('button');b.className='btn alt';b.textContent='Pegang';b.onclick=(e)=>{e.stopPropagation();st().heldFish=f;st().userHold=true;host.style.display='none';hotbar();};body.appendChild(fishRow(f,b));});}
-function viewIndex(body){const fd=found(),g=document.createElement('div');g.className='grid';SP.forEach(([k,n,t])=>{const c=document.createElement('div');c.className='cell';const cv=icon('fish',k,110,70);if(!fd.includes(k))cv.style.filter='brightness(0) opacity(.45)';c.appendChild(cv);c.insertAdjacentHTML('beforeend','<div>'+(fd.includes(k)?n:'???')+'</div><div style="color:'+COL[TIERS[t]]+'">'+TIERS[t]+'</div>');g.appendChild(c);});body.appendChild(g);}
+function viewIndex(body){body.innerHTML='<p style="text-align:center;padding:20px;font-weight:700">Memuat indeks…</p>';
+ const draw=(list,dex,muts)=>{body.innerHTML='';const hd=document.createElement('div');hd.style.cssText='font-weight:900;text-align:center;margin:0 0 8px';hd.textContent='Ditemukan '+list.filter(x=>dex.includes(x.name)).length+' / '+list.length+' spesies';body.appendChild(hd);
+  if(muts&&muts.length){const m=document.createElement('div');m.style.cssText='font-size:12px;text-align:center;margin-bottom:8px;font-weight:700';m.textContent='Mutasi: '+muts.map(x=>x.name+' ('+x.chance+'%)').join(' · ');body.appendChild(m);}
+  const g=document.createElement('div');g.className='grid';list.forEach(x=>{const ok=dex.includes(x.name),c=document.createElement('div');c.className='cell';const cv=icon('fish',x.spr,110,70);if(!ok)cv.style.filter='brightness(0) opacity(.45)';c.appendChild(cv);c.insertAdjacentHTML('beforeend','<div>'+(ok?x.name:'???')+'</div><div style="color:'+COL[TIERS[x.tier]]+'">'+TIERS[x.tier]+'</div>');g.appendChild(c);});body.appendChild(g);};
+ G().api('/fish/dex','GET').then(r=>draw(r.species,r.dex||[],r.muts)).catch(()=>{const fd=found();draw(SP.map(([k,n,t])=>({spr:k,name:n,tier:t})),SP.filter(x=>fd.includes(x[0])).map(x=>x[1]),null);});}
 
 
 function viewTools(body,r){

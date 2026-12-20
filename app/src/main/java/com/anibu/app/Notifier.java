@@ -55,7 +55,7 @@ final class Notifier {
         });
     }
 
-    private static void system(Activity a, JSONObject n) {
+    static void system(Context a, JSONObject n) {
         try {
             NotificationManager nm = (NotificationManager) a.getSystemService(Context.NOTIFICATION_SERVICE);
             if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new NotificationChannel("anibu", "NexaStream", NotificationManager.IMPORTANCE_HIGH));

@@ -283,13 +283,23 @@ final class Giveaway {
             if (res == null) return;
             box.removeAllViews();
             JSONArray a = res.optJSONArray("items");
+            java.util.ArrayList<JSONObject> show = new java.util.ArrayList<>();
             for (int i = 0; a != null && i < a.length(); i++) {
-                final JSONObject g = a.optJSONObject(i);
-                if (g == null) continue;
+                JSONObject q = a.optJSONObject(i);
+                if (q == null) continue;
+                JSONArray qc = q.optJSONArray("claimed");
+                if (q.optBoolean("done") && (qc == null || qc.length() == 0)) continue;
+                show.add(q);
+            }
+            // yang masih berjalan lebih dulu, tampilkan maksimal 3 supaya tidak menutupi chat global
+            java.util.Collections.sort(show, (x, y) -> Boolean.compare(x.optBoolean("done"), y.optBoolean("done")));
+            final int more = Math.max(0, show.size() - 3);
+            while (show.size() > 3) show.remove(show.size() - 1);
+            for (int i = 0; i < show.size(); i++) {
+                final JSONObject g = show.get(i);
                 boolean over = g.optBoolean("done");
                 JSONArray cl = g.optJSONArray("claimed");
                 if (cl == null) cl = new JSONArray();
-                if (over && cl.length() == 0) continue;
 
                 LinearLayout card = new LinearLayout(act);
                 card.setOrientation(LinearLayout.VERTICAL);
@@ -337,6 +347,11 @@ final class Giveaway {
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
                 lp.setMargins(Ui.dp(12), Ui.dp(4), Ui.dp(12), Ui.dp(4));
                 box.addView(card, lp);
+            }
+            if (more > 0) {
+                TextView mt = Ui.text(act, "+" + more + " giveaway lainnya", 11f, muted(), true);
+                mt.setGravity(Gravity.CENTER);
+                box.addView(mt, new LinearLayout.LayoutParams(-1, -2));
             }
         });
     }

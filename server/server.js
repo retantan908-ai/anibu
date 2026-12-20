@@ -17,9 +17,10 @@ let db = { seq: 0, nextUser: 1, users: [], sessions: {}, chat: [], comments: {},
   stats: {}, reports: [], suggestions: [], devices: [], clanChat: {}, audit: [],
   settings: {} };
 try { db = Object.assign(db, JSON.parse(fs.readFileSync(DB_FILE, 'utf8'))); } catch (e) { /* first run */ }
-const DEFAULTS = { spotifyId: '', spotifySecret: '', voiceOpen: true, nobarOpen: true, ytOpen: true, spotifyOpen: false, voiceMax: 6, turnUrl: '', turnUser: '', turnPass: '', gaOpen: true, gaExpPerPremiumDay: 150, gaCoinsPerExp: 2, gaExpDailyCap: 3000, gaTax: 25, gaPremiumDayPrice: 100, gaMaxWinners: 50, gaMinutes: 10, registerOpen: true, chatOpen: true, commentsOpen: true, dailyCoins: 20, minCoins: 1, minExp: 2, dayCoinCap: 60, dayExpCap: 240,
+const DEFAULTS = { spotifyId: '', spotifySecret: '', voiceOpen: true, nobarOpen: true, ytOpen: true, spotifyOpen: false, voiceMax: 6, turnUrl: '', turnUser: '', turnPass: '', gaOpen: true, gaExpPerPremiumDay: 150, gaCoinsPerExp: 2, gaExpDailyCap: 30000, gaTax: 25, gaPremiumDayPrice: 100, gaMaxWinners: 50, gaMinutes: 10, registerOpen: true, chatOpen: true, commentsOpen: true, dailyCoins: 20, minCoins: 1, minExp: 2, dayCoinCap: 60, dayExpCap: 240,
   tgToken: '', tgChatId: '', tgUser: '', activeServer: 'http://node-free-sgp-2.hostkita.xyz:20026', backupHours: 6, clanPrice: 500, clanRenamePrice: 300, premiumPrice: 10000, trakteerToken: '', update: null };
 db.settings = Object.assign({}, DEFAULTS, db.settings || {});
+if (Number(db.settings.gaExpDailyCap) === 3000) db.settings.gaExpDailyCap = 30000; // batas harian lama terlalu kecil: giveaway ke-2 dst tidak dapat EXP
 delete db.settings.watchCoins; delete db.settings.watchExp;
 db.market = db.market || []; db.donations = db.donations || [];
 db.customAnime = db.customAnime || []; db.synOver = db.synOver || {}; db.qris = db.qris || []; db.dm = db.dm || {}; db.hidden = db.hidden || []; db.bannedHw = db.bannedHw || [];
@@ -216,7 +217,8 @@ route('POST', '/fish/islands/:code/chat', (req, p, b) => {
   const message = str(b.text, 240);
   if (!message) throw bad('Pesan kosong.');
   island.messages = island.messages || [];
-  island.messages.push({ uid: u.id, name: u.username, text: message, time: now() });
+  throttle('fishchat:' + u.id, 1, 400);
+  island.messages.push({ uid: u.id, name: u.username, text: message, emo: b.emo ? 1 : 0, time: now() });
   if (island.messages.length > 100) island.messages.splice(0, island.messages.length - 100);
   save(); return { ok: true };
 });
@@ -226,6 +228,11 @@ route('POST', '/fish/islands/:code/leave', (req, p) => {
   if (island.players) delete island.players[u.id];
   if (!Object.keys(island.players || {}).length) delete db.fishIslands[island.code];
   save(); return { ok: true };
+});
+route('GET', '/fish/dex', (req) => {
+  const u = auth(req);
+  if (!Array.isArray(u.fishDex)) { u.fishDex = []; for (const c of u.fishCollection || []) { let n = String(c.name || ''); for (const m of FISH_MUT) if (n.startsWith(m[0] + ' ')) n = n.slice(m[0].length + 1); if (n && !u.fishDex.includes(n)) u.fishDex.push(n); } save(); }
+  return { ok: true, species: FISH_SP.map((x) => ({ spr: x[0], name: x[1], tier: x[2], min: x[3], max: x[4] })), dex: u.fishDex, muts: FISH_MUT.map((m) => ({ name: m[0], chance: m[1], mult: m[2] })), mutsFound: u.fishMuts || [] };
 });
 route('GET', '/fish/profile', (req) => {
   const u = auth(req);
@@ -298,7 +305,7 @@ function fishRoll(u) {
   let gem = Math.max(1, Math.round(FISH_GEM[tier] * (0.7 + fr * 0.9)));
   let mut = '', mroll = Math.random() * 100, acc = 0, kgm = Math.round(kg * 100) / 100, expm = FISH_EXP[tier];
   for (const m of FISH_MUT) { acc += m[1]; if (mroll < acc) { mut = m[0]; gem = Math.max(1, Math.round(gem * m[2])); kgm = Math.round(kg * m[3] * 100) / 100; expm = Math.round(expm * Math.min(3, m[2])); break; } }
-  return { name: mut ? mut + ' ' + sp[1] : sp[1], mut, spr: sp[0], rarity: FISH_TIERS[tier], tier, kg: kgm, fr: Math.round(fr * 100) / 100, gem, exp: expm };
+  return { name: mut ? mut + ' ' + sp[1] : sp[1], base: sp[1], mut, spr: sp[0], rarity: FISH_TIERS[tier], tier, kg: kgm, fr: Math.round(fr * 100) / 100, gem, exp: expm };
 }
 
 // ---- NexaFish: pulau rumah & kebun
@@ -319,12 +326,17 @@ const GARDEN_SIZES = [ // ukuran hasil panen: [nama, peluang %, pengali]
 ];
 function rollSize() { let r = Math.random() * 100, a = 0; for (const s of GARDEN_SIZES) { a += s[1]; if (r < a) return { n: s[0], m: s[2] }; } return { n: 'Normal', m: 1 }; }
 const GARDEN_PLOTS = 16;
+function rollBig() { const r = Math.random() * 100; return r < 6 ? { n: 'Raksasa', m: 5 } : r < 36 ? { n: 'Jumbo', m: 2.2 } : { n: 'Besar', m: 1.5 }; }
+const BENI_ITEMS = [
+  { id: 'pupuk', name: 'Pupuk Kilat', desc: 'Semua tanaman yang masih tumbuh dipercepat 40% dari sisa waktu.', price: 25 },
+  { id: 'ajaib', name: 'Bibit Ajaib', desc: 'Tanaman berikutnya yang kamu tanam pasti berukuran Besar atau lebih.', price: 50 }
+];
 function gardenOf(u) {
   if (!Array.isArray(u.garden)) u.garden = [];
   while (u.garden.length < GARDEN_PLOTS) u.garden.push(null);
   u.garden.length = GARDEN_PLOTS; return u.garden;
 }
-const gardenView = (u) => ({ plots: gardenOf(u), crops: GARDEN_CROPS, now: now() });
+const gardenView = (u) => ({ plots: gardenOf(u), crops: GARDEN_CROPS, now: now(), beni: { items: BENI_ITEMS, magic: Number(u.gardenMagic) || 0 } });
 const cropOf = (id) => GARDEN_CROPS.find((c) => c.id === id);
 const plotIdx = (b) => { const i = Math.floor(Number(b.plot)); if (!(i >= 0 && i < GARDEN_PLOTS)) throw bad('Petak tidak valid.'); return i; };
 const ripeAt = (p) => { const c = cropOf(p.crop); return p.at + c.secs * 1000 * (p.watered ? 0.75 : 1); };
@@ -334,7 +346,19 @@ route('POST', '/garden/plant', (req, p, b) => {
   const g = gardenOf(u), i = plotIdx(b), c = cropOf(str(b.crop, 20)); if (!c) throw bad('Tanaman tidak dikenal.');
   if (g[i]) throw bad('Petak ini sudah ditanami.'); fishState(u);
   if (u.fishGems < c.seed) throw bad('Diamond kurang. Bibit ' + c.name + ' butuh ' + c.seed + ' 💎.');
-  u.fishGems -= c.seed; g[i] = { crop: c.id, at: now(), watered: false, sz: rollSize() }; logFish(u, 'tanam', c.name + ' -' + c.seed + 'gem'); save();
+  u.fishGems -= c.seed; g[i] = { crop: c.id, at: now(), watered: false, sz: Number(u.gardenMagic) > 0 ? (u.gardenMagic--, rollBig()) : rollSize() }; logFish(u, 'tanam', c.name + ' -' + c.seed + 'gem'); save();
+  return Object.assign({ ok: true, fx: fishState(u) }, gardenView(u));
+});
+route('POST', '/garden/beni', (req, p, b) => {
+  const u = auth(req); notBanned(u); throttle('beni:' + u.id, 1, 400); fishState(u);
+  const it = BENI_ITEMS.find((x) => x.id === str(b.id, 20)); if (!it) throw bad('Barang tidak ada.');
+  if (u.fishGems < it.price) throw bad('Gem tidak cukup.');
+  const g = gardenOf(u);
+  if (it.id === 'pupuk') {
+    let n = 0; for (const pl of g) { if (!pl) continue; const c = cropOf(pl.crop); if (!c) continue; const rem = pl.at + c.secs * 1000 * (pl.watered ? 0.75 : 1) - now(); if (rem > 0) { pl.at -= Math.floor(rem * 0.4); n++; } }
+    if (!n) throw bad('Belum ada tanaman yang tumbuh.');
+  } else u.gardenMagic = (Number(u.gardenMagic) || 0) + 1;
+  u.fishGems -= it.price; logFish(u, 'beni', it.name + ' -' + it.price + 'gem'); save();
   return Object.assign({ ok: true, fx: fishState(u) }, gardenView(u));
 });
 route('POST', '/garden/water', (req, p, b) => {
@@ -368,8 +392,10 @@ route('POST', '/fish/catch', (req, p, b) => {
   if (f) { if (now() - f.t > 180000) f = null; }
   if (!f) f = fishRoll(u);
   u.fishPending = null;
-  const caught = { id: nid(), name: f.name, mut: f.mut || '', spr: f.spr, rarity: f.rarity, tier: f.tier, kg: f.kg, gem: f.gem, exp: f.exp, time: now() };
+  const caught = { id: nid(), name: f.name, base: f.base || f.name, mut: f.mut || '', spr: f.spr, rarity: f.rarity, tier: f.tier, kg: f.kg, gem: f.gem, exp: f.exp, time: now() };
   u.exp = (u.exp || 0) + f.exp; u.fishCollection = u.fishCollection || []; u.fishCollection.push(caught);
+  u.fishDex = Array.isArray(u.fishDex) ? u.fishDex : []; if (!u.fishDex.includes(caught.base)) u.fishDex.push(caught.base);
+  u.fishMuts = Array.isArray(u.fishMuts) ? u.fishMuts : []; if (caught.mut && !u.fishMuts.includes(caught.mut)) u.fishMuts.push(caught.mut);
   if (u.fishCollection.length > 3000) u.fishCollection.splice(0, u.fishCollection.length - 3000);
   logFish(u, 'tangkap', caught.name + ' ' + caught.rarity + ' ' + caught.kg + 'kg +' + caught.gem + 'gem');
   save();

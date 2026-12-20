@@ -266,6 +266,7 @@ public class PlayerActivity extends Activity {
         status.setVisibility(land ? View.GONE : View.VISIBLE);
         optionsRow.setVisibility(land ? View.GONE : View.VISIBLE);
         panel.setVisibility(land ? View.GONE : View.VISIBLE);
+        if (chatBox != null) chatBox.setVisibility(land ? View.GONE : View.VISIBLE);
         LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) stage.getLayoutParams();
         if (land) {
             lp.height = 0;
@@ -348,6 +349,7 @@ public class PlayerActivity extends Activity {
         });
         chatBox.addView(row);
         root.addView(chatBox, Math.min(root.getChildCount(), root.indexOfChild(stage) + 1), new LinearLayout.LayoutParams(-1, -2));
+        chatBox.setVisibility(getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE ? View.GONE : View.VISIBLE);
     }
 
     private void pollChat() {

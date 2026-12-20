@@ -72,17 +72,9 @@ final class ProfileTabs {
             out.addView(card(act, name, "Level " + r.optLong("level") + " · " + r.optLong("exp") + " EXP", () -> act.push(new RankScreen(act))));
             return;
         }
-        if ("favs".equals(key)) {
-            JSONArray ch = res.optJSONArray("chars");
-            if (ch != null && ch.length() > 0) {
-                StringBuilder sb = new StringBuilder();
-                for (int i = 0; i < ch.length(); i++) sb.append(i > 0 ? ", " : "").append(ch.optString(i));
-                out.addView(card(act, "Karakter favorit", sb.toString(), null));
-            }
-        }
         JSONArray items = res.optJSONArray("items");
         if (items == null || items.length() == 0) {
-            if ("favs".equals(key) && res.optJSONArray("chars") != null && res.optJSONArray("chars").length() > 0) return; out.addView(Rows.note(act, "Belum ada.")); return; }
+            out.addView(Rows.note(act, "Belum ada.")); return; }
         for (int i = 0; i < items.length(); i++) {
             final JSONObject o = items.optJSONObject(i);
             if ("comments".equals(key)) {

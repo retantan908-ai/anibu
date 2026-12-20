@@ -303,20 +303,6 @@ final class StatsScreen extends ListScreen {
             for (int i = 0; i < Math.min(8, rec.size()); i++) box.addView(Rows.animeRow(act, rec.get(i)));
             if (rec.isEmpty()) box.addView(Rows.note(act, "Belum ada yang cocok di katalog yang sudah dimuat."));
         }
-
-        head("KARAKTER ANIME FAVORIT");
-        box.addView(Rows.note(act, Lib.chars.isEmpty() ? "Belum diisi." : android.text.TextUtils.join(", ", Lib.chars)));
-        box.addView(Rows.softButton(act, "Ubah karakter favorit", () -> {
-            final EditText e = new EditText(act);
-            e.setText(android.text.TextUtils.join(", ", Lib.chars));
-            e.setHint("Luffy, Levi, Gojo…");
-            new AlertDialog.Builder(act).setTitle("Karakter favorit (pisahkan koma, maks 12)").setView(e)
-                    .setNegativeButton("Batal", null).setPositiveButton("Simpan", (d, w) -> {
-                        Lib.chars.clear();
-                        for (String s : e.getText().toString().split(",")) { s = s.trim(); if (!s.isEmpty() && Lib.chars.size() < 12) Lib.chars.add(s.length() > 40 ? s.substring(0, 40) : s); }
-                        Lib.backup(act, err -> { Ui.toast(act, err == null ? "Tersimpan." : err); render(); });
-                    }).show();
-        }));
     }
 }
 

@@ -42,7 +42,11 @@ public final class VoiceRoomActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
         web.addJavascriptInterface(new Bridge(), "AnibuBridge");
-        web.setWebViewClient(new WebViewClient());
+        web.setWebViewClient(new WebViewClient() {
+            @Override public void onReceivedError(WebView v, android.webkit.WebResourceRequest rq, android.webkit.WebResourceError er) {
+                if (rq != null && rq.isForMainFrame()) { Ui.toast(VoiceRoomActivity.this, "Voice error, kembali…"); finish(); }
+            }
+        });
         web.setWebChromeClient(new WebChromeClient() {
             @Override public void onPermissionRequest(final PermissionRequest r) {
                 runOnUiThread(() -> r.grant(r.getResources()));
@@ -70,8 +74,14 @@ public final class VoiceRoomActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
-        if (web != null) web.evaluateJavascript("document.getElementById('end').click()", null);
-        else finish();
+        if (web == null || !loaded) { finish(); return; }
+        try {
+            // if the page is broken/errored (no #end button or JS fails) fall back to closing so back never gets stuck
+            web.evaluateJavascript("(function(){var e=document.getElementById('end');if(e){e.click();return 'ok';}return 'none';})()", val -> {
+                if (val == null || !val.contains("ok")) finish();
+            });
+            if (web != null) web.postDelayed(() -> { if (!isFinishing() && web != null && web.getProgress() < 100) finish(); }, 1500);
+        } catch (Exception e) { finish(); }
     }
 
     static volatile String activeRoom = "";
