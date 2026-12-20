@@ -304,13 +304,21 @@ function fishRoll(u) {
 // ---- NexaFish: pulau rumah & kebun
 const GARDEN_CROPS = [ // id, nama, harga bibit (gem), waktu tumbuh (detik), hasil panen (gem), exp
   { id: 'wortel', name: 'Wortel', seed: 5, secs: 600, gem: 14, exp: 3 },
+  { id: 'stroberi', name: 'Stroberi', seed: 8, secs: 900, gem: 22, exp: 4 },
   { id: 'tomat', name: 'Tomat', seed: 12, secs: 1800, gem: 40, exp: 6 },
+  { id: 'kentang', name: 'Kentang', seed: 15, secs: 2700, gem: 58, exp: 8 },
   { id: 'bunga', name: 'Bunga Matahari', seed: 20, secs: 3600, gem: 75, exp: 10 },
   { id: 'jagung', name: 'Jagung', seed: 25, secs: 7200, gem: 150, exp: 16 },
   { id: 'semangka', name: 'Semangka', seed: 60, secs: 14400, gem: 330, exp: 30 },
-  { id: 'labu', name: 'Labu', seed: 110, secs: 28800, gem: 700, exp: 60 }
+  { id: 'anggur', name: 'Anggur', seed: 90, secs: 21600, gem: 520, exp: 45 },
+  { id: 'labu', name: 'Labu', seed: 110, secs: 28800, gem: 700, exp: 60 },
+  { id: 'nanas', name: 'Nanas', seed: 200, secs: 43200, gem: 1300, exp: 100 }
 ];
-const GARDEN_PLOTS = 9;
+const GARDEN_SIZES = [ // ukuran hasil panen: [nama, peluang %, pengali]
+  ['Raksasa', 1, 5], ['Jumbo', 7, 2.2], ['Besar', 20, 1.5], ['Mini', 10, 0.6]
+];
+function rollSize() { let r = Math.random() * 100, a = 0; for (const s of GARDEN_SIZES) { a += s[1]; if (r < a) return { n: s[0], m: s[2] }; } return { n: 'Normal', m: 1 }; }
+const GARDEN_PLOTS = 16;
 function gardenOf(u) {
   if (!Array.isArray(u.garden)) u.garden = [];
   while (u.garden.length < GARDEN_PLOTS) u.garden.push(null);
@@ -326,7 +334,7 @@ route('POST', '/garden/plant', (req, p, b) => {
   const g = gardenOf(u), i = plotIdx(b), c = cropOf(str(b.crop, 20)); if (!c) throw bad('Tanaman tidak dikenal.');
   if (g[i]) throw bad('Petak ini sudah ditanami.'); fishState(u);
   if (u.fishGems < c.seed) throw bad('Diamond kurang. Bibit ' + c.name + ' butuh ' + c.seed + ' 💎.');
-  u.fishGems -= c.seed; g[i] = { crop: c.id, at: now(), watered: false }; logFish(u, 'tanam', c.name + ' -' + c.seed + 'gem'); save();
+  u.fishGems -= c.seed; g[i] = { crop: c.id, at: now(), watered: false, sz: rollSize() }; logFish(u, 'tanam', c.name + ' -' + c.seed + 'gem'); save();
   return Object.assign({ ok: true, fx: fishState(u) }, gardenView(u));
 });
 route('POST', '/garden/water', (req, p, b) => {
@@ -338,7 +346,7 @@ route('POST', '/garden/harvest', (req, p, b) => {
   const u = auth(req); notBanned(u); throttle('garden:' + u.id, 1, 300);
   const g = gardenOf(u); const idx = b.all ? g.map((_, k) => k) : [plotIdx(b)];
   let gems = 0, exp = 0, n = 0;
-  for (const i of idx) { const pl = g[i]; if (!pl || now() < ripeAt(pl)) continue; const c = cropOf(pl.crop); gems += c.gem; exp += c.exp; n++; g[i] = null; }
+  for (const i of idx) { const pl = g[i]; if (!pl || now() < ripeAt(pl)) continue; const c = cropOf(pl.crop); const m = pl.sz && pl.sz.m ? pl.sz.m : 1; gems += Math.round(c.gem * m); exp += Math.round(c.exp * Math.min(m, 3)); n++; g[i] = null; }
   if (!n) throw bad('Belum ada yang siap dipanen.');
   fishState(u); u.fishGems += gems; u.exp = (u.exp || 0) + exp; logFish(u, 'panen', n + ' tanaman +' + gems + 'gem'); save();
   return Object.assign({ ok: true, harvested: n, gems, exp, user: priv(u), fx: fishState(u) }, gardenView(u));
