@@ -243,7 +243,15 @@ const FISH_SP = [
   ['l0', 'Naga Laut Emas', 3, 200, 2000], ['l1', 'Koi Api', 3, 300, 1500], ['l2', 'Gurita Raksasa', 3, 800, 6000],
   ['m0', 'Naga Magma', 4, 2000, 20000], ['m1', 'Naga Kristal', 4, 1500, 12000],
   ['s0', 'Leviathan Bayangan', 5, 10000, 90000],
-  ['d0', 'Paus Surgawi', 6, 40000, 200000]
+  ['d0', 'Paus Surgawi', 6, 40000, 200000],
+  // +20 spesies baru (sprite memakai gambar tier yang sama)
+  ['c1', 'Ikan Teri', 0, 0.01, 0.1], ['c3', 'Ikan Sepat', 0, 0.1, 0.6], ['c0', 'Ikan Layang', 0, 0.5, 3], ['c2', 'Ikan Gabus', 0, 1, 7],
+  ['u1', 'Ikan Cupang', 1, 0.02, 0.2], ['u3', 'Ikan Kakatua', 1, 1, 6], ['u4', 'Ikan Kerapu', 1, 3, 25], ['u2', 'Ikan Discus', 1, 0.3, 2],
+  ['e0', 'Hiu Martil', 2, 200, 1000], ['e1', 'Ikan Todak', 2, 80, 450], ['e2', 'Pari Manta', 2, 100, 1300], ['e0', 'Tuna Sirip Biru', 2, 150, 700],
+  ['l1', 'Koi Kaisar', 3, 5, 40], ['l0', 'Naga Langit', 3, 400, 3000], ['l2', 'Kraken Kecil', 3, 500, 3500], ['l1', 'Ikan Phoenix', 3, 20, 200],
+  ['m0', 'Naga Es', 4, 3000, 25000], ['m1', 'Hydra Laut', 4, 4000, 30000],
+  ['s0', 'Hantu Samudra', 5, 8000, 70000],
+  ['d0', 'Dewa Laut', 6, 50000, 250000]
 ];
 const FISH_RODS = [
   { id: 'wood', name: 'Kayu', price: 0, power: 1, luck: 0, speed: 0 },
