@@ -36,6 +36,19 @@ public class NotifyService extends Service {
         } catch (Exception ignored) { /* dilarang dari latar belakang: dicoba lagi saat aplikasi dibuka */ }
     }
 
+    /** Ask once to be exempt from battery optimisation, otherwise many phones kill the background service. */
+    static void askBattery(android.app.Activity a, boolean force) {
+        try {
+            if (Build.VERSION.SDK_INT < 23) return;
+            android.content.SharedPreferences sp = a.getSharedPreferences("anibu", Context.MODE_PRIVATE);
+            if (!force && sp.getBoolean("battAsked", false)) return;
+            android.os.PowerManager pm = (android.os.PowerManager) a.getSystemService(Context.POWER_SERVICE);
+            if (pm.isIgnoringBatteryOptimizations(a.getPackageName())) return;
+            sp.edit().putBoolean("battAsked", true).apply();
+            a.startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:" + a.getPackageName())));
+        } catch (Exception ignored) { }
+    }
+
     static void stop(Context c) { try { c.stopService(new Intent(c, NotifyService.class)); } catch (Exception ignored) { } }
 
     @Override public IBinder onBind(Intent i) { return null; }

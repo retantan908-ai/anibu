@@ -282,10 +282,27 @@ final class DetailScreen extends Screen {
             return;
         }
         collectEpisodes(data);
+        final LinearLayout fb = b;
+        View emptyNote = null;
         if (epSlugs.isEmpty()) {
-            b.addView(Rows.note(act, "Daftar episode belum tersedia. Kunci respons: " + Catalog.keys(data)));
-            return;
-        }
+            emptyNote = Rows.note(act, "Daftar episode belum tersedia. Kunci respons: " + Catalog.keys(data));
+            b.addView(emptyNote);
+        } else buildEpisodeUi(b);
+        final View en = emptyNote;
+        // episode tambahan dari admin (untuk anime dari API luar)
+        Net.get("/anime/extra/" + android.net.Uri.encode(detailSlug), (r, e) -> {
+            if (r == null) return;
+            JSONArray a = r.optJSONArray("eps");
+            if (a == null || a.length() == 0) return;
+            for (int i = 0; i < a.length(); i++) { JSONObject o = a.optJSONObject(i); if (o != null) { epSlugs.add(o.optString("eps_slug")); epTitles.add(o.optString("eps_title")); } }
+            if (episodeListBox != null) renderEpisodeRows();
+            else { if (en != null) fb.removeView(en); buildEpisodeUi(fb); }
+        });
+        if (Session.isStaff() && (Session.role.equals("admin") || Session.role.equals("superadmin")))
+            b.addView(Rows.softButton(act, "Episode tambahan (admin)", this::extraDialog));
+    }
+
+    private void buildEpisodeUi(LinearLayout b) {
         b.addView(Rows.button(act, "▶  Mulai nonton", new Runnable() {
             @Override public void run() { play(firstEpisode()); }
         }));
@@ -293,6 +310,41 @@ final class DetailScreen extends Screen {
         episodeListBox.setOrientation(LinearLayout.VERTICAL);
         b.addView(episodeListBox);
         renderEpisodeRows();
+    }
+
+    /** Admin: attach extra episodes (video links) to an anime that comes from the outside API. */
+    private void extraDialog() {
+        Net.get("/admin/extra/" + android.net.Uri.encode(detailSlug), (r, e) -> {
+            if (e != null || r == null) { Ui.toast(act, e == null ? "Gagal memuat." : e); return; }
+            final JSONArray a = r.optJSONArray("eps");
+            String[] names = new String[a == null ? 0 : a.length()];
+            for (int i = 0; i < names.length; i++) names[i] = a.optJSONObject(i).optString("title");
+            new android.app.AlertDialog.Builder(act).setTitle("Episode tambahan (" + names.length + ")")
+                    .setItems(names, (d, i) -> {
+                        final JSONObject x = a.optJSONObject(i);
+                        new android.app.AlertDialog.Builder(act).setTitle(x.optString("title")).setItems(new String[]{"Hapus episode ini"}, (d2, k) ->
+                                Net.delete("/admin/extra/" + android.net.Uri.encode(detailSlug) + "/" + x.optLong("id"), (rr, ee) -> Ui.toast(act, ee == null ? "Dihapus. Buka ulang halaman untuk melihat." : ee))).show();
+                    })
+                    .setNegativeButton("Tutup", null)
+                    .setPositiveButton("+ Tambah (link video)", (d, w) -> addExtra()).show();
+        });
+    }
+
+    private void addExtra() {
+        final android.widget.EditText t = new android.widget.EditText(act); t.setHint("Judul episode (mis. Episode 13)");
+        final android.widget.EditText u = new android.widget.EditText(act); u.setHint("Link video (https://…mp4 / m3u8)");
+        u.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        final android.widget.CheckBox nf = new android.widget.CheckBox(act); nf.setText("Kirim notifikasi episode baru"); nf.setChecked(true);
+        LinearLayout w = new LinearLayout(act); w.setOrientation(LinearLayout.VERTICAL); w.setPadding(Ui.dp(16), Ui.dp(8), Ui.dp(16), 0);
+        w.addView(t); w.addView(u); w.addView(nf);
+        new android.app.AlertDialog.Builder(act).setTitle("Tambah episode").setView(w).setNegativeButton("Batal", null)
+                .setPositiveButton("Simpan", (d, x) -> {
+                    try {
+                        Net.post("/admin/extra/" + android.net.Uri.encode(detailSlug), new JSONObject().put("title", t.getText().toString().trim()).put("url", u.getText().toString().trim())
+                                .put("notify", nf.isChecked()).put("animeTitle", anime.title).put("poster", anime.poster),
+                                (r, e) -> Ui.toast(act, e == null ? "Episode ditambahkan. Buka ulang halaman." : e));
+                    } catch (Exception ignored) { }
+                }).show();
     }
 
     private void renderEpisodeRows() {

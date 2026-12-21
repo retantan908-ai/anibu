@@ -135,6 +135,10 @@ public class PlayerActivity extends Activity {
         heading.setEllipsize(android.text.TextUtils.TruncateAt.END);
         heading.setPadding(Ui.dp(12), 0, 0, 0);
         topBar.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView lapor = Ui.text(this, "⚠ Lapor", 12, 0xFFFFC25A, true);
+        lapor.setPadding(Ui.dp(10), Ui.dp(6), Ui.dp(10), Ui.dp(6));
+        lapor.setOnClickListener(v -> reportVideo());
+        topBar.addView(lapor);
         root.addView(topBar);
 
         stage = new FrameLayout(this) {
@@ -509,6 +513,18 @@ public class PlayerActivity extends Activity {
                     @Override public void onClick(android.content.DialogInterface d, int which) { d.dismiss(); if (which != active) playSource(which); }
                 }).setNeutralButton(nobarRoom.isEmpty() ? "🍿 Nobar bareng teman" : "Nobar aktif", (d, w) -> { if (nobarRoom.isEmpty()) startNobar(); })
                 .setNegativeButton("Tutup", null).show();
+    }
+
+    private void reportVideo() {
+        if (!Session.loggedIn()) { Ui.toast(this, "Masuk dulu untuk melapor."); return; }
+        final String[] reasons = {"Video tidak bisa diputar", "Video terus buffering / patah-patah", "Suara tidak ada / tidak sinkron", "Episode salah / tidak sesuai", "Subtitle bermasalah"};
+        final String target = currentTitle() + " [" + (index >= 0 && index < slugs.length ? slugs[index] : "") + "]" + (active >= 0 && active < links.size() ? " server: " + links.get(active)[0] : "");
+        new android.app.AlertDialog.Builder(this).setTitle("Lapor video").setItems(reasons, (d, i) -> {
+            try {
+                Net.post("/reports", new JSONObject().put("type", "video").put("target", target).put("reason", reasons[i]),
+                        (res, err) -> Ui.toast(this, err == null ? "Laporan terkirim. Terima kasih!" : "Gagal: " + err));
+            } catch (Exception ignored) { }
+        }).setNegativeButton("Batal", null).show();
     }
 
     private void setStatus(String s) { if (status != null) status.setText(s); }

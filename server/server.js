@@ -1147,7 +1147,10 @@ route('POST', '/reports', (req, p, b) => {
   const u = auth(req); notBanned(u); throttle('rep:' + u.id, 5, 600000);
   const reason = str(b.reason, 300);
   if (!reason) throw bad('Isi alasannya.');
-  db.reports.push({ id: nid(), uid: u.id, name: u.username, type: str(b.type, 20) || 'other', target: str(b.target, 300), reason, status: 'open', time: now() });
+  const type = str(b.type, 20) || 'other', target = str(b.target, 300);
+  if (db.reports.some((r) => r.uid === u.id && r.type === type && r.target === target && r.status === 'open' && now() - r.time < 3600000)) return { ok: true, dup: true };
+  db.reports.push({ id: nid(), uid: u.id, name: u.username, type, target, reason, status: 'open', time: now() });
+  if (type === 'video') db.users.forEach((x) => { if (x.role && rank(x.role) >= 2 && !x.banned) notify(x, '⚠ Laporan video', u.username + ': ' + reason + ' — ' + target.slice(0, 100), 'info'); });
   save();
   return { ok: true };
 });
@@ -1344,7 +1347,28 @@ route('GET', '/anime/series/:slug', (req, p) => {
   return { ok: true, data: { title: c.title, poster: c.poster, synopsis: db.synOver[c.slug] || c.synopsis, type: c.type, status: c.status, genres: c.genres, total_episode: c.eps.length,
     episodes: c.eps.slice().reverse().map((e) => ({ eps_title: e.title, eps_slug: c.slug + '~' + e.id })) } };
 });
+// episode tambahan dari admin untuk anime dari API luar: db.extraEps[slug] = [{id,title,url}]
+db.extraEps = db.extraEps || {};
+const exOut = (slug) => (db.extraEps[slug] || []).map((e) => ({ eps_title: e.title, eps_slug: 'nx-extra~' + e.id }));
+route('GET', '/anime/extra/:slug', (req, p) => ({ ok: true, eps: exOut(p.slug) }));
+route('GET', '/admin/extra/:slug', (req, p) => { staff(req, 'admin'); return { ok: true, eps: (db.extraEps[p.slug] || []) }; });
+route('POST', '/admin/extra/:slug', (req, p, b) => {
+  const me = staff(req, 'admin'), url = str(b.url, 600); if (!/^(https?:\/\/|\/media\/)/.test(url)) throw bad('Isi link video (http/https).');
+  const list = (db.extraEps[p.slug] = db.extraEps[p.slug] || []);
+  const e = { id: nid(), title: str(b.title, 80) || 'Episode ' + (list.length + 1), url, created: now() }; list.push(e);
+  if (b.notify !== false) notifyAll('▶ ' + (str(b.animeTitle, 100) || 'Anime'), e.title + ' sudah tayang!', 'anime', { slug: p.slug, title: str(b.animeTitle, 100), poster: str(b.poster, 400) }, me.id);
+  logA(me, 'tambah episode tambahan ' + p.slug + ' / ' + e.title); save(); return { ok: true, ep: e };
+});
+route('DELETE', '/admin/extra/:slug/:eid', (req, p) => {
+  const me = staff(req, 'admin'); db.extraEps[p.slug] = (db.extraEps[p.slug] || []).filter((x) => String(x.id) !== p.eid); if (!db.extraEps[p.slug].length) delete db.extraEps[p.slug];
+  logA(me, 'hapus episode tambahan ' + p.slug); save(); return { ok: true };
+});
 route('GET', '/anime/episode/:eslug', (req, p) => {
+  if (p.eslug.startsWith('nx-extra~')) {
+    const id = p.eslug.split('~')[1]; let e = null; for (const l of Object.values(db.extraEps)) { e = l.find((x) => String(x.id) === id); if (e) break; }
+    if (!e) throw nf('Episode tidak ada.');
+    return { ok: true, data: { title: e.title, stream: [{ reso: '720p', video_data: [{ provide: 'NexaStream', reso: '720p', data: absUrl(req, e.url) }] }] } };
+  }
   const [slug, eid] = p.eslug.split('~'), c = caFind(slug), e = c && c.eps.find((x) => String(x.id) === eid); if (!e) throw nf('Episode tidak ada.');
   return { ok: true, data: { title: e.title, stream: [{ reso: '720p', video_data: [{ provide: 'NexaStream', reso: '720p', data: absUrl(req, e.url) }] }] } };
 });
@@ -2002,7 +2026,7 @@ route('GET', '/leaderboard', (req, p, b, q) => {
   return { ok: true, metric, period, items: users };
 });
 // ---- leaderboard titles: top 10 of every board earns a chip (daily/weekly: #1 diamond, #2 silver, #3-10 bronze; permanent: diamond, donors green)
-const TITLE_NAME = { exp: 'EXP', watch: 'NONTON', donor: 'DONATUR' }, TITLE_PER = { daily: 'HARIAN', weekly: 'MINGGUAN', all: 'PERMANEN' };
+const TITLE_NAME = { exp: 'EXP', watch: 'NONTON', donor: 'DONATUR' }, TITLE_PER = { daily: 'HARIAN', weekly: 'MINGGUAN', all: 'SEMUA' };
 let titleCache = { t: 0, map: new Map() };
 function titleMap() {
   if (now() - titleCache.t < 60000) return titleCache.map;
