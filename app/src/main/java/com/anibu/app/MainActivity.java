@@ -147,8 +147,41 @@ public class MainActivity extends Activity {
         return s;
     }
 
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent ev) {
+        PressFx.dispatch(this, ev);
+        return super.dispatchTouchEvent(ev);
+    }
+
+    private final ArrayList<View> staggered = new ArrayList<>();
+
+    /** Content of the new screen rises in one block after another instead of appearing all at once. */
+    private void stagger(View root) {
+        android.widget.ScrollView sv = findScroll(root, 0);
+        if (sv == null || !(sv.getChildAt(0) instanceof android.view.ViewGroup)) return;
+        android.view.ViewGroup g = (android.view.ViewGroup) sv.getChildAt(0);
+        int n = Math.min(g.getChildCount(), 9);
+        for (int i = 0; i < n; i++) {
+            final View c = g.getChildAt(i);
+            staggered.add(c);
+            c.setAlpha(0f);
+            c.setTranslationY(Ui.dp(20));
+            c.animate().alpha(1f).translationY(0f).setStartDelay(60 + i * 45L).setDuration(300)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator(1.8f)).start();
+        }
+    }
+
+    private static android.widget.ScrollView findScroll(View v, int depth) {
+        if (v instanceof android.widget.ScrollView) return (android.widget.ScrollView) v;
+        if (depth > 3 || !(v instanceof android.view.ViewGroup)) return null;
+        android.view.ViewGroup g = (android.view.ViewGroup) v;
+        for (int i = 0; i < g.getChildCount(); i++) { android.widget.ScrollView s = findScroll(g.getChildAt(i), depth + 1); if (s != null) return s; }
+        return null;
+    }
+
     private void swapTo(Screen next, int dir) {
         if (shown == next) return;
+        for (View c : staggered) { c.animate().cancel(); c.setAlpha(1f); c.setTranslationY(0f); }
+        staggered.clear();
         if (shown != null) shown.onHide();
         final View old = shown == null ? null : shown.view();
         for (int i = stage.getChildCount() - 1; i >= 0; i--) {
@@ -163,6 +196,7 @@ public class MainActivity extends Activity {
         stage.addView(in, new FrameLayout.LayoutParams(-1, -1));
         next.onShow();
         if (old == null) return;
+        if (!(next instanceof ChatScreen) && !(next instanceof DmScreen) && !(next instanceof ClanChatScreen)) stagger(in);
         in.setAlpha(0f);
         in.setTranslationX(dir * Ui.dp(56));
         in.setTranslationY(dir == 0 ? Ui.dp(14) : 0);

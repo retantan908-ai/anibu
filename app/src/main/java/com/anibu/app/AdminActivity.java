@@ -27,6 +27,11 @@ public class AdminActivity extends Activity {
     private LinearLayout body, tabRow, content;
     private String role = "";
 
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent ev) {
+        PressFx.dispatch(this, ev);
+        return super.dispatchTouchEvent(ev);
+    }
+
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         Ui.edgeToEdge(this);
