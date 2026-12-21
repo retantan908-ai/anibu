@@ -184,7 +184,7 @@ final class MangaChapter {
 final class MangaDetailScreen extends Screen {
     private final String mid, name, cover, desc;
     private String lang = "all";
-    private boolean newestFirst = true;
+    private boolean newestFirst = false;
     private int offset, req;
     private final ArrayList<MangaChapter> chapters = new ArrayList<>();
     private LinearLayout tags, chips, status, list, more;
@@ -357,6 +357,21 @@ final class MangaReaderScreen extends Screen {
     private LinearLayout content;
     private final ArrayList<Pg> pages = new ArrayList<>();
     private int sw;
+    private boolean trOn;
+
+    private void toggleTranslate(final MangaChapter c) {
+        if (trOn) { MangaApi.sp().edit().putBoolean("translate", false).apply(); openChapter(idx); return; }
+        new android.app.AlertDialog.Builder(act).setTitle("Terjemah otomatis")
+                .setMessage("Teks bahasa Inggris di halaman komik dibaca dan diterjemahkan ke Indonesia langsung di HP kamu. Pertama kali perlu mengunduh model sekitar 30 MB. Hasilnya otomatis dan bisa kurang sempurna.")
+                .setNegativeButton("Batal", null).setPositiveButton("Aktifkan", (d, w) -> {
+                    Ui.toast(act, "Menyiapkan terjemahan…");
+                    MangaTranslate.ensure(err -> {
+                        if (err != null) { Ui.toast(act, err); return; }
+                        MangaApi.sp().edit().putBoolean("translate", true).apply();
+                        openChapter(idx);
+                    });
+                }).show();
+    }
 
     MangaReaderScreen(MainActivity a, String mid, String name, ArrayList<MangaChapter> list, int idx, boolean desc) {
         super(a); this.mid = mid; this.name = name; this.chapters = new ArrayList<>(list); this.idx = idx; this.desc = desc;
@@ -385,6 +400,14 @@ final class MangaReaderScreen extends Screen {
         pages.clear();
         content.removeAllViews();
         content.addView(Rows.topBar(act, c.label(), true));
+        trOn = MangaApi.sp().getBoolean("translate", false);
+        if (c.lang.equals("en")) {
+            final TextView tg = Rows.chip(act, trOn ? "🌐 Terjemah Indonesia: ON" : "🌐 Terjemah ke Indonesia: OFF", trOn);
+            tg.setOnClickListener(v -> toggleTranslate(c));
+            LinearLayout.LayoutParams tgp = new LinearLayout.LayoutParams(-2, -2);
+            tgp.leftMargin = Ui.dp(12); tgp.bottomMargin = Ui.dp(8);
+            content.addView(tg, tgp);
+        }
         final TextView st = Rows.note(act, "Memuat halaman…");
         content.addView(st);
         scroll.scrollTo(0, 0);
@@ -458,8 +481,17 @@ final class MangaReaderScreen extends Screen {
                 p.slot.addView(t);
                 return;
             }
-            fill(p, bmp);
             p.on = true;
+            Bitmap hit = trOn ? MangaTranslate.cached(p.url) : null;
+            fill(p, hit != null ? hit : bmp);
+            if (trOn && hit == null) MangaTranslate.ensure(err -> {
+                if (err != null) return;
+                MangaTranslate.page(p.url, bmp, out -> {
+                    if (out == null || dead || g != gen || !p.on) return;
+                    p.slot.removeAllViews();
+                    fill(p, out);
+                });
+            });
         });
     }
 

@@ -623,6 +623,7 @@ route('POST', '/giveaways', (req, p, b) => {
   if (db.giveaways.some((g) => g.by === u.id && !g.done)) throw bad('Selesaikan giveaway-mu yang sedang berjalan dulu.');
   const dayPrice = S.gaPremiumDayPrice || 100, cost = amount * winners;
   const tax = Math.ceil(cost * (S.gaTax || 0) / 100), total = cost + tax;
+  giveCap(u, kind === 'coin' ? cost : 0, kind === 'coin' ? 0 : cost, false);
   let free = false;
   if (kind === 'coin') {
     if ((u.anicoin || 0) < total) throw bad('Koin kurang. Butuh ' + total + ' (hadiah ' + cost + ' + pajak ' + tax + ').');
@@ -634,6 +635,7 @@ route('POST', '/giveaways', (req, p, b) => {
     if (!free && have < total) throw bad('Sisa premium kurang. Butuh ' + total + ' hari (hadiah ' + cost + ' + pajak ' + tax + '), sisamu ' + Math.floor(have * 10) / 10 + ' hari.');
     if (!free) u.premiumUntil = (u.premiumUntil || 0) - total * 86400000;
   }
+  giveCap(u, kind === 'coin' ? cost : 0, kind === 'coin' ? 0 : cost, true);
   const g = { id: nid(), by: u.id, byName: u.username, kind, amount, winners, dayPrice, tax, free, created: now(), ends: now() + (S.gaMinutes || 10) * 60000, claimed: [] };
   db.giveaways.push(g);
   const label = kind === 'coin' ? amount + ' koin' : amount + ' hari Premium';
@@ -644,6 +646,15 @@ route('POST', '/giveaways', (req, p, b) => {
   return { ok: true, giveaway: gaOut(g, u.id), coins: u.anicoin };
 });
 // kirim Premium ke pengguna lain: dipotong dari sisa premium pengirim + pajak, pengirim dapat EXP (batas harian sama dengan giveaway)
+// batas kirim harian per akun (koin & hari premium), berlaku untuk giveaway dan kirim premium; superadmin bebas
+function giveCap(u, coins, days, commit) {
+  if (u.role === 'superadmin') return;
+  const dk = dayKey(); if (!u.giveDay || u.giveDay.d !== dk) u.giveDay = { d: dk, c: 0, p: 0 };
+  const S = db.settings, capC = S.giveCapCoins || 5000, capP = S.giveCapDays || 30;
+  if (u.giveDay.c + coins > capC) throw bad('Batas kirim koin ' + capC + ' per hari. Sisa hari ini: ' + Math.max(0, capC - u.giveDay.c) + ' koin.');
+  if (u.giveDay.p + days > capP) throw bad('Batas kirim premium ' + capP + ' hari per hari. Sisa hari ini: ' + Math.max(0, capP - u.giveDay.p) + ' hari.');
+  if (commit) { u.giveDay.c += coins; u.giveDay.p += days; }
+}
 route('POST', '/gift/premium', (req, p, b) => {
   const u = auth(req); notBanned(u);
   const t = db.users.find((x) => x.numId === Math.floor(Number(b.to)));
@@ -652,10 +663,12 @@ route('POST', '/gift/premium', (req, p, b) => {
   const days = Math.floor(Number(b.days));
   if (!(days >= 1 && days <= 365)) throw bad('Jumlah hari 1–365.');
   throttle('gift:' + u.id, 5, 60000);
+  giveCap(u, 0, days, false);
   const S = db.settings, tax = Math.ceil(days * (S.gaTax || 0) / 100), total = days + tax, free = rank(u.role) >= ROLES.length;
   const have = Math.max(0, (u.premiumUntil || 0) - now()) / 86400000;
   if (!free && have < total) throw bad('Sisa premium kurang. Butuh ' + total + ' hari (hadiah ' + days + ' + pajak ' + tax + '), sisamu ' + Math.floor(have * 10) / 10 + ' hari.');
   if (!free) u.premiumUntil = (u.premiumUntil || 0) - total * 86400000;
+  giveCap(u, 0, days, true);
   t.premiumUntil = Math.max(now(), t.premiumUntil || 0) + days * 86400000;
   const want = days * (S.gaExpPerPremiumDay || 0), dk = dayKey();
   if (!u.gaExp || u.gaExp.d !== dk) u.gaExp = { d: dk, n: 0 };
