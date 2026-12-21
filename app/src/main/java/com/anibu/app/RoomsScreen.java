@@ -92,14 +92,14 @@ final class RoomsScreen extends Screen {
                 final JSONObject an = r.optJSONObject("animeObj");
                 go.setOnClickListener(v -> {
                     if (nobar && an != null && !an.optString("slug").isEmpty()) {
-                        Intent i = new Intent(act, PlayerActivity.class);
-                        i.putExtra("slug", an.optString("ep"));
-                        i.putExtra("title", an.optString("epTitle"));
-                        i.putExtra("animeSlug", an.optString("slug"));
-                        i.putExtra("animeTitle", an.optString("title"));
-                        i.putExtra("animePoster", an.optString("poster"));
-                        i.putExtra("nobarRoom", r.optString("id"));
-                        act.startActivity(i);
+                        Intent pi = new Intent(act, PlayerActivity.class);
+                        pi.putExtra("slug", an.optString("ep"));
+                        pi.putExtra("title", an.optString("epTitle"));
+                        pi.putExtra("animeSlug", an.optString("slug"));
+                        pi.putExtra("animeTitle", an.optString("title"));
+                        pi.putExtra("animePoster", an.optString("poster"));
+                        pi.putExtra("nobarRoom", r.optString("id"));
+                        act.startActivity(pi);
                     } else open(act, r.optString("id"));
                 });
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
