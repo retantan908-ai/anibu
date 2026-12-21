@@ -10,8 +10,8 @@ android {
         applicationId 'com.anibu.app'
         minSdk 23
         targetSdk 35
-        versionCode 63
-        versionName '0.22.0'
+        versionCode 64
+        versionName '0.22.1'
     }
 
     // Never commit signing passwords or keystore files into the repository.

@@ -24,7 +24,9 @@ import java.util.Set;
 /** Pembaca komik di dalam aplikasi, memakai API resmi MangaDex (daftar, detail, chapter, halaman gambar). */
 final class MangaApi {
     private MangaApi() {}
-    static final String BASE = "https://api.mangadex.org";
+    /** Everything goes through our own server (/mx/...) so networks that block or intercept MangaDex still work. */
+    static String base() { return Net.base + "/mx/api"; }
+    static String img(String u) { return Net.base + "/mx/img?u=" + android.net.Uri.encode(u); }
     static final String RATING = "&contentRating%5B%5D=safe&contentRating%5B%5D=suggestive";
 
     static String pick(JSONObject map, String... prefer) {
@@ -42,7 +44,7 @@ final class MangaApi {
             JSONObject r = rel.optJSONObject(i);
             if (r == null || !"cover_art".equals(r.optString("type"))) continue;
             JSONObject at = r.optJSONObject("attributes");
-            if (at != null && !at.optString("fileName").isEmpty()) return "https://uploads.mangadex.org/covers/" + m.optString("id") + "/" + at.optString("fileName") + ".256.jpg";
+            if (at != null && !at.optString("fileName").isEmpty()) return img("https://uploads.mangadex.org/covers/" + m.optString("id") + "/" + at.optString("fileName") + ".256.jpg");
         }
         return "";
     }
@@ -112,7 +114,7 @@ final class MangaListScreen extends Screen {
         String lang = idOnly ? "&availableTranslatedLanguage%5B%5D=id" : "&availableTranslatedLanguage%5B%5D=id&availableTranslatedLanguage%5B%5D=en";
         String path = "/manga?limit=20&offset=" + offset + "&includes%5B%5D=cover_art&hasAvailableChapters=true" + lang + MangaApi.RATING
                 + (query.isEmpty() ? "&order%5B" + order + "%5D=desc" : "&title=" + Uri.encode(query) + "&order%5Brelevance%5D=desc");
-        ApiClient.shared().getExternal(MangaApi.BASE, path, 3 * 60 * 1000L, (json, err) -> {
+        ApiClient.shared().getExternal(MangaApi.base(), path, 3 * 60 * 1000L, (json, err) -> {
             if (id != req) return;
             status.removeAllViews();
             if (err != null || json == null) {
@@ -230,7 +232,7 @@ final class MangaDetailScreen extends Screen {
     }
 
     private void loadTags() {
-        ApiClient.shared().getExternal(MangaApi.BASE, "/manga/" + mid, 10 * 60 * 1000L, (json, err) -> {
+        ApiClient.shared().getExternal(MangaApi.base(), "/manga/" + mid, 10 * 60 * 1000L, (json, err) -> {
             if (json == null) return;
             JSONObject d = json.optJSONObject("data"), a = d == null ? null : d.optJSONObject("attributes");
             if (a == null) return;
@@ -272,7 +274,7 @@ final class MangaDetailScreen extends Screen {
         status.addView(Rows.note(act, "Memuat chapter…"));
         String lg = lang.equals("id") ? "&translatedLanguage%5B%5D=id" : lang.equals("en") ? "&translatedLanguage%5B%5D=en" : "&translatedLanguage%5B%5D=id&translatedLanguage%5B%5D=en";
         String path = "/manga/" + mid + "/feed?limit=100&offset=" + offset + lg + "&order%5Bchapter%5D=" + (newestFirst ? "desc" : "asc") + "&includeExternalUrl=0&includeEmptyPages=0" + MangaApi.RATING;
-        ApiClient.shared().getExternal(MangaApi.BASE, path, 2 * 60 * 1000L, (json, err) -> {
+        ApiClient.shared().getExternal(MangaApi.base(), path, 2 * 60 * 1000L, (json, err) -> {
             if (id != req) return;
             status.removeAllViews();
             if (err != null || json == null) {
@@ -359,7 +361,7 @@ final class MangaReaderScreen extends Screen {
         final TextView st = Rows.note(act, "Memuat halaman…");
         content.addView(st);
         scroll.scrollTo(0, 0);
-        ApiClient.shared().getExternal(MangaApi.BASE, "/at-home/server/" + c.id, 0, (json, err) -> {
+        ApiClient.shared().getExternal(MangaApi.base(), "/at-home/server/" + c.id, 0, (json, err) -> {
             if (g != gen || dead) return;
             content.removeView(st);
             if (err != null || json == null) {
@@ -375,7 +377,7 @@ final class MangaReaderScreen extends Screen {
             if (files == null || files.length() == 0 || base.isEmpty()) { content.addView(Rows.note(act, "Chapter ini tidak punya halaman yang bisa dibaca.")); nav(); return; }
             for (int k = 0; k < files.length(); k++) {
                 Pg p = new Pg();
-                p.url = base + dir + hash + "/" + files.optString(k);
+                p.url = img(base + dir + hash + "/" + files.optString(k));
                 p.slot = new LinearLayout(act);
                 p.slot.setOrientation(LinearLayout.VERTICAL);
                 p.slot.setBackgroundColor(0xFF0E0E0E);

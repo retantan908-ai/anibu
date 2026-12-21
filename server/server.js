@@ -2274,6 +2274,22 @@ const server = http.createServer((req, res) => {
   if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/admin')) {
     try { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); return res.end(adminPage()); } catch (e) { return send(404, { error: 'admin.html tidak ada' }); }
   }
+  // MangaDex lewat server sendiri (untuk jaringan yang memblokir/mencegat MangaDex). Hanya GET ke host MangaDex.
+  if (req.method === 'GET' && (url.pathname.startsWith('/mx/api/') || url.pathname === '/mx/img')) {
+    let target;
+    try {
+      if (url.pathname === '/mx/img') { target = new URL(url.searchParams.get('u') || ''); if (!(target.protocol === 'https:' && (target.hostname === 'uploads.mangadex.org' || target.hostname.endsWith('.mangadex.network')))) throw 0; }
+      else target = new URL('https://api.mangadex.org' + url.pathname.slice(7) + url.search);
+    } catch (e) { return send(400, { error: 'Alamat tidak valid.' }); }
+    const up = require('https').get({ host: target.hostname, path: target.pathname + target.search, headers: { 'User-Agent': 'NexaStream/1.0', Accept: url.pathname === '/mx/img' ? 'image/*' : 'application/json' }, timeout: 15000 }, (r) => {
+      const h = { 'Content-Type': r.headers['content-type'] || 'application/octet-stream', 'Cache-Control': url.pathname === '/mx/img' ? 'public, max-age=86400' : 'no-store', 'Access-Control-Allow-Origin': '*' };
+      if (r.headers['content-length']) h['Content-Length'] = r.headers['content-length'];
+      res.writeHead(r.statusCode || 502, h); r.pipe(res);
+    });
+    up.on('timeout', () => up.destroy(new Error('timeout')));
+    up.on('error', () => { if (!res.headersSent) send(502, { error: 'MangaDex tidak bisa dijangkau dari server.' }); else res.end(); });
+    return;
+  }
   if (req.method === 'GET' && url.pathname.startsWith('/media/')) {
     const f = path.basename(url.pathname.slice(7));
     if (!/^[vp]\d+\.[a-z0-9]{2,5}$/.test(f)) return send(404, { error: 'Tidak ada.' });
