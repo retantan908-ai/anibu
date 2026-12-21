@@ -377,7 +377,7 @@ final class MangaReaderScreen extends Screen {
             if (files == null || files.length() == 0 || base.isEmpty()) { content.addView(Rows.note(act, "Chapter ini tidak punya halaman yang bisa dibaca.")); nav(); return; }
             for (int k = 0; k < files.length(); k++) {
                 Pg p = new Pg();
-                p.url = img(base + dir + hash + "/" + files.optString(k));
+                p.url = MangaApi.img(base + dir + hash + "/" + files.optString(k));
                 p.slot = new LinearLayout(act);
                 p.slot.setOrientation(LinearLayout.VERTICAL);
                 p.slot.setBackgroundColor(0xFF0E0E0E);
