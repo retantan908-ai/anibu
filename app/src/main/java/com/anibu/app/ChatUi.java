@@ -159,7 +159,7 @@ final class ChatUi {
             pv.setAdjustViewBounds(true);
             pv.setScaleType(ImageView.ScaleType.FIT_CENTER);
             pv.setMaxHeight(Ui.dp(300));
-            Remote.into(pv, Net.absMedia(img), 720);
+            ApiClient.shared().loadImage(Net.absMedia(img), 720, bmp -> { if (bmp != null) pv.setImageBitmap(bmp); });
             LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(Ui.dp(240), -2);
             ip.topMargin = Ui.dp(4);
             b.addView(pv, ip);

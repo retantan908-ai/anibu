@@ -1359,6 +1359,14 @@ route('GET', '/anime/series/:slug', (req, p) => {
 // episode tambahan dari admin untuk anime dari API luar: db.extraEps[slug] = [{id,title,url}]
 db.extraEps = db.extraEps || {};
 const exOut = (slug) => (db.extraEps[slug] || []).map((e) => ({ eps_title: e.title, eps_slug: 'nx-extra~' + e.id }));
+db.mangaHidden = db.mangaHidden || [];
+route('GET', '/manga/hidden', () => ({ ok: true, ids: db.mangaHidden.map((x) => x.id) }));
+route('POST', '/admin/manga/hide', (req, p, b) => {
+  const me = staff(req, 'admin'), id = str(b.id, 60); if (!/^[0-9a-f-]{36}$/.test(id)) throw bad('ID komik tidak valid.');
+  if (!db.mangaHidden.some((x) => x.id === id)) db.mangaHidden.push({ id, title: str(b.title, 120), by: me.username, at: now() });
+  logA(me, 'hapus komik ' + str(b.title, 60)); save(); return { ok: true };
+});
+route('DELETE', '/admin/manga/hide/:id', (req, p) => { const me = staff(req, 'admin'); db.mangaHidden = db.mangaHidden.filter((x) => x.id !== p.id); logA(me, 'pulihkan komik ' + p.id); save(); return { ok: true }; });
 route('GET', '/anime/extra/:slug', (req, p) => ({ ok: true, eps: exOut(p.slug) }));
 route('GET', '/admin/extra/:slug', (req, p) => { staff(req, 'admin'); return { ok: true, eps: (db.extraEps[p.slug] || []) }; });
 route('POST', '/admin/extra/:slug', (req, p, b) => {

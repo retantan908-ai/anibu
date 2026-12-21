@@ -36,6 +36,16 @@ final class MangaApi {
         while (it.hasNext()) { String v = map.optString(it.next(), ""); if (!v.isEmpty()) return v; }
         return "";
     }
+    static final java.util.HashSet<String> hidden = new java.util.HashSet<>();
+    /** Comics an admin removed from the app (kept on our server). */
+    static void loadHidden(final Runnable done) {
+        Net.get("/manga/hidden", (r, e) -> {
+            hidden.clear();
+            JSONArray a = r == null ? null : r.optJSONArray("ids");
+            for (int i = 0; a != null && i < a.length(); i++) hidden.add(a.optString(i));
+            done.run();
+        });
+    }
     static String title(JSONObject m) { JSONObject a = m.optJSONObject("attributes"); return a == null ? "" : pick(a.optJSONObject("title"), "en", "ja-ro", "id"); }
     static String desc(JSONObject m) { JSONObject a = m.optJSONObject("attributes"); return a == null ? "" : pick(a.optJSONObject("description"), "id", "en"); }
     static String cover(JSONObject m) {
@@ -87,7 +97,7 @@ final class MangaListScreen extends Screen {
         results = new LinearLayout(act); results.setOrientation(LinearLayout.VERTICAL); body.addView(results);
         more = new LinearLayout(act); more.setOrientation(LinearLayout.VERTICAL); body.addView(more);
         drawTabs();
-        reload();
+        MangaApi.loadHidden(this::reload);
         return scroll;
     }
 
@@ -132,7 +142,7 @@ final class MangaListScreen extends Screen {
 
     private void card(final JSONObject m) {
         final String name = MangaApi.title(m);
-        if (name.isEmpty()) return;
+        if (name.isEmpty() || MangaApi.hidden.contains(m.optString("id"))) return;
         final String cover = MangaApi.cover(m), desc = MangaApi.desc(m), mid = m.optString("id");
         LinearLayout card = new LinearLayout(act);
         card.setOrientation(LinearLayout.HORIZONTAL);
@@ -228,6 +238,21 @@ final class MangaDetailScreen extends Screen {
         drawChips();
         loadTags();
         reload();
+        if (Session.isAdmin()) {
+            Rows.gap(body, 14);
+            body.addView(Rows.softButton(act, "Hapus komik ini dari aplikasi (admin)", () -> new android.app.AlertDialog.Builder(act).setTitle("Hapus komik?")
+                    .setMessage("Komik ini disembunyikan untuk semua pengguna. Bisa dikembalikan lewat server.").setNegativeButton("Batal", null)
+                    .setPositiveButton("Hapus", (d, w) -> {
+                        try {
+                            Net.post("/admin/manga/hide", new JSONObject().put("id", mid).put("title", name), (r, e) -> {
+                                if (e != null) { Ui.toast(act, e); return; }
+                                MangaApi.hidden.add(mid);
+                                Ui.toast(act, "Komik dihapus dari aplikasi.");
+                                act.pop();
+                            });
+                        } catch (Exception ignored) { }
+                    }).show()));
+        }
         return scroll;
     }
 
@@ -288,10 +313,12 @@ final class MangaDetailScreen extends Screen {
                 JSONObject o = arr.optJSONObject(i), a = o == null ? null : o.optJSONObject("attributes");
                 if (a == null || a.optInt("pages") <= 0 || !a.isNull("externalUrl") && !a.optString("externalUrl").isEmpty()) continue;
                 MangaChapter c = new MangaChapter();
-                c.id = o.optString("id"); c.num = a.optString("chapter", ""); c.title = a.optString("title", ""); c.lang = a.optString("translatedLanguage"); c.pages = a.optInt("pages");
-                boolean dup = false;
-                for (MangaChapter x : chapters) if (x.num.equals(c.num) && x.lang.equals(c.lang)) { dup = true; break; }
-                if (!dup) chapters.add(c);
+                c.id = o.optString("id"); c.num = a.optString("chapter", ""); c.title = a.isNull("title") ? "" : a.optString("title", "").replace("null", "").trim(); c.lang = a.optString("translatedLanguage"); c.pages = a.optInt("pages");
+                // one entry per chapter number: Indonesian wins over English, extra scanlation groups are dropped
+                int at = -1;
+                if (!c.num.isEmpty()) for (int k = 0; k < chapters.size(); k++) if (chapters.get(k).num.equals(c.num)) { at = k; break; }
+                if (at < 0) chapters.add(c);
+                else if (c.lang.equals("id") && !chapters.get(at).lang.equals("id")) chapters.set(at, c);
             }
             drawList();
             more.removeAllViews();
