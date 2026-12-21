@@ -1125,7 +1125,8 @@ route('POST', '/announcements', (req, p, b) => {
   const u = staff(req, 'admin'); logA(u, 'pengumuman: ' + str(b.title, 40));
   const title = str(b.title, 80), body = str(b.body, 500);
   if (!title || !body) throw bad('Isi judul dan isi pengumuman.');
-  db.announcements.push({ id: nid(), title, body, by: u.id, time: now() }); save();
+  db.announcements.push({ id: nid(), title, body, by: u.id, time: now() });
+  notifyAll('📢 ' + title, body.slice(0, 120), 'announce', null, u.id); save();
   return { ok: true };
 });
 route('DELETE', '/announcements/:id', (req, p) => { staff(req, 'admin'); db.announcements = db.announcements.filter((a) => String(a.id) !== p.id); save(); return { ok: true }; });
@@ -1864,7 +1865,8 @@ route('PUT', '/admin/update', (req, p, b) => {
   const link = str(b.link, 300);
   if (link && !/^https?:\/\//i.test(link)) throw bad('Link harus diawali http:// atau https://');
   db.settings.update = { version: str(b.version, 20), title: str(b.title, 60) || 'Ada update baru!', text: str(b.text, 400), link, at: now() };
-  logA(me, 'umumkan update ' + db.settings.update.version); save();
+  logA(me, 'umumkan update ' + db.settings.update.version);
+  notifyAll('⬆ ' + db.settings.update.title + (db.settings.update.version ? ' v' + db.settings.update.version : ''), db.settings.update.text.slice(0, 120), 'update', null, me.id); save();
   return { ok: true, update: db.settings.update };
 });
 

@@ -58,6 +58,8 @@ final class ProfileMenuScreen extends Screen {
         section(box, "PERSONALISASI");
         group(box,
             row("🔔", "Pengaturan Notifikasi", "Banner dan notifikasi HP", this::notifDialog),
+            row("🎞", "Pengaturan Video", "Loncat ketuk 2x, intro/outro, resolusi, ganti server", () -> VideoPrefs.dialog(act)),
+            row("🖼", "Background Chat", "Gambar latar chat dari galerimu", () -> ChatBg.dialog(act)),
             row("💬", "Custom Chat Bubble", "Warna bubble chat kamu", this::bubbleDialog),
             row("🎨", "Tema Biru (Premium)", Theme.blue ? "Aktif · ketuk untuk kembali ke tema komik" : "Ganti tampilan komik jadi tema biru", () -> {
                 if (!Theme.allowed()) { Ui.toast(act, "Tema Biru khusus member Premium."); return; }

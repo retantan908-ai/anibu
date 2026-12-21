@@ -90,7 +90,7 @@ final class ChatScreen extends Screen {
         col.addView(inputHost, new LinearLayout.LayoutParams(-1, -2));
         renderInput();
         renderList();
-        return col;
+        return ChatBg.wrap(act, col);
     }
 
     private String inputKey = "";

@@ -19,7 +19,11 @@ final class UpdateDialog {
             final JSONObject u = res.optJSONObject("update");
             if (u == null) return;
             SharedPreferences sp = a.getSharedPreferences("anibu_net", Activity.MODE_PRIVATE);
-            if (sp.getLong("update_seen", 0) >= u.optLong("at")) return;
+            String mine = "";
+            try { mine = a.getPackageManager().getPackageInfo(a.getPackageName(), 0).versionName; } catch (Exception ignored) { }
+            String latest = u.optString("version").replaceFirst("^[vV]", "");
+            boolean outdated = !latest.isEmpty() && !mine.isEmpty() && !latest.equals(mine);   // still on an older build: remind on every launch
+            if (!outdated && sp.getLong("update_seen", 0) >= u.optLong("at")) return;
             if (a.isFinishing()) return;
             sp.edit().putLong("update_seen", u.optLong("at")).apply();
             final android.app.Dialog dlg = new android.app.Dialog(a);

@@ -87,6 +87,7 @@ final class HomeScreen extends Screen {
         buildHeader();
         buildProfileCard();
         buildBanner();
+        buildAnnouncement();
         buildQuickActions();
         buildTrendingSection();
         extras = new HomeExtras(act, col);
@@ -305,6 +306,44 @@ final class HomeScreen extends Screen {
     }
 
     // ---------------------------------------------------------------- banner
+
+    /** Latest announcement shown right on Beranda. */
+    private void buildAnnouncement() {
+        final LinearLayout card = new LinearLayout(act);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(16), dp(14), dp(16), dp(14));
+        card.setBackground(Ui.glass(10, false));
+        card.setVisibility(View.GONE);
+        col.addView(card, new LinearLayout.LayoutParams(-1, -2));
+        gap(12);
+        Net.get("/announcements", (res, err) -> {
+            if (res == null) return;
+            org.json.JSONArray a = res.optJSONArray("items");
+            if (a == null || a.length() == 0) return;
+            org.json.JSONObject o = a.optJSONObject(0);
+            card.removeAllViews();
+            LinearLayout head = new LinearLayout(act);
+            head.setGravity(Gravity.CENTER_VERTICAL);
+            head.addView(t("📢  Pengumuman", 15, Color.WHITE, true), new LinearLayout.LayoutParams(0, -2, 1));
+            TextView info = t("Info", 11, 0xFFDDDDDD, true);
+            info.setPadding(dp(10), dp(4), dp(10), dp(4));
+            info.setBackground(Ui.round(0x33FFFFFF, 12, 0, 0));
+            head.addView(info);
+            card.addView(head);
+            TextView ti = t(o.optString("title"), 14, Color.WHITE, true);
+            ti.setPadding(0, dp(8), 0, dp(2));
+            card.addView(ti);
+            TextView bd = t(o.optString("body"), 13, 0xFFD0D0D0, false);
+            bd.setMaxLines(3);
+            bd.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            card.addView(bd);
+            TextView more = t("Selengkapnya ›", 12.5f, 0xFFFFFFFF, true);
+            more.setPadding(0, dp(8), 0, 0);
+            card.addView(more);
+            card.setOnClickListener(v -> act.push(new AnnouncementsScreen(act)));
+            card.setVisibility(View.VISIBLE);
+        });
+    }
 
     private void buildBanner() {
         banner = new SwipeFrame(act, new SwipeFrame.OnSwipe() {

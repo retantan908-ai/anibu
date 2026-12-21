@@ -80,7 +80,7 @@ final class ClanChatScreen extends Screen {
         col.addView(MentionSuggest.attach(act, input), new LinearLayout.LayoutParams(-1, -2));
         col.addView(row);
         list.addView(Rows.note(act, "Memuat chat clan…"));
-        return col;
+        return ChatBg.wrap(act, col);
     }
 
     private void send() {

@@ -80,7 +80,7 @@ final class DmScreen extends Screen {
         send.setOnClickListener(v -> send());
         col.addView(row);
         list.addView(Rows.note(act, "Memuat…"));
-        return col;
+        return ChatBg.wrap(act, col);
     }
 
     private void send() {

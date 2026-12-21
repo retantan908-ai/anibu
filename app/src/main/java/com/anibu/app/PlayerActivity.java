@@ -148,10 +148,11 @@ public class PlayerActivity extends Activity {
                     if (player == null) return false;
                     boolean fwd = ev.getX() > getWidth() / 2f;
                     long dur = player.getDuration();
-                    long t = player.getCurrentPosition() + (fwd ? 10000 : -10000);
+                    final int sk = VideoPrefs.seek(PlayerActivity.this);
+                    long t = player.getCurrentPosition() + (fwd ? sk * 1000L : -sk * 1000L);
                     t = Math.max(0, dur > 0 ? Math.min(t, dur) : t);
                     player.seekTo(t);
-                    hud.setText(fwd ? "+10 dtk ▶▶" : "◀◀ -10 dtk");
+                    hud.setText(fwd ? "+" + sk + " dtk ▶▶" : "◀◀ -" + sk + " dtk");
                     hud.setVisibility(View.VISIBLE);
                     hud.removeCallbacks(hideHud);
                     hud.postDelayed(hideHud, 700);
@@ -342,11 +343,6 @@ public class PlayerActivity extends Activity {
         head.addView(Ui.text(this, "● LIVE", 12.5f, 0xFFFF5A5A, true));
         TextView who = Ui.text(this, "  Nobar bareng teman", 12, Ui.MUTED, false);
         head.addView(who, new LinearLayout.LayoutParams(0, -2, 1));
-        head.addView(pill("🎙 Voice", () -> {
-            Intent vi = new Intent(this, VoiceRoomActivity.class);
-            vi.putExtra("roomId", nobarRoom);
-            startActivity(vi);
-        }));
         TextView swap = pill("Ganti ▾", () -> { showEpisodes = !showEpisodes; applyLayout(); });
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-2, -2);
         sl.leftMargin = Ui.dp(8);
@@ -657,7 +653,12 @@ public class PlayerActivity extends Activity {
         if (!(payload instanceof JSONObject)) return false;
         JSONArray st = ((JSONObject) payload).optJSONArray("stream");
         if (st == null) return false;
-        final String[] pref = {"720p", "480p", "1080p", "360p"};
+        final String rp = VideoPrefs.reso(this);
+        final String[] base = {"720p", "480p", "1080p", "360p"};
+        final ArrayList<String> prefL = new ArrayList<>();
+        if (!rp.equals("auto")) prefL.add(rp);
+        for (String x : base) if (!prefL.contains(x)) prefL.add(x);
+        final String[] pref = prefL.toArray(new String[0]);
         HashSet<String> seen = new HashSet<>();
         ArrayList<String[]> found = new ArrayList<>();
         for (int i = 0; i < st.length(); i++) {
@@ -812,6 +813,7 @@ public class PlayerActivity extends Activity {
                 }
 
                 @Override public void onPlayerError(final PlaybackException e) {
+                    if (!VideoPrefs.autoServer(PlayerActivity.this)) { setStatus(name + " gagal (" + e.getErrorCodeName() + "). Pilih server lain di Pengaturan."); return; }
                     setStatus(name + " gagal (" + e.getErrorCodeName() + "). Mencoba server berikutnya…");
                     handler.post(new Runnable() { @Override public void run() { if (active == ix) playNext(ix + 1); } });
                 }
@@ -824,7 +826,7 @@ public class PlayerActivity extends Activity {
             player.setPlayWhenReady(true);
             watchdog = new Runnable() {
                 @Override public void run() {
-                    if (player != null && player.getPlaybackState() != Player.STATE_READY && active == ix) {
+                    if (player != null && player.getPlaybackState() != Player.STATE_READY && active == ix && VideoPrefs.autoServer(PlayerActivity.this)) {
                         setStatus(name + " terlalu lama merespons. Mencoba server berikutnya…");
                         playNext(ix + 1);
                     }
@@ -1113,7 +1115,7 @@ public class PlayerActivity extends Activity {
             if (autoSkipSwitch != null && autoSkipSwitch.isChecked() && player != null && player.isPlaying()) {
                 long duration = player.getDuration();
                 long position = player.getCurrentPosition();
-                if (!outroSkipped && duration > 240000 && duration - position <= 90000) {
+                if (!outroSkipped && duration > 240000 && duration - position <= VideoPrefs.outro(PlayerActivity.this) * 1000L) {
                     outroSkipped = true;
                     player.seekTo(duration);
                 }
@@ -1127,8 +1129,8 @@ public class PlayerActivity extends Activity {
         long duration = player.getDuration();
         if (duration > 240000 && player.getCurrentPosition() < 5000) {
             introSkipped = true;
-            player.seekTo(90000);
-            setStatus("Intro dilewati (Beta • 01:30)");
+            player.seekTo(VideoPrefs.intro(this) * 1000L);
+            setStatus("Intro dilewati (" + VideoPrefs.intro(this) + " dtk)");
         }
     }
 
