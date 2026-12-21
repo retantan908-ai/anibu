@@ -131,7 +131,7 @@ final class ProfileMenuScreen extends Screen {
                 .setNegativeButton("Batal", null)
                 .setPositiveButton("Simpan", (d, w) -> {
                     sp.edit().putBoolean("notifOn", on[0]).putBoolean("notifSys", on[1]).putBoolean("notifInstant", on[2]).apply();
-                    if (on[2]) { NotifyService.start(act.getApplicationContext()); NotifyService.askBattery(act, true); } else NotifyService.stop(act.getApplicationContext());
+                    if (on[2]) { NotifyService.start(act.getApplicationContext()); } else NotifyService.stop(act.getApplicationContext());
                     Ui.toast(act, "Tersimpan.");
                 }).show();
     }
