@@ -17,6 +17,12 @@ final class NameTag {
     static View make(final Context c, final JSONObject m) {
         LinearLayout col = new LinearLayout(c);
         col.setOrientation(LinearLayout.VERTICAL);
+        View ttl = TitleChip.make(c, m);
+        if (ttl != null) {
+            LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-2, -2);
+            tl.bottomMargin = Ui.dp(3);
+            col.addView(ttl, tl);
+        }
         LinearLayout row = new LinearLayout(c);
         row.setGravity(Gravity.CENTER_VERTICAL);
         String badge = m.optString("badge");

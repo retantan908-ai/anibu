@@ -88,7 +88,7 @@ public final class VoiceRoomActivity extends Activity {
 
     @Override protected void onDestroy() {
         if (roomId != null && roomId.equals(activeRoom)) activeRoom = "";
-        if (roomId != null && Session.loggedIn()) Net.post("/rooms/" + roomId + "/leave", new JSONObject(), (r, e) -> { });
+        if (roomId != null && !roomId.equals(PlayerActivity.nobarActive) && Session.loggedIn()) Net.post("/rooms/" + roomId + "/leave", new JSONObject(), (r, e) -> { });
         playState = "";
         if (web != null) { web.destroy(); web = null; }
         super.onDestroy();

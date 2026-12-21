@@ -89,7 +89,19 @@ final class RoomsScreen extends Screen {
                 LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(-1, -2);
                 gp.topMargin = Ui.dp(8);
                 c.addView(go, gp);
-                go.setOnClickListener(v -> open(act, r.optString("id")));
+                final JSONObject an = r.optJSONObject("animeObj");
+                go.setOnClickListener(v -> {
+                    if (nobar && an != null && !an.optString("slug").isEmpty()) {
+                        Intent i = new Intent(act, PlayerActivity.class);
+                        i.putExtra("slug", an.optString("ep"));
+                        i.putExtra("title", an.optString("epTitle"));
+                        i.putExtra("animeSlug", an.optString("slug"));
+                        i.putExtra("animeTitle", an.optString("title"));
+                        i.putExtra("animePoster", an.optString("poster"));
+                        i.putExtra("nobarRoom", r.optString("id"));
+                        act.startActivity(i);
+                    } else open(act, r.optString("id"));
+                });
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
                 lp.topMargin = Ui.dp(12);
                 list.addView(c, lp);

@@ -79,7 +79,7 @@ function eqItem(u, type) { const it = u.eq && itemById(u.eq[type]); return it &&
 function deco(u) {
   const lv = levelOf(u), ri = rankIdx(lv), b = eqItem(u, 'border'), bd = eqItem(u, 'badge'), fx = eqItem(u, 'nameFx');
   return { level: lv, rank: ri, rankName: ri < 0 ? '' : TIERS[ri][1], premium: isPrem(u), bf: b ? b.file : '', badge: bd ? bd.file : '', fx: fx ? fx.fx : '',
-    role: u.role || '', clanColor: (u.clanTag && (clanOf(u.clanTag) || {}).color) || '', clanStyle: u.clanTag ? ((clanOf(u.clanTag) || {}).tagStyle | 0) : 0 };
+    role: u.role || '', clanColor: (u.clanTag && (clanOf(u.clanTag) || {}).color) || '', clanStyle: u.clanTag ? ((clanOf(u.clanTag) || {}).tagStyle | 0) : 0, title: titleMap().get(u.id) || undefined };
 }
 const pub = (u) => Object.assign({ id: u.id, numId: u.numId, username: u.username, photo: u.photo || '', border: u.border || '', clanTag: u.clanTag || '', verified: isPrem(u) }, deco(u));
 const priv = (u) => Object.assign(deco(u), { hide: u.hide || {}, premiumUntil: u.premiumUntil || 0, inv: u.inv || {}, eq: u.eq || {}, dailyDone: u.lastDaily === dayKey(), muted: (u.mutedUntil || 0) > now(), lastSeen: u.lastSeen || 0, id: u.id, numId: u.numId, username: u.username, email: u.email, bio: u.bio || '', photo: u.photo || '',
@@ -643,6 +643,29 @@ route('POST', '/giveaways', (req, p, b) => {
   logA(u, 'giveaway ' + label + ' x' + winners); save();
   return { ok: true, giveaway: gaOut(g, u.id), coins: u.anicoin };
 });
+// kirim Premium ke pengguna lain: dipotong dari sisa premium pengirim + pajak, pengirim dapat EXP (batas harian sama dengan giveaway)
+route('POST', '/gift/premium', (req, p, b) => {
+  const u = auth(req); notBanned(u);
+  const t = db.users.find((x) => x.numId === Math.floor(Number(b.to)));
+  if (!t || t.banned) throw nf('Pengguna tidak ada.');
+  if (t.id === u.id) throw bad('Tidak bisa mengirim ke diri sendiri.');
+  const days = Math.floor(Number(b.days));
+  if (!(days >= 1 && days <= 365)) throw bad('Jumlah hari 1–365.');
+  throttle('gift:' + u.id, 5, 60000);
+  const S = db.settings, tax = Math.ceil(days * (S.gaTax || 0) / 100), total = days + tax, free = rank(u.role) >= ROLES.length;
+  const have = Math.max(0, (u.premiumUntil || 0) - now()) / 86400000;
+  if (!free && have < total) throw bad('Sisa premium kurang. Butuh ' + total + ' hari (hadiah ' + days + ' + pajak ' + tax + '), sisamu ' + Math.floor(have * 10) / 10 + ' hari.');
+  if (!free) u.premiumUntil = (u.premiumUntil || 0) - total * 86400000;
+  t.premiumUntil = Math.max(now(), t.premiumUntil || 0) + days * 86400000;
+  const want = days * (S.gaExpPerPremiumDay || 0), dk = dayKey();
+  if (!u.gaExp || u.gaExp.d !== dk) u.gaExp = { d: dk, n: 0 };
+  const gain = Math.max(0, Math.min(want, (S.gaExpDailyCap || 30000) - u.gaExp.n));
+  if (gain > 0) { u.gaExp.n += gain; u.exp = (u.exp || 0) + gain; recordLb(u, 'exp', gain); }
+  notify(t, '🎁 Hadiah Premium dari ' + u.username, '+' + days + ' hari Premium', 'gift');
+  notify(u, '🎁 Premium terkirim', days + ' hari ke ' + t.username + (tax ? ' (pajak ' + tax + ' hari)' : '') + (gain ? ' · +' + gain + ' EXP' : ''), 'gift');
+  logA(u, 'kirim premium ' + days + 'h ke #' + t.numId); save();
+  return { ok: true, days, tax, exp: gain, premiumUntil: u.premiumUntil || 0 };
+});
 route('GET', '/giveaways/info', (req) => {
   const u = auth(req), S = db.settings;
   return { ok: true, tax: S.gaTax || 0, maxWinners: S.gaMaxWinners || 50, minutes: S.gaMinutes || 10, coins: u.anicoin || 0, premiumDays: Math.floor(Math.max(0, (u.premiumUntil || 0) - now()) / 8640000) / 10, free: rank(u.role) >= ROLES.length, expPerDay: S.gaExpPerPremiumDay || 0, coinsPerExp: Math.max(1, S.gaCoinsPerExp || 2), expCap: S.gaExpDailyCap || 3000, expToday: (u.gaExp && u.gaExp.d === dayKey()) ? u.gaExp.n : 0 };
@@ -678,7 +701,12 @@ function roomSweep() {
     for (const uid of Object.keys(r.members)) if (t - r.members[uid].last > 15000) { delete r.members[uid]; delete r.sig[uid]; }
     if (r.bot && !r.music && t - r.bot.idleSince > 300000) r.bot = null;
     const ids = Object.keys(r.members);
-    if (!ids.length) { if (t - r.created > 60000) delete db.rooms[id]; continue; }
+    if (!ids.length) {
+      if (r.kind === 'nobar') { r.emptyAt = r.emptyAt || t; if (t - r.emptyAt > 12 * 3600000) delete db.rooms[id]; }   // nobar keeps running (position extrapolated) until the host closes it
+      else if (t - r.created > 60000) delete db.rooms[id];
+      continue;
+    }
+    r.emptyAt = 0;
     if (!r.members[r.host]) { r.host = ids.sort((a, b) => r.members[a].joined - r.members[b].joined)[0]; r.hostName = r.members[r.host].name; }
   }
 }
@@ -711,12 +739,12 @@ route('GET', '/music/search', async (req, p, b, q) => {
   spCache.set(key, { items, exp: now() + 6 * 3600000 }); if (spCache.size > 300) spCache.delete(spCache.keys().next().value);
   return { ok: true, items };
 });
-route('GET', '/rooms', (req) => { auth(req); roomSweep(); return { ok: true, items: Object.values(db.rooms).filter((r) => Object.keys(r.members).length).map((r) => ({ id: r.id, name: r.name, kind: r.kind, hostName: r.hostName, count: Object.keys(r.members).length, anime: r.anime ? r.anime.title : '', music: !!r.music })) }; });
+route('GET', '/rooms', (req) => { auth(req); roomSweep(); return { ok: true, items: Object.values(db.rooms).filter((r) => Object.keys(r.members).length || r.kind === 'nobar').map((r) => ({ id: r.id, name: r.name, kind: r.kind, hostName: r.hostName, count: Object.keys(r.members).length, anime: r.anime ? r.anime.title : '', animeObj: r.anime ? Object.assign({}, r.anime, r.play && r.play.ep ? { ep: r.play.ep, epTitle: r.play.epTitle || r.anime.epTitle } : {}) : null, music: !!r.music })) }; });
 route('POST', '/rooms', (req, p, b) => {
   const u = auth(req); notBanned(u); roomSweep(); const S = db.settings, kind = b.kind === 'nobar' ? 'nobar' : 'voice';
   if (kind === 'voice' && !S.voiceOpen && !u.role) throw deny('Voice room sedang ditutup admin.');
   if (kind === 'nobar' && !S.nobarOpen && !u.role) throw deny('Nobar sedang ditutup admin.');
-  if (Object.values(db.rooms).some((r) => r.host === u.id)) throw bad('Kamu sudah punya room aktif. Tutup dulu.');
+  for (const x of Object.values(db.rooms)) if (x.host === u.id) { if (!Object.keys(x.members).length) delete db.rooms[x.id]; else throw bad('Kamu sudah punya room aktif. Tutup dulu.'); }
   const r = { id: String(nid()), name: str(b.name, 40) || ('Room ' + u.username), kind, host: u.id, hostName: u.username, created: now(), members: {}, sig: {}, anime: null, play: null, music: null };
   if (kind === 'nobar' && b.anime) r.anime = { slug: str(b.anime.slug, 150), title: str(b.anime.title, 120), poster: str(b.anime.poster, 300), ep: str(b.anime.ep, 150), epTitle: str(b.anime.epTitle, 80) };
   db.rooms[r.id] = r; logA(u, 'buat ' + kind + ' room'); return { ok: true, id: r.id };
@@ -1955,21 +1983,45 @@ route('GET', '/lb/exp', (req) => {
     .map((u) => Object.assign(pub(u), { exp: u.exp || 0 }));
   return { ok: true, items: top };
 });
+function lbValue(u, metric, period, dBy) {
+  const today = dayKey(), start = period === 'daily' ? today : period === 'weekly' ? weekKey() : '';
+  const inRange = (k) => k >= start && k <= today;
+  if (metric === 'exp') return period === 'all' ? (u.exp || 0) : Object.entries(u.lbDaily || {}).reduce((n, e) => n + (inRange(e[0]) ? (e[1].exp || 0) : 0), 0);
+  if (metric === 'watch') return period === 'all' ? ((u.watch && u.watch.totalMins) || 0) : Object.entries(u.lbDaily || {}).reduce((n, e) => n + (inRange(e[0]) ? (e[1].watch || 0) : 0), 0);
+  const list = dBy ? (dBy.get(u.numId) || []) : db.donations.filter((d) => d.numId === u.numId);
+  return list.filter((d) => period === 'all' || (dayKeyAt(d.time) >= start && dayKeyAt(d.time) <= today)).reduce((n, d) => n + d.amount, 0) + (period === 'all' ? (u.donorAdj || 0) : 0);
+}
+const donBy = () => { const m = new Map(); for (const d of db.donations) { if (!m.has(d.numId)) m.set(d.numId, []); m.get(d.numId).push(d); } return m; };
 route('GET', '/leaderboard', (req, p, b, q) => {
   auth(req, false);
   const metric = ['exp', 'watch', 'donor'].includes(q.get('metric')) ? q.get('metric') : 'exp';
   const period = ['daily', 'weekly', 'all'].includes(q.get('period')) ? q.get('period') : 'all';
-  const today = dayKey();
-  const start = period === 'daily' ? today : period === 'weekly' ? weekKey() : '';
-  const users = db.users.filter((u) => !u.role && !u.banned).map((u) => {
-    let value = 0;
-    if (metric === 'exp') value = period === 'all' ? (u.exp || 0) : Object.entries(u.lbDaily || {}).reduce((n, e) => n + (e[0] >= start && e[0] <= today ? (e[1].exp || 0) : 0), 0);
-    else if (metric === 'watch') value = period === 'all' ? ((u.watch && u.watch.totalMins) || 0) : Object.entries(u.lbDaily || {}).reduce((n, e) => n + (e[0] >= start && e[0] <= today ? (e[1].watch || 0) : 0), 0);
-    else value = db.donations.filter((d) => d.numId === u.numId && (period === 'all' || dayKeyAt(d.time) >= start && dayKeyAt(d.time) <= today)).reduce((n, d) => n + d.amount, 0) + (period === 'all' ? (u.donorAdj || 0) : 0);
-    return Object.assign(pub(u), { value, exp: u.exp || 0, watchMinutes: (u.watch && u.watch.totalMins) || 0 });
-  }).filter((u) => u.value > 0).sort((a, b) => b.value - a.value).slice(0, 30);
+  const dBy = metric === 'donor' ? donBy() : null;
+  const users = db.users.filter((u) => !u.role && !u.banned).map((u) => Object.assign(pub(u), { value: lbValue(u, metric, period, dBy), exp: u.exp || 0, watchMinutes: (u.watch && u.watch.totalMins) || 0 }))
+    .filter((u) => u.value > 0).sort((a, b) => b.value - a.value).slice(0, 30);
   return { ok: true, metric, period, items: users };
 });
+// ---- leaderboard titles: top 10 of every board earns a chip (daily/weekly: #1 diamond, #2 silver, #3-10 bronze; permanent: diamond, donors green)
+const TITLE_NAME = { exp: 'EXP', watch: 'NONTON', donor: 'DONATUR' }, TITLE_PER = { daily: 'HARIAN', weekly: 'MINGGUAN', all: 'PERMANEN' };
+let titleCache = { t: 0, map: new Map() };
+function titleMap() {
+  if (now() - titleCache.t < 60000) return titleCache.map;
+  titleCache.t = now();
+  const map = new Map(), best = new Map(), dBy = donBy(), users = db.users.filter((u) => !u.role && !u.banned);
+  const PRI = { donor: 6, diamond: 5, silver: 3, bronze: 2 };
+  for (const metric of ['exp', 'watch', 'donor']) for (const period of ['daily', 'weekly', 'all']) {
+    users.map((u) => ({ u, v: lbValue(u, metric, period, dBy) })).filter((x) => x.v > 0).sort((a, b) => b.v - a.v).slice(0, 10).forEach((x, i) => {
+      const rk = i + 1;
+      const tier = period === 'all' ? (metric === 'donor' ? 'donor' : 'diamond') : (rk === 1 ? 'diamond' : rk === 2 ? 'silver' : 'bronze');
+      const pw = period === 'all' ? 3 : period === 'weekly' ? 2 : 1;
+      const score = (period === 'all' || tier === 'diamond' ? PRI[tier] : PRI[tier] - (period === 'weekly' ? 0 : 0.5)) * 1000 + pw * 100 + (11 - rk);
+      const cur = best.get(x.u.id);
+      if (!cur || score > cur.score) best.set(x.u.id, { score, tier, text: 'TOP ' + rk + ' · ' + TITLE_NAME[metric] + ' ' + TITLE_PER[period] });
+    });
+  }
+  for (const [id, v] of best) map.set(id, { tier: v.tier, text: v.text });
+  titleCache.map = map; return map;
+}
 
 // ---- direct messages
 const dmKey = (a, b) => (a < b ? a + '|' + b : b + '|' + a);

@@ -100,7 +100,7 @@ public class PlayerActivity extends Activity {
             titles = new String[]{in.getStringExtra("title") == null ? "Episode" : in.getStringExtra("title")};
         }
         index = Math.max(0, Math.min(in.getIntExtra("index", 0), Math.max(0, slugs.length - 1)));
-        if (in.getStringExtra("nobarRoom") != null) { nobarRoom = in.getStringExtra("nobarRoom"); handler.post(nobarLoop); }
+        if (in.getStringExtra("nobarRoom") != null) { nobarRoom = in.getStringExtra("nobarRoom"); nobarActive = nobarRoom; handler.post(nobarLoop); }
         if (in.getStringExtra("animeSlug") != null) animeSlug = in.getStringExtra("animeSlug");
         if (in.getStringExtra("animeTitle") != null) animeTitle = in.getStringExtra("animeTitle");
         if (in.getStringExtra("animePoster") != null) animePoster = in.getStringExtra("animePoster");
@@ -310,10 +310,11 @@ public class PlayerActivity extends Activity {
                     .put("ep", index >= 0 && index < slugs.length ? slugs[index] : "").put("epTitle", index < titles.length ? titles[index] : "");
             Net.post("/rooms", new JSONObject().put("kind", "nobar").put("name", "Nobar " + animeTitle).put("anime", an), (res, err) -> {
                 if (err != null) { Ui.toast(this, err); return; }
-                nobarHost = res.optString("id");
-                nobarRoom = nobarHost;
+                nobarRoom = res.optString("id");
+                nobarActive = nobarRoom;
                 handler.post(nobarLoop);
-                RoomsScreen.open(this, nobarHost);
+                applyLayout();
+                Ui.toast(this, "Room nobar dibuat. Teman bisa gabung dari menu Voice Room & Nobar.");
             });
         } catch (Exception e) { Ui.toast(this, "Gagal membuat nobar."); }
     }
@@ -346,6 +347,11 @@ public class PlayerActivity extends Activity {
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-2, -2);
         sl.leftMargin = Ui.dp(8);
         head.addView(swap, sl);
+        closeBtn = pill("Tutup", this::closeNobarDialog);
+        closeBtn.setVisibility(nobarIsHost ? View.VISIBLE : View.GONE);
+        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-2, -2);
+        cl.leftMargin = Ui.dp(8);
+        head.addView(closeBtn, cl);
         chatBox.addView(head);
         chatScroll = new ScrollView(this);
         chatScroll.setVerticalScrollBarEnabled(false);
@@ -417,32 +423,82 @@ public class PlayerActivity extends Activity {
         });
     }
 
-    // ---- nobar: the host publishes position, followers sync to it
-    private String nobarRoom = "", nobarHost = "";
+    // ---- nobar: host publishes position, everyone else follows. The server keeps extrapolating the position
+    // while the room is empty, so coming back resumes mid-episode; the video only stops when the room is closed.
+    private String nobarRoom = "";
+    static volatile String nobarActive = "";
+    private boolean nobarSynced, nobarIsHost, nobarGone;
+    private String lastFollowEp = "";
+    private TextView closeBtn;
+
+    private void nobarApply(JSONObject pl, long now, boolean first) {
+        if (pl == null || player == null) return;
+        double target = pl.optDouble("pos") + (pl.optBoolean("playing") ? (now - pl.optLong("at")) / 1000.0 : 0);
+        double cur = player.getCurrentPosition() / 1000.0;
+        if (Math.abs(cur - target) > (first ? 2 : 6)) player.seekTo((long) (Math.max(0, target) * 1000));
+        boolean want = pl.optBoolean("playing");
+        if (want != player.getPlayWhenReady()) player.setPlayWhenReady(want);
+    }
+
     private final Runnable nobarLoop = new Runnable() {
         @Override public void run() {
-            if (nobarRoom.isEmpty()) return;
+            if (nobarRoom.isEmpty() || nobarGone) return;
             pollChat();
-            if (!nobarHost.isEmpty()) {
-                if (player != null) {
-                    try {
-                        VoiceRoomActivity.playState = new JSONObject().put("pos", player.getCurrentPosition() / 1000.0).put("playing", player.isPlaying())
-                                .put("ep", index >= 0 && index < slugs.length ? slugs[index] : "").put("epTitle", index < titles.length ? titles[index] : "").toString();
-                    } catch (Exception ignored) { }
+            JSONObject body = new JSONObject();
+            try {
+                if (nobarSynced && nobarIsHost && !stopped && player != null) {
+                    JSONObject pl = new JSONObject().put("pos", player.getCurrentPosition() / 1000.0).put("playing", player.getPlayWhenReady())
+                            .put("ep", index >= 0 && index < slugs.length ? slugs[index] : "").put("epTitle", index < titles.length ? titles[index] : "");
+                    body.put("play", pl);
+                    VoiceRoomActivity.playState = pl.toString();
                 }
-            } else {
-                Net.post("/rooms/" + nobarRoom + "/sync", new JSONObject(), (r, e) -> {
-                    if (r == null || r.optJSONObject("room") == null || player == null) return;
-                    JSONObject pl = r.optJSONObject("room").optJSONObject("play");
-                    if (pl == null) return;
-                    double target = pl.optDouble("pos") + (pl.optBoolean("playing") ? (r.optLong("now") - pl.optLong("at")) / 1000.0 : 0);
-                    if (Math.abs(player.getCurrentPosition() / 1000.0 - target) > 4) player.seekTo((long) (target * 1000));
-                    if (pl.optBoolean("playing") != player.getPlayWhenReady()) player.setPlayWhenReady(pl.optBoolean("playing"));
-                });
-            }
+            } catch (Exception ignored) { }
+            Net.post("/rooms/" + nobarRoom + "/sync", body, (r, e) -> {
+                if (isFinishing()) return;
+                if (e != null) {
+                    if (e.contains("ditutup") || e.contains("dikeluarkan") || e.contains("tidak ada")) { nobarGone = true; Ui.toast(PlayerActivity.this, e); finish(); }
+                    return;
+                }
+                if (r == null) return;
+                JSONObject room = r.optJSONObject("room");
+                if (room == null) { nobarGone = true; Ui.toast(PlayerActivity.this, "Room nobar ditutup."); finish(); return; }
+                nobarIsHost = r.optBoolean("isHost");
+                if (closeBtn != null) closeBtn.setVisibility(nobarIsHost ? View.VISIBLE : View.GONE);
+                JSONObject pl = room.optJSONObject("play");
+                if (!nobarSynced) {
+                    if (player == null) return;
+                    nobarSynced = true;
+                    if (!nobarIsHost || pl != null) nobarApply(pl, r.optLong("now"), true);
+                    return;
+                }
+                if (nobarIsHost || stopped || player == null || pl == null) return;
+                String ep = pl.optString("ep");
+                if (!ep.isEmpty() && !ep.equals(lastFollowEp) && !(index >= 0 && index < slugs.length && slugs[index].equals(ep))) {
+                    lastFollowEp = ep;
+                    int at = -1;
+                    for (int k = 0; k < slugs.length; k++) if (slugs[k].equals(ep)) at = k;
+                    if (at < 0) { slugs = new String[]{ep}; titles = new String[]{pl.optString("epTitle", "Episode")}; at = 0; }
+                    index = at;
+                    nobarSynced = false;
+                    loadEpisode(index);
+                    return;
+                }
+                nobarApply(pl, r.optLong("now"), false);
+            });
             handler.postDelayed(this, 2000);
         }
     };
+
+    private void closeNobarDialog() {
+        new android.app.AlertDialog.Builder(this).setTitle("Tutup room nobar?")
+                .setMessage("Video berhenti untuk semua orang.")
+                .setNegativeButton("Batal", null)
+                .setPositiveButton("Tutup room", (d, w) -> {
+                    Net.delete("/rooms/" + nobarRoom, (r, e) -> { });
+                    nobarGone = true;
+                    finish();
+                }).show();
+    }
 
     private void showSettings() {
         if (links.isEmpty()) { Ui.toast(this, "Server belum dimuat."); return; }
@@ -696,7 +752,12 @@ public class PlayerActivity extends Activity {
                     .setConnectTimeoutMs(15000)
                     .setReadTimeoutMs(20000);
             player = new ExoPlayer.Builder(this)
-                    .setMediaSourceFactory(new DefaultMediaSourceFactory(http)).build();
+                    .setMediaSourceFactory(new DefaultMediaSourceFactory(http))
+                    // voice chat takes audio focus; without this the video kept pausing while people talked
+                    .setAudioAttributes(new androidx.media3.common.AudioAttributes.Builder()
+                            .setUsage(androidx.media3.common.C.USAGE_MEDIA)
+                            .setContentType(androidx.media3.common.C.AUDIO_CONTENT_TYPE_MOVIE).build(), nobarRoom.isEmpty())
+                    .build();
             playerView.setShowNextButton(true);
             playerView.setShowPreviousButton(true);
             playerView.setPlayer(new EpisodeNav(player));
@@ -704,7 +765,7 @@ public class PlayerActivity extends Activity {
                 @Override public void onPlaybackStateChanged(int st) {
                     if (st == Player.STATE_BUFFERING) setStatus("Buffering " + name + "…");
                     else if (st == Player.STATE_READY) {
-                        if (!resumedOnce && player != null) {
+                        if (!resumedOnce && player != null && nobarRoom.isEmpty()) {
                             resumedOnce = true;
                             long sp = getSharedPreferences("resume2", 0).getLong(resumeKey(), 0);
                             long du = player.getDuration();
@@ -1191,6 +1252,10 @@ public class PlayerActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        if (!nobarRoom.isEmpty()) {
+            if (nobarRoom.equals(nobarActive)) nobarActive = "";
+            if (!nobarGone && Session.loggedIn()) Net.post("/rooms/" + nobarRoom + "/leave", new JSONObject(), (r, e) -> { });
+        }
         stopEmbedMonitor();
         syncWatchPlayback(false);
         flushRewards();

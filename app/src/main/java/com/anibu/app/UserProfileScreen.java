@@ -50,6 +50,12 @@ final class UserProfileScreen extends Screen {
         av.addView(new AvatarView(act, 104).bind(u.optString("username"), u.optString("photo"), u.optString("border"), u.optString("bf")),
                 new FrameLayout.LayoutParams(Ui.dp(104), Ui.dp(104), Gravity.CENTER));
         hero.addView(av, new LinearLayout.LayoutParams(Ui.dp(128), Ui.dp(128)));
+        View ttl = TitleChip.make(act, u);
+        if (ttl != null) {
+            LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-2, -2);
+            tl.bottomMargin = Ui.dp(6);
+            hero.addView(ttl, tl);
+        }
         LinearLayout nameRow = new LinearLayout(act);
         nameRow.setGravity(Gravity.CENTER_VERTICAL);
         String badge = u.optString("badge");
@@ -110,6 +116,10 @@ final class UserProfileScreen extends Screen {
             box.addView(Rows.button(act, "Kirim pesan", new Runnable() {
                 @Override public void run() { act.push(new DmScreen(act, nn)); }
             }));
+            Rows.gap(box, 8);
+            box.addView(Rows.softButton(act, "🎁 Kirim Premium", new Runnable() {
+                @Override public void run() { giftDialog(nn, u.optString("username")); }
+            }));
         }
         Rows.gap(box, 12);
         box.addView(ProfileTabs.make(act, u.optLong("numId")));
@@ -120,6 +130,30 @@ final class UserProfileScreen extends Screen {
                 @Override public void run() { act.push(new ClanDetailScreen(act, tag)); }
             }));
         }
+    }
+
+    private void giftDialog(final long to, final String name) {
+        Net.get("/giveaways/info", (info, err) -> {
+            if (err != null || info == null) { Ui.toast(act, err == null ? "Gagal memuat." : err); return; }
+            final int tax = info.optInt("tax");
+            final android.widget.EditText in = new android.widget.EditText(act);
+            in.setHint("Jumlah hari (1–365)");
+            in.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+            String msg = "Premiummu: " + info.optDouble("premiumDays") + " hari" + (info.optBoolean("free") ? " (gratis untuk role tertinggi)" : "")
+                    + "\nPajak " + tax + "% dipotong dari premiummu.\nKamu dapat +" + info.optInt("expPerDay") + " EXP per hari yang dikirim.";
+            new android.app.AlertDialog.Builder(act).setTitle("Kirim Premium ke " + name).setMessage(msg).setView(in)
+                    .setNegativeButton("Batal", null).setPositiveButton("Kirim", (d, w) -> {
+                        int days = 0;
+                        try { days = Integer.parseInt(in.getText().toString().trim()); } catch (Exception ignored) { }
+                        if (days < 1) { Ui.toast(act, "Isi jumlah hari."); return; }
+                        try {
+                            Net.post("/gift/premium", new JSONObject().put("to", to).put("days", days), (res, e2) -> {
+                                if (e2 != null) Ui.toast(act, e2);
+                                else Ui.toast(act, "🎁 Terkirim " + res.optInt("days") + " hari (pajak " + res.optInt("tax") + ")" + (res.optInt("exp") > 0 ? " · +" + res.optInt("exp") + " EXP" : ""));
+                            });
+                        } catch (Exception ignored) { }
+                    }).show();
+        });
     }
 
     private View chip(String t) {
