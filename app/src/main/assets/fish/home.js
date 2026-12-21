@@ -160,7 +160,7 @@ function resize(){if(!cv)return;const w=innerWidth,h=innerHeight;dpr=Math.min(de
 function blit(){c.setTransform(1,0,0,1,0,0);c.imageSmoothingEnabled=false;c.drawImage(lo,0,0,vw,vh,0,0,vw*U*dpr,vh*U*dpr);}
 function worldToScr(x,y){return[(x-Math.round(camX))*U,(y-Math.round(camY))*U];}
 function txt(t,x,y,col,sz){c.font='900 '+(sz||12)+'px system-ui';c.textAlign='center';c.lineWidth=3.5;c.strokeStyle='rgba(10,25,45,.9)';c.lineJoin='round';c.strokeText(t,x,y);c.fillStyle=col||'#fff';c.fillText(t,x,y);}
-function drawHero(){const M=window.META&&window.META.hero;if(!M||!heroImg.complete||!heroImg.naturalWidth)return;const mv=hero.moving;let key;
+function drawHero(){c.setTransform(dpr,0,0,dpr,0,0);const M=window.META&&window.META.hero;if(!M||!heroImg.complete||!heroImg.naturalWidth)return;const mv=hero.moving;let key;
  if(hero.face==='up')key=mv?'runB'+(Math.floor(hero.walk*10)%8):'idle_up';else if(hero.face==='down')key=mv?'runF'+(Math.floor(hero.walk*10)%8):'idle_down';else key=mv?['walk1','walk2','walk3','walk4'][Math.floor(hero.walk*9)%4]:'idle_r';
  const r=M[key]||M.idle_down,hh=34*U,ww=hh*r[2]/r[3],[sx,sy]=worldToScr(hero.x,hero.y);
  c.save();c.fillStyle='rgba(15,35,55,.3)';c.beginPath();c.ellipse(sx,sy,9*U,3*U,0,0,7);c.fill();c.translate(sx,sy+2);if(hero.face==='left')c.scale(-1,1);c.imageSmoothingEnabled=true;c.drawImage(heroImg,r[0],r[1],r[2],r[3],-ww/2,-hh,ww,hh);c.restore();
@@ -170,14 +170,14 @@ function overlay(){c.setTransform(dpr,0,0,dpr,0,0);
  let [bx,by]=worldToScr(STALL.x,STALL.y-52);txt('Toko Beni',bx,by,'#ffd88a',12);
  for(let i=pops.length-1;i>=0;i--){const p=pops[i];p.y-=.25;p.l-=.012;if(p.l<=0){pops.splice(i,1);continue;}c.globalAlpha=p.l;const[sx,sy]=worldToScr(p.x,p.y);txt(p.t,sx,sy,p.col,17);c.globalAlpha=1;}}
 function frame(t){if(!on)return;const dt=Math.min(.05,(t-last)/1000||.016);last=t;tick+=dt;step(dt);
- const tx=hero.x-vw/2,ty=hero.y-vh/2-10;const cxm=vw>=WW?(WW-vw)/2:Math.max(0,Math.min(WW-vw,tx)),cym=vh>=WH?(WH-vh)/2:Math.max(0,Math.min(WH-vh,ty));camX+=(cxm-camX)*Math.min(1,dt*7);camY+=(cym-camY)*Math.min(1,dt*7);
+ const cxm=hero.x-vw/2,cym=hero.y-vh/2;camX+=(cxm-camX)*Math.min(1,dt*10);camY+=(cym-camY)*Math.min(1,dt*10);
  l.setTransform(1,0,0,1,0,0);water();l.setTransform(1,0,0,1,-Math.round(camX),-Math.round(camY));l.drawImage(gnd,0,0);drawPlots();layer(false);
  l.setTransform(1,0,0,1,0,0);blit();drawHero();
  l.clearRect(0,0,vw,vh);l.setTransform(1,0,0,1,-Math.round(camX),-Math.round(camY));layer(true);
  l.setTransform(1,0,0,1,0,0);if(D.biome==='salju'){for(const f of flakes){f[1]+=f[2];f[0]+=Math.sin(tick+f[3])*.15;if(f[1]>vh){f[1]=-2;f[0]=Math.random()*vw;}R(f[0],f[1],1,1,'#fff');}}
  blit();overlay();raf=requestAnimationFrame(frame);}
 // ---------- gerak ----------
-function allowed(x,y){if(!(inside(x,y,.93)||(x>290&&x<310&&y>=370&&y<446)))return false;for(const s of SOLID)if(x>s[0]&&x<s[0]+s[2]&&y>s[1]&&y<s[1]+s[3])return false;const P=D.pond,dx=(x-P[0])/42,dy=(y-P[1])/22;if(dx*dx+dy*dy<1)return false;return true;}
+function allowed(x,y){if(!inside(x,y,.9))return false;for(const s of SOLID)if(x>s[0]&&x<s[0]+s[2]&&y>s[1]&&y<s[1]+s[3])return false;const P=D.pond,dx=(x-P[0])/42,dy=(y-P[1])/22;if(dx*dx+dy*dy<1)return false;return true;}
 function move(dx,dy){const nx=hero.x+dx,ny=hero.y+dy;if(allowed(nx,ny)){hero.x=nx;hero.y=ny;return true;}if(allowed(nx,hero.y)){hero.x=nx;return true;}if(allowed(hero.x,ny)){hero.y=ny;return true;}return false;}
 function step(dt){let vx=jv.x,vy=jv.y;const jm=Math.hypot(vx,vy);hero.moving=false;
  if(jm>.12){hero.go=null;const s=72*dt*Math.min(1,jm);move(vx/jm*s,vy/jm*s);hero.moving=true;if(Math.abs(vx)>Math.abs(vy))hero.face=vx>0?'right':'left';else hero.face=vy>0?'down':'up';}
@@ -186,9 +186,8 @@ function step(dt){let vx=jv.x,vy=jv.y;const jm=Math.hypot(vx,vy);hero.moving=fal
 function walkTo(x,y,after){hero.go={x:Math.max(20,Math.min(WW-20,x)),y:Math.max(60,Math.min(WH-20,y))};hero.after=after||null;}
 function plotAt(x,y){for(let i=0;i<NP;i++){const r=plotRect(i);if(x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h)return i;}return -1;}
 function tap(e){if($('homeSheet').style.display==='block')return;const x=e.clientX/U+Math.round(camX),y=e.clientY/U+Math.round(camY);const i=plotAt(x,y);
- if(i>=0){const r=plotRect(i);walkTo(r.x+r.w/2,r.y+r.h+6,()=>{hero.face='up';openPlot(i);});return;}
- if(x>STALL.x-30&&x<STALL.x+30&&y>STALL.y-52&&y<STALL.y+6){walkTo(STALL.x,STALL.y+14,()=>{hero.face='up';openBeni();});return;}
- walkTo(x,y);}
+ if(i>=0){openPlot(i);return;}
+ if(x>STALL.x-30&&x<STALL.x+30&&y>STALL.y-52&&y<STALL.y+6)openBeni();}
 // ---------- sheet ----------
 function closeSheet(){$('homeSheet').style.display='none';sheetPlot=-1;}
 function sheet(h,html){$('homeSheet').innerHTML='<h3>'+h+'</h3>'+html;$('homeSheet').style.display='block';}
@@ -218,8 +217,8 @@ function joy(){const j=$('homeJoy'),k=$('homeKnob');let id=-1;const RR=46;
  const up=e=>{if(e.pointerId===id){id=-1;jv.x=jv.y=0;k.style.transform='translate(0,0)';}};j.addEventListener('pointerup',up);j.addEventListener('pointercancel',up);}
 let inited=false;
 async function open(){buildDeco();buildGround();buildObjs();
- if(!inited){inited=true;cv=$('homeCv');c=cv.getContext('2d');lo=document.createElement('canvas');cv.addEventListener('pointerdown',tap);addEventListener('resize',resize);$('homeBack').onclick=close;$('homeAll').onclick=()=>harvest(null);$('homeBeni').onclick=()=>{walkTo(STALL.x,STALL.y+14,()=>{hero.face='up';openBeni();});};joy();}
- try{window.G.screen('homeScr');}catch(e){}on=true;resize();hero.x=300;hero.y=222;hero.go=null;hero.face='down';jv.x=jv.y=0;closeSheet();camX=Math.max(0,hero.x-vw/2);camY=Math.max(0,hero.y-vh/2);
+ if(!inited){inited=true;cv=$('homeCv');c=cv.getContext('2d');lo=document.createElement('canvas');cv.addEventListener('pointerdown',tap);addEventListener('resize',resize);$('homeBack').onclick=close;$('homeAll').onclick=()=>harvest(null);$('homeBeni').onclick=()=>openBeni();joy();}
+ try{window.G.screen('homeScr');}catch(e){}on=true;resize();hero.x=300;hero.y=222;hero.go=null;hero.face='down';jv.x=jv.y=0;closeSheet();camX=hero.x-vw/2;camY=hero.y-vh/2;
  cancelAnimationFrame(raf);last=performance.now();raf=requestAnimationFrame(frame);await load();clearInterval(sync);sync=setInterval(()=>{if(on)load();},60000);}
 function close(){on=false;cancelAnimationFrame(raf);clearInterval(sync);closeSheet();jv.x=jv.y=0;try{window.G.screen('game');}catch(e){}}
 window.HOME={open,close,biome:()=>D&&D.biome};

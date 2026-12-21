@@ -264,9 +264,10 @@ public class PlayerActivity extends Activity {
         boolean land = getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
         topBar.setVisibility(land ? View.GONE : View.VISIBLE);
         status.setVisibility(land ? View.GONE : View.VISIBLE);
-        optionsRow.setVisibility(land ? View.GONE : View.VISIBLE);
-        panel.setVisibility(land ? View.GONE : View.VISIBLE);
-        if (chatBox != null) chatBox.setVisibility(land ? View.GONE : View.VISIBLE);
+        boolean nb = chatBox != null;
+        optionsRow.setVisibility(land ? View.GONE : (nb && !showEpisodes ? View.GONE : View.VISIBLE));
+        panel.setVisibility(land ? View.GONE : (nb && !showEpisodes ? View.GONE : View.VISIBLE));
+        if (nb) chatBox.setVisibility(land || showEpisodes ? View.GONE : View.VISIBLE);
         LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) stage.getLayoutParams();
         if (land) {
             lp.height = 0;
@@ -317,28 +318,55 @@ public class PlayerActivity extends Activity {
         } catch (Exception e) { Ui.toast(this, "Gagal membuat nobar."); }
     }
 
-    // ---- nobar chat under the video (both host and followers)
-    private LinearLayout chatBox; private TextView chatText; private int chatSig;
+    // ---- nobar: video + chat jadi satu layar (mode kecil); chat hilang saat mode full/landscape
+    private LinearLayout chatBox, chatList; private ScrollView chatScroll; private int chatSig; private boolean showEpisodes;
+    private TextView pill(String t, final Runnable r) {
+        TextView v = Ui.text(this, t, 12, Color.WHITE, true);
+        v.setPadding(Ui.dp(12), Ui.dp(7), Ui.dp(12), Ui.dp(7));
+        v.setBackground(Ui.round(0xFF2A2A2A, 16, 1, 0x88666666));
+        v.setOnClickListener(x -> r.run());
+        return v;
+    }
     private void ensureChat() {
         if (chatBox != null || root == null) return;
         chatBox = new LinearLayout(this);
         chatBox.setOrientation(LinearLayout.VERTICAL);
-        chatBox.setPadding(Ui.dp(12), Ui.dp(6), Ui.dp(12), Ui.dp(6));
-        chatText = Ui.text(this, "Chat nobar — belum ada pesan.", 13, 0xFFE0E0E0, false);
-        chatText.setMaxLines(6);
-        chatBox.addView(chatText);
+        LinearLayout head = new LinearLayout(this);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.setPadding(Ui.dp(14), Ui.dp(6), Ui.dp(14), Ui.dp(6));
+        head.addView(Ui.text(this, "● LIVE", 12.5f, 0xFFFF5A5A, true));
+        TextView who = Ui.text(this, "  Nobar bareng teman", 12, Ui.MUTED, false);
+        head.addView(who, new LinearLayout.LayoutParams(0, -2, 1));
+        head.addView(pill("🎙 Voice", () -> {
+            Intent vi = new Intent(this, VoiceRoomActivity.class);
+            vi.putExtra("roomId", nobarRoom);
+            startActivity(vi);
+        }));
+        TextView swap = pill("Ganti ▾", () -> { showEpisodes = !showEpisodes; applyLayout(); });
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-2, -2);
+        sl.leftMargin = Ui.dp(8);
+        head.addView(swap, sl);
+        chatBox.addView(head);
+        chatScroll = new ScrollView(this);
+        chatScroll.setVerticalScrollBarEnabled(false);
+        chatList = new LinearLayout(this);
+        chatList.setOrientation(LinearLayout.VERTICAL);
+        chatList.setPadding(Ui.dp(12), Ui.dp(4), Ui.dp(12), Ui.dp(8));
+        chatScroll.addView(chatList, new android.view.ViewGroup.LayoutParams(-1, -2));
+        chatBox.addView(chatScroll, new LinearLayout.LayoutParams(-1, 0, 1));
         LinearLayout row = new LinearLayout(this);
-        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(Ui.dp(12), Ui.dp(6), Ui.dp(12), Ui.dp(10));
         final android.widget.EditText in = new android.widget.EditText(this);
-        in.setHint("Ketik pesan…"); in.setTextSize(13); in.setSingleLine(true);
-        in.setTextColor(android.graphics.Color.WHITE); in.setHintTextColor(0xFF9A9A9A);
-        in.setBackground(Ui.round(0xFF111111, 12, 1, 0x66585858));
-        in.setPadding(Ui.dp(12), 0, Ui.dp(12), 0);
-        row.addView(in, new LinearLayout.LayoutParams(0, Ui.dp(40), 1));
-        TextView send = Ui.text(this, "KIRIM", 12, android.graphics.Color.WHITE, true);
-        send.setGravity(android.view.Gravity.CENTER);
-        send.setBackground(Ui.round(0xFF4A4A4A, 12, 1, 0xFFCCCCCC));
-        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(Ui.dp(70), Ui.dp(40));
+        in.setHint("Tulis pesan"); in.setTextSize(14); in.setSingleLine(true);
+        in.setTextColor(Color.WHITE); in.setHintTextColor(0xFF8A8A8A);
+        in.setBackground(Ui.round(0xFF1B1B1B, 24, 1, 0x66585858));
+        in.setPadding(Ui.dp(16), 0, Ui.dp(16), 0);
+        row.addView(in, new LinearLayout.LayoutParams(0, Ui.dp(46), 1));
+        TextView send = Ui.text(this, "➤", 18, Color.WHITE, true);
+        send.setGravity(Gravity.CENTER);
+        send.setBackground(Ui.circle(0xFF1FA9C4, 0, 0));
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(Ui.dp(46), Ui.dp(46));
         sp.leftMargin = Ui.dp(8);
         row.addView(send, sp);
         send.setOnClickListener(v -> {
@@ -348,26 +376,44 @@ public class PlayerActivity extends Activity {
             try { Net.post("/rooms/" + nobarRoom + "/chat", new JSONObject().put("text", t), (r, e) -> { if (e != null) Ui.toast(this, e); else pollChat(); }); } catch (Exception ignored) { }
         });
         chatBox.addView(row);
-        root.addView(chatBox, Math.min(root.getChildCount(), root.indexOfChild(stage) + 1), new LinearLayout.LayoutParams(-1, -2));
-        chatBox.setVisibility(getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE ? View.GONE : View.VISIBLE);
+        root.addView(chatBox, Math.min(root.getChildCount(), root.indexOfChild(stage) + 1), new LinearLayout.LayoutParams(-1, 0, 1));
+        applyLayout();
     }
 
     private void pollChat() {
         if (nobarRoom.isEmpty()) return;
         ensureChat();
         Net.get("/rooms/" + nobarRoom + "/chat", (r, e) -> {
-            if (r == null || chatText == null) return;
+            if (r == null || chatList == null) return;
             org.json.JSONArray a = r.optJSONArray("chat");
             if (a == null || a.length() == 0) return;
             int sig = a.length() * 31 + (int) a.optJSONObject(a.length() - 1).optLong("id");
             if (sig == chatSig) return;
             chatSig = sig;
-            StringBuilder sb = new StringBuilder();
-            for (int i = Math.max(0, a.length() - 6); i < a.length(); i++) {
+            chatList.removeAllViews();
+            String me = Session.uid();
+            java.text.SimpleDateFormat tf = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault());
+            for (int i = 0; i < a.length(); i++) {
                 JSONObject m = a.optJSONObject(i);
-                if (m != null) sb.append(m.optString("name")).append(": ").append(m.optString("text")).append("\n");
+                if (m == null) continue;
+                boolean mine = !me.isEmpty() && me.equals(m.optString("uid"));
+                LinearLayout b = new LinearLayout(this);
+                b.setOrientation(LinearLayout.VERTICAL);
+                b.setPadding(Ui.dp(12), Ui.dp(8), Ui.dp(12), Ui.dp(6));
+                b.setBackground(Ui.round(mine ? 0xFF16B8D4 : 0xFF2B2B2B, 16, 0, 0));
+                if (!mine) b.addView(Ui.text(this, m.optString("name"), 11, 0xFF8FD8FF, true));
+                b.addView(Ui.text(this, m.optString("text"), 14, mine ? Color.BLACK : Color.WHITE, false));
+                TextView tm = Ui.text(this, tf.format(new java.util.Date(m.optLong("t"))), 10, mine ? 0xAA000000 : 0xFF8A8A8A, false);
+                tm.setGravity(Gravity.END);
+                b.addView(tm);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+                lp.gravity = mine ? Gravity.END : Gravity.START;
+                lp.bottomMargin = Ui.dp(6);
+                lp.leftMargin = mine ? Ui.dp(60) : 0;
+                lp.rightMargin = mine ? 0 : Ui.dp(60);
+                chatList.addView(b, lp);
             }
-            chatText.setText(sb.toString().trim());
+            chatScroll.post(() -> chatScroll.fullScroll(View.FOCUS_DOWN));
         });
     }
 

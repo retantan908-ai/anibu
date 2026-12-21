@@ -70,7 +70,9 @@ const levelOf = (u) => 1 + Math.floor((u.exp || 0) / 300);
 function rankIdx(lv) { let r = -1; TIERS.forEach((t, i) => { if (lv >= t[0]) r = i; }); return r; }
 db.fishLog = db.fishLog || [];
 function logFish(u, type, detail) { db.fishLog.push({ id: nid(), t: now(), uid: u.id, n: u.numId, name: u.username, type, detail: String(detail || '').slice(0, 200) }); if (db.fishLog.length > 1500) db.fishLog.splice(0, db.fishLog.length - 1500); }
-function notify(u, title, body, kind, data) { u.notifs = u.notifs || []; u.notifs.push({ id: nid(), title: String(title).slice(0, 80), body: String(body || '').slice(0, 240), kind: kind || 'info', time: now(), read: false, data: data || undefined }); if (u.notifs.length > 60) u.notifs.splice(0, u.notifs.length - 60); }
+const nWait = new Map(); // uid -> penunggu long-poll notifikasi instan
+function wakeNotifs(uid) { const w = nWait.get(uid); if (w) for (const f of Array.from(w)) f(); }
+function notify(u, title, body, kind, data) { u.notifs = u.notifs || []; u.notifs.push({ id: nid(), title: String(title).slice(0, 80), body: String(body || '').slice(0, 240), kind: kind || 'info', time: now(), read: false, data: data || undefined }); if (u.notifs.length > 60) u.notifs.splice(0, u.notifs.length - 60); wakeNotifs(u.id); }
 const isPrem = (u) => (u.premiumUntil || 0) > now() || !!u.role;
 const itemById = (id) => db.market.find((i) => i.id === Number(id));
 function eqItem(u, type) { const it = u.eq && itemById(u.eq[type]); return it && it.type === type ? it : null; }
@@ -251,22 +253,22 @@ const FISH_SP = [
   ['m0', 'Naga Magma', 4, 2000, 20000], ['m1', 'Naga Kristal', 4, 1500, 12000],
   ['s0', 'Leviathan Bayangan', 5, 10000, 90000],
   ['d0', 'Paus Surgawi', 6, 40000, 200000],
-  // +20 spesies baru (sprite memakai gambar tier yang sama)
-  ['c1', 'Ikan Teri', 0, 0.01, 0.1], ['c3', 'Ikan Sepat', 0, 0.1, 0.6], ['c0', 'Ikan Layang', 0, 0.5, 3], ['c2', 'Ikan Gabus', 0, 1, 7],
-  ['u1', 'Ikan Cupang', 1, 0.02, 0.2], ['u3', 'Ikan Kakatua', 1, 1, 6], ['u4', 'Ikan Kerapu', 1, 3, 25], ['u2', 'Ikan Discus', 1, 0.3, 2],
-  ['e0', 'Hiu Martil', 2, 200, 1000], ['e1', 'Ikan Todak', 2, 80, 450], ['e2', 'Pari Manta', 2, 100, 1300], ['e0', 'Tuna Sirip Biru', 2, 150, 700],
-  ['l1', 'Koi Kaisar', 3, 5, 40], ['l0', 'Naga Langit', 3, 400, 3000], ['l2', 'Kraken Kecil', 3, 500, 3500], ['l1', 'Ikan Phoenix', 3, 20, 200],
-  ['m0', 'Naga Es', 4, 3000, 25000], ['m1', 'Hydra Laut', 4, 4000, 30000],
-  ['s0', 'Hantu Samudra', 5, 8000, 70000],
-  ['d0', 'Dewa Laut', 6, 50000, 250000],
+  // +40 spesies baru: sprite x00..x35 (atlas fish.png); 4 spesies laut dalam masih memakai sprite lama
+  ['x00', 'Ikan Teri', 0, 0.01, 0.1], ['x01', 'Ikan Sepat', 0, 0.1, 0.6], ['x02', 'Ikan Layang', 0, 0.5, 3], ['x03', 'Ikan Gabus', 0, 1, 7],
+  ['x04', 'Ikan Cupang', 1, 0.02, 0.2], ['x05', 'Ikan Kakatua', 1, 1, 6], ['x06', 'Ikan Kerapu', 1, 3, 25], ['x07', 'Ikan Discus', 1, 0.3, 2],
+  ['x08', 'Hiu Martil', 2, 200, 1000], ['x09', 'Ikan Todak', 2, 80, 450], ['x10', 'Pari Manta', 2, 100, 1300], ['x11', 'Tuna Sirip Biru', 2, 150, 700],
+  ['x12', 'Koi Kaisar', 3, 5, 40], ['x13', 'Naga Langit', 3, 400, 3000], ['l2', 'Kraken Kecil', 3, 500, 3500], ['x14', 'Ikan Phoenix', 3, 20, 200],
+  ['x15', 'Naga Es', 4, 3000, 25000], ['x16', 'Hydra Laut', 4, 4000, 30000],
+  ['x17', 'Hantu Samudra', 5, 8000, 70000],
+  ['x18', 'Dewa Laut', 6, 50000, 250000],
   // +20 spesies lagi
-  ['c4', 'Ikan Wader', 0, 0.01, 0.15], ['c0', 'Ikan Belanak', 0, 0.3, 2], ['c2', 'Ikan Mujair', 0, 0.2, 1.5], ['c3', 'Ikan Sarden', 0, 0.05, 0.4],
-  ['u0', 'Ikan Mandarin', 1, 0.02, 0.3], ['u2', 'Ikan Lionfish', 1, 0.3, 2.5], ['u4', 'Ikan Napoleon', 1, 8, 60], ['u1', 'Ikan Arwana', 1, 1, 8],
-  ['e2', 'Ubur-ubur Neon', 2, 2, 40], ['e1', 'Marlin Hitam', 2, 120, 700], ['e0', 'Hiu Paus', 2, 500, 3000], ['e2', 'Pari Elang', 2, 40, 300],
-  ['l0', 'Naga Petir', 3, 300, 2500], ['l1', 'Koi Surgawi', 3, 10, 80], ['l2', 'Gurita Rubi', 3, 400, 3000], ['l0', 'Pedang Emas', 3, 100, 900],
-  ['m1', 'Leviathan Muda', 4, 5000, 40000], ['m0', 'Naga Badai', 4, 2500, 22000],
+  ['x19', 'Ikan Wader', 0, 0.01, 0.15], ['x20', 'Ikan Belanak', 0, 0.3, 2], ['x21', 'Ikan Mujair', 0, 0.2, 1.5], ['x22', 'Ikan Sarden', 0, 0.05, 0.4],
+  ['x23', 'Ikan Mandarin', 1, 0.02, 0.3], ['x24', 'Ikan Lionfish', 1, 0.3, 2.5], ['x25', 'Ikan Napoleon', 1, 8, 60], ['x26', 'Ikan Arwana', 1, 1, 8],
+  ['e2', 'Ubur-ubur Neon', 2, 2, 40], ['x27', 'Marlin Hitam', 2, 120, 700], ['x28', 'Hiu Paus', 2, 500, 3000], ['x29', 'Pari Elang', 2, 40, 300],
+  ['x30', 'Naga Petir', 3, 300, 2500], ['x31', 'Koi Surgawi', 3, 10, 80], ['l2', 'Gurita Rubi', 3, 400, 3000], ['x32', 'Pedang Emas', 3, 100, 900],
+  ['x33', 'Leviathan Muda', 4, 5000, 40000], ['x34', 'Naga Badai', 4, 2500, 22000],
   ['s0', 'Kraken Bayangan', 5, 20000, 120000],
-  ['d0', 'Paus Kosmik', 6, 60000, 300000]
+  ['x35', 'Paus Kosmik', 6, 60000, 300000]
 ];
 const FISH_MUT = [ // [nama, peluang %, pengali gem, pengali berat]
   ['Pelangi', 0.15, 12, 1.6], ['Bayangan', 0.6, 5, 1.4], ['Emas', 1.2, 3, 1.3], ['Neon', 2.5, 2, 1.2], ['Albino', 4, 1.5, 1.1]
@@ -580,6 +582,16 @@ const chatPage = (list, q) => {
   if (beforeId) return list.filter((m) => m.id < beforeId).slice(-limit);
   return list.slice(-limit);
 };
+route('GET', '/notifs/wait', (req, p, b, q) => {
+  const u = auth(req), after = Number(q && q.get('after')) || 0;
+  const pend = () => (u.notifs || []).filter((x) => x.id > after && !x.read).slice(-20);
+  if (pend().length) return { ok: true, items: pend() };
+  return new Promise((resolve) => {
+    let done = false; const set = nWait.get(u.id) || new Set(); nWait.set(u.id, set);
+    const fin = () => { if (done) return; done = true; clearTimeout(tm); set.delete(fin); if (!set.size) nWait.delete(u.id); resolve({ ok: true, items: pend() }); };
+    const tm = setTimeout(fin, 25000); set.add(fin); if (req.socket) req.socket.once('close', fin);
+  });
+});
 route('GET', '/notifs', (req) => { const u = auth(req); const l = (u.notifs || []).slice(-40).reverse(); return { ok: true, items: l, unread: l.filter((x) => !x.read).length }; });
 route('POST', '/notifs/read', (req) => { const u = auth(req); (u.notifs || []).forEach((x) => { x.read = true; }); save(); return { ok: true }; });
 db.pinned = db.pinned || null;

@@ -42,7 +42,7 @@ final class ProfileMenuScreen extends Screen {
             row("🍥", "Mode Anime", "Kembali ke katalog anime", () -> act.showTab("explore")),
             row("🎬", "Mode Film", "Buka katalog film", () -> act.push(new FilmScreen(act))),
             row("🐉", "Donghua", "Katalog & pencarian animasi Tiongkok", () -> act.push(new DiscoveryScreen(act, "donghua"))),
-            row("📚", "Komik", "Katalog & pencarian manga", () -> act.push(new DiscoveryScreen(act, "komik"))));
+            row("📚", "Komik", "Baca manga, manhwa & manhua di sini", () -> act.push(new MangaListScreen(act))));
 
         section(box, "KONTEN & AKTIVITAS");
         group(box,
@@ -125,11 +125,15 @@ final class ProfileMenuScreen extends Screen {
 
     private void notifDialog() {
         final android.content.SharedPreferences sp = act.getSharedPreferences("anibu", Context.MODE_PRIVATE);
-        final boolean[] on = {notifOn(act), notifSystem(act)};
+        final boolean[] on = {notifOn(act), notifSystem(act), NotifyService.enabled(act)};
         new AlertDialog.Builder(act).setTitle("Pengaturan Notifikasi")
-                .setMultiChoiceItems(new String[]{"Banner di dalam aplikasi", "Notifikasi HP (di luar aplikasi)"}, on, (d, i, c) -> on[i] = c)
+                .setMultiChoiceItems(new String[]{"Banner di dalam aplikasi", "Notifikasi HP (di luar aplikasi)", "Notifikasi instan (layanan latar belakang)"}, on, (d, i, c) -> on[i] = c)
                 .setNegativeButton("Batal", null)
-                .setPositiveButton("Simpan", (d, w) -> { sp.edit().putBoolean("notifOn", on[0]).putBoolean("notifSys", on[1]).apply(); Ui.toast(act, "Tersimpan."); }).show();
+                .setPositiveButton("Simpan", (d, w) -> {
+                    sp.edit().putBoolean("notifOn", on[0]).putBoolean("notifSys", on[1]).putBoolean("notifInstant", on[2]).apply();
+                    if (on[2]) NotifyService.start(act.getApplicationContext()); else NotifyService.stop(act.getApplicationContext());
+                    Ui.toast(act, "Tersimpan.");
+                }).show();
     }
 
     private void bubbleDialog() {
