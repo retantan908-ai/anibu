@@ -72,7 +72,7 @@ db.fishLog = db.fishLog || [];
 function logFish(u, type, detail) { db.fishLog.push({ id: nid(), t: now(), uid: u.id, n: u.numId, name: u.username, type, detail: String(detail || '').slice(0, 200) }); if (db.fishLog.length > 1500) db.fishLog.splice(0, db.fishLog.length - 1500); }
 const nWait = new Map(); // uid -> penunggu long-poll notifikasi instan
 function wakeNotifs(uid) { const w = nWait.get(uid); if (w) for (const f of Array.from(w)) f(); }
-function notify(u, title, body, kind, data) { u.notifs = u.notifs || []; u.notifs.push({ id: nid(), title: String(title).slice(0, 80), body: String(body || '').slice(0, 240), kind: kind || 'info', time: now(), read: false, data: data || undefined }); if (u.notifs.length > 60) u.notifs.splice(0, u.notifs.length - 60); wakeNotifs(u.id); }
+function notify(u, title, body, kind, data) { u.notifs = u.notifs || []; u.notifs.push({ id: nid(), title: String(title).slice(0, 80), body: String(body || '').slice(0, 240), kind: kind || 'info', time: now(), read: false, data: data || undefined }); if (u.notifs.length > 60) u.notifs.splice(0, u.notifs.length - 60); wakeNotifs(u.id); fcmPush(u, u.notifs[u.notifs.length - 1]); }
 const isPrem = (u) => (u.premiumUntil || 0) > now() || !!u.role;
 const itemById = (id) => db.market.find((i) => i.id === Number(id));
 function eqItem(u, type) { const it = u.eq && itemById(u.eq[type]); return it && it.type === type ? it : null; }
@@ -1201,11 +1201,13 @@ route('PUT', '/admin/server-config', (req, p, b) => {
   return { ok: true, activeServer: value };
 });
 
-route('GET', '/admin/settings', (req) => { const me = staff(req, 'moderator'); const st = Object.assign({}, db.settings); st.trakteerToken = me.role === 'superadmin' ? st.trakteerToken : (st.trakteerToken ? '***' : ''); st.tgToken = st.tgToken ? '***' : ''; st.spotifySecret = st.spotifySecret ? '***' : ''; st.watchmodeKey = st.watchmodeKey ? '***' : ''; if (me.role !== 'superadmin') { st.turnPass = st.turnPass ? '***' : ''; st.spotifyId = st.spotifyId ? '***' : ''; } return { ok: true, settings: st }; });
+route('GET', '/admin/settings', (req) => { const me = staff(req, 'moderator'); const st = Object.assign({}, db.settings); st.trakteerToken = me.role === 'superadmin' ? st.trakteerToken : (st.trakteerToken ? '***' : ''); st.tgToken = st.tgToken ? '***' : ''; st.spotifySecret = st.spotifySecret ? '***' : ''; st.fcmServiceAccount = st.fcmServiceAccount ? '***' : ''; st.watchmodeKey = st.watchmodeKey ? '***' : ''; if (me.role !== 'superadmin') { st.turnPass = st.turnPass ? '***' : ''; st.spotifyId = st.spotifyId ? '***' : ''; } return { ok: true, settings: st }; });
 route('PUT', '/admin/settings', (req, p, b) => {
   const me = staff(req, 'superadmin');
   for (const k of ['registerOpen', 'chatOpen', 'commentsOpen', 'gaOpen', 'voiceOpen', 'nobarOpen', 'ytOpen', 'spotifyOpen']) if (b[k] !== undefined) db.settings[k] = !!b[k];
   for (const k of ['minCoins', 'minExp', 'dayCoinCap', 'dayExpCap', 'dailyCoins', 'clanPrice', 'clanRenamePrice', 'premiumPrice', 'gaTax', 'gaPremiumDayPrice', 'gaMaxWinners', 'gaMinutes', 'gaExpPerPremiumDay', 'gaCoinsPerExp', 'gaExpDailyCap', 'voiceMax']) if (b[k] !== undefined) { const n = Math.floor(Number(b[k])); if (n >= 0 && n <= 100000) db.settings[k] = n; }
+  if (b.fcmGoogleServices !== undefined) { const t = String(b.fcmGoogleServices).trim().slice(0, 30000); if (t) { try { JSON.parse(t); } catch (e) { throw bad('google-services.json bukan JSON yang valid.'); } } db.settings.fcmGoogleServices = t; fcmCfgCache = null; }
+  if (b.fcmServiceAccount !== undefined && b.fcmServiceAccount !== '***') { const t = String(b.fcmServiceAccount).trim().slice(0, 30000); if (t) { let j; try { j = JSON.parse(t); } catch (e) { throw bad('Kunci akun layanan bukan JSON yang valid.'); } if (!j.private_key || !j.client_email || !j.project_id) throw bad('JSON akun layanan tidak lengkap (butuh private_key, client_email, project_id).'); } db.settings.fcmServiceAccount = t; fcmTok = { t: '', exp: 0 }; }
   if (b.watchmodeKey !== undefined && b.watchmodeKey !== '***') db.settings.watchmodeKey = str(b.watchmodeKey, 80);
   if (b.watchmodeRegions !== undefined) db.settings.watchmodeRegions = str(b.watchmodeRegions, 40).replace(/[^A-Za-z,]/g, '').toUpperCase() || 'US';
   for (const k of ['turnUrl', 'turnUser', 'turnPass', 'spotifyId', 'spotifySecret']) if (b[k] !== undefined) db.settings[k] = str(b[k], 200);
@@ -2046,6 +2048,74 @@ function titleMap() {
   for (const [id, v] of best) map.set(id, { tier: v.tier, text: v.text });
   titleCache.map = map; return map;
 }
+
+// ---- Firebase Cloud Messaging (push saat app mati). Semua kunci hanya di db.settings, diatur lewat Admin Panel.
+let fcmCfgCache = null, fcmTok = { t: '', exp: 0 };
+function fcmConfig() {
+  if (fcmCfgCache) return fcmCfgCache;
+  try {
+    const j = JSON.parse(db.settings.fcmGoogleServices || '{}'), cl = (j.client || []).find((c) => ((c.client_info || {}).android_client_info || {}).package_name === 'com.anibu.app') || (j.client || [])[0];
+    if (!cl) return (fcmCfgCache = { ok: false });
+    fcmCfgCache = { ok: true, projectId: j.project_info.project_id, senderId: String(j.project_info.project_number), appId: cl.client_info.mobilesdk_app_id, apiKey: ((cl.api_key || [])[0] || {}).current_key };
+    if (!fcmCfgCache.appId || !fcmCfgCache.apiKey) fcmCfgCache = { ok: false };
+  } catch (e) { fcmCfgCache = { ok: false }; }
+  return fcmCfgCache;
+}
+route('GET', '/fcm/config', () => fcmConfig());
+route('POST', '/fcm/token', (req, p, b) => {
+  const u = auth(req), t = str(b.token, 400); u.fcm = u.fcm || [];
+  u.fcm = u.fcm.filter((x) => x.t !== t);
+  if (t) { u.fcm.push({ t, at: now() }); if (u.fcm.length > 4) u.fcm.splice(0, u.fcm.length - 4); }
+  save(); return { ok: true };
+});
+const b64u = (x) => Buffer.from(x).toString('base64').replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
+function fcmPost(host, path, headers, body) {
+  return new Promise((resolve, reject) => {
+    const rq = require('https').request({ host, path, method: 'POST', headers: Object.assign({ 'Content-Length': Buffer.byteLength(body) }, headers) }, (r) => { let d = ''; r.on('data', (c) => { d += c; }); r.on('end', () => resolve({ status: r.statusCode, body: d })); });
+    rq.on('error', reject); rq.setTimeout(12000, () => rq.destroy(new Error('lambat'))); rq.write(body); rq.end();
+  });
+}
+async function fcmAccess() {
+  if (fcmTok.t && fcmTok.exp > now() + 60000) return fcmTok.t;
+  let sa; try { sa = JSON.parse(db.settings.fcmServiceAccount); } catch (e) { throw new Error('Kunci akun layanan FCM belum diisi.'); }
+  const iat = Math.floor(now() / 1000), claim = { iss: sa.client_email, scope: 'https://www.googleapis.com/auth/firebase.messaging', aud: 'https://oauth2.googleapis.com/token', iat, exp: iat + 3300 };
+  const unsigned = b64u(JSON.stringify({ alg: 'RS256', typ: 'JWT' })) + '.' + b64u(JSON.stringify(claim));
+  const sig = crypto.createSign('RSA-SHA256').update(unsigned).sign(sa.private_key).toString('base64').replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
+  const r = await fcmPost('oauth2.googleapis.com', '/token', { 'Content-Type': 'application/x-www-form-urlencoded' }, 'grant_type=' + encodeURIComponent('urn:ietf:params:oauth:grant-type:jwt-bearer') + '&assertion=' + unsigned + '.' + sig);
+  let j = {}; try { j = JSON.parse(r.body); } catch (e) { /* ignore */ }
+  if (!j.access_token) throw new Error('Google menolak kunci akun layanan: ' + String(j.error_description || j.error || r.status).slice(0, 120));
+  fcmTok = { t: j.access_token, exp: now() + (j.expires_in || 3300) * 1000 }; return fcmTok.t;
+}
+async function fcmSend(token, n) {
+  const sa = JSON.parse(db.settings.fcmServiceAccount), at = await fcmAccess(), d = n.data || {};
+  const data = { id: String(n.id), title: String(n.title), body: String(n.body || ''), kind: String(n.kind || ''), slug: String(d.slug || ''), atitle: String(d.title || ''), poster: String(d.poster || '') };
+  const r = await fcmPost('fcm.googleapis.com', '/v1/projects/' + sa.project_id + '/messages:send', { 'Content-Type': 'application/json', Authorization: 'Bearer ' + at }, JSON.stringify({ message: { token, data, android: { priority: 'HIGH', ttl: '86400s' } } }));
+  return r;
+}
+const fcmQ = []; let fcmBusy = 0;
+function fcmPush(u, n) {
+  if (!db.settings.fcmServiceAccount || !u.fcm || !u.fcm.length || u.banned) return;
+  for (const t of u.fcm) fcmQ.push({ u, t: t.t, n });
+  if (fcmQ.length > 20000) fcmQ.splice(0, fcmQ.length - 20000);
+  fcmDrain();
+}
+function fcmDrain() {
+  while (fcmBusy < 4 && fcmQ.length) {
+    const it = fcmQ.shift(); fcmBusy++;
+    fcmSend(it.t, it.n).then((r) => {
+      if (r.status === 404 || (r.status === 400 && /INVALID_ARGUMENT|UNREGISTERED/.test(r.body))) { it.u.fcm = (it.u.fcm || []).filter((x) => x.t !== it.t); }
+    }).catch(() => {}).then(() => { fcmBusy--; setTimeout(fcmDrain, 15); });
+  }
+}
+route('POST', '/admin/fcm/test', async (req) => {
+  const me = staff(req, 'superadmin');
+  if (!db.settings.fcmServiceAccount) throw bad('Kunci akun layanan belum diisi.');
+  if (!fcmConfig().ok) throw bad('google-services.json belum diisi / tidak valid.');
+  if (!(me.fcm || []).length) throw bad('HP-mu belum terdaftar. Buka aplikasi versi terbaru dulu (login), tunggu beberapa detik, lalu coba lagi.');
+  const out = [];
+  for (const t of me.fcm) { try { const r = await fcmSend(t.t, { id: nid(), title: '✅ Tes push FCM', body: 'Kalau ini muncul saat aplikasi ditutup, push sudah jalan.', kind: 'info' }); out.push(r.status === 200 ? 'ok' : 'gagal ' + r.status + ' ' + String(r.body).slice(0, 160)); } catch (e) { throw bad(e.message); } }
+  return { ok: true, results: out };
+});
 
 // ---- direct messages
 const dmKey = (a, b) => (a < b ? a + '|' + b : b + '|' + a);

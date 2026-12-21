@@ -65,7 +65,7 @@ final class Notifier {
             PendingIntent pi = PendingIntent.getActivity(a, (int) (n.optLong("id") % 100000), open, PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0));
             Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(a, "anibu") : new Notification.Builder(a);
             b.setSmallIcon(android.R.drawable.stat_notify_chat).setContentTitle(n.optString("title")).setContentText(n.optString("body"))
-                    .setStyle(new Notification.BigTextStyle().bigText(n.optString("body"))).setContentIntent(pi).setAutoCancel(true);
+                    .setStyle(new Notification.BigTextStyle().bigText(n.optString("body"))).setContentIntent(pi).setAutoCancel(true).setOnlyAlertOnce(true);
             nm.notify((int) (n.optLong("id") % 100000), b.build());
         } catch (Exception ignored) { /* permission denied or old device */ }
     }

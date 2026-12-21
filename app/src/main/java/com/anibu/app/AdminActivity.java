@@ -703,6 +703,25 @@ public class AdminActivity extends Activity {
                     }
                 }));
                 content.addView(spc);
+                LinearLayout fc = card();
+                fc.addView(Ui.text(this, "Push FCM (notifikasi saat aplikasi mati)", 13, Color.WHITE, true));
+                fc.addView(Ui.text(this, "1) Isi seluruh isi google-services.json (Firebase > Project settings > app Android com.anibu.app).\n2) Isi seluruh isi kunci akun layanan (Project settings > Service accounts > Generate new private key). Kunci ini tidak ditampilkan lagi setelah disimpan.\n3) Simpan, buka aplikasi versi baru di HP, lalu tekan Tes push dan tutup aplikasinya.", 11, Ui.MUTED, false));
+                final EditText fcg = field("Isi google-services.json", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE), fcs = field("Isi kunci akun layanan (kosongkan jika tidak diubah)", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+                fcg.setMaxLines(4); fcs.setMaxLines(4);
+                fc.addView(fcg); fc.addView(fcs);
+                fc.addView(mini("Simpan FCM", new Runnable() {
+                    @Override public void run() {
+                        JSONObject o = new JSONObject();
+                        try { if (!fcg.getText().toString().trim().isEmpty()) o.put("fcmGoogleServices", fcg.getText().toString().trim()); if (!fcs.getText().toString().trim().isEmpty()) o.put("fcmServiceAccount", fcs.getText().toString().trim()); } catch (Exception ignored) { }
+                        Net.put("/admin/settings", o, ok("Tersimpan.", null));
+                    }
+                }));
+                fc.addView(mini("Tes push ke HP ini", new Runnable() {
+                    @Override public void run() {
+                        Net.post("/admin/fcm/test", new JSONObject(), (r, e) -> Ui.toast(AdminActivity.this, e != null ? e : "Hasil: " + r.optJSONArray("results") + " — tutup aplikasi, notifikasi akan muncul."));
+                    }
+                }));
+                content.addView(fc);
                 LinearLayout wm = card();
                 wm.addView(Ui.text(this, "Film (Watchmode)", 13, Color.WHITE, true));
                 wm.addView(Ui.text(this, "API key dari watchmode.com. Tidak ditampilkan lagi setelah disimpan. Wilayah: kode negara dipisah koma, mis. ID,US. Kuota gratis terbatas, hasil di-cache 30 hari.", 11, Ui.MUTED, false));
