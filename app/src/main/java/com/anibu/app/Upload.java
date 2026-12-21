@@ -29,7 +29,25 @@ final class Upload {
     static final String[] TYPES = {"border", "badge", "nameFx", "sticker"};
     static final String[] TYPE_LABEL = {"Border avatar", "Badge", "Efek nama", "Stiker"};
 
+    interface UriCb { void on(Uri u); }
+    private static UriCb uriCb;
+
+    /** Pick one image from the gallery and hand back its Uri (no base64, used for chat photos). */
+    static void pickImage(Activity a, UriCb c) {
+        uriCb = c;
+        Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+        i.setType("image/*");
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        a.startActivityForResult(Intent.createChooser(i, "Pilih foto"), 7423);
+    }
+
     static boolean onResult(Activity a, int req, int res, Intent d) {
+        if (req == 7423) {
+            UriCb c = uriCb;
+            uriCb = null;
+            if (res == Activity.RESULT_OK && d != null && d.getData() != null && c != null) c.on(d.getData());
+            return true;
+        }
         if (req != REQ) return false;
         Picked c = cb;
         cb = null;

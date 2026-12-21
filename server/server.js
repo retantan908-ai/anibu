@@ -824,10 +824,16 @@ route('POST', '/chat', (req, p, b) => {
     if (!(u.inv && (u.inv.sticker || []).includes(it.id)) && !u.role) throw deny('Beli stiker ini dulu di Market.');
     sticker = it.file;
   }
-  if (!text && !sticker) throw bad('Pesan kosong.');
+  let image = '';
+  if (b.image) {   // foto di chat global: khusus admin ke atas, hanya file yang diunggah lewat server ini
+    if (rank(u.role) < 2) throw deny('Kirim foto khusus admin.');
+    image = String(b.image).slice(0, 200);
+    if (!/^\/media\/p\d+\.(jpg|jpeg|png|webp|gif)$/i.test(image)) throw bad('Foto tidak valid.');
+  }
+  if (!text && !sticker && !image) throw bad('Pesan kosong.');
   throttle('chat:' + u.id, 3, 4000);
   addMission(u, 'chat', 1);
-  const m = { id: nid(), uid: u.id, name: u.username, clan: u.clanTag || '', text, sticker, time: now(), reply: replyOf(db.chat, b.replyTo) };
+  const m = { id: nid(), uid: u.id, name: u.username, clan: u.clanTag || '', text, sticker, image, time: now(), reply: replyOf(db.chat, b.replyTo) };
   db.chat.push(m); if (db.chat.length > 2000) db.chat.splice(0, db.chat.length - 2000);
   notifyMentions(u, text, 'Global Chat', null);
   save();

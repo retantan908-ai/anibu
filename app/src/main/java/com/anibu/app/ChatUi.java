@@ -153,6 +153,17 @@ final class ChatUi {
             Remote.into(iv, st, 320);
             b.addView(iv, new LinearLayout.LayoutParams(Ui.dp(120), Ui.dp(120)));
         }
+        String img = m.optString("image");
+        if (!img.isEmpty()) {
+            ImageView pv = new ImageView(act);
+            pv.setAdjustViewBounds(true);
+            pv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            pv.setMaxHeight(Ui.dp(300));
+            Remote.into(pv, Net.absMedia(img), 720);
+            LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(Ui.dp(240), -2);
+            ip.topMargin = Ui.dp(4);
+            b.addView(pv, ip);
+        }
         TextView tm = Ui.text(act, Ui.clock(m.optLong("time")), 9.5f, 0xFFB3B3B3, false);
         tm.setGravity(Gravity.END);
         tm.setPadding(0, Ui.dp(3), 0, 0);
@@ -308,7 +319,7 @@ final class ChatUi {
         }
         void set(JSONObject m) {
             target = m;
-            String t = m.optString("sticker").isEmpty() ? m.optString("text") : "[stiker]";
+            String t = !m.optString("image").isEmpty() ? "[foto]" : m.optString("sticker").isEmpty() ? m.optString("text") : "[stiker]";
             label.setText("Membalas " + m.optString("name") + ": " + t);
             setVisibility(VISIBLE);
         }

@@ -132,6 +132,27 @@ final class ChatScreen extends Screen {
         LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(Ui.dp(44), Ui.dp(44));
         plp.leftMargin = Ui.dp(8);
         row.addView(plus, plp);
+        if (Session.isAdmin()) {
+            FrameLayout cam = new FrameLayout(act);
+            cam.setBackground(Ui.circle(0xCC282828, 1, 0x66555555));
+            TextView ct = Ui.text(act, "📷", 18, Color.WHITE, false);
+            ct.setGravity(Gravity.CENTER);
+            cam.addView(ct, new FrameLayout.LayoutParams(-1, -1));
+            cam.setOnClickListener(v -> Upload.pickImage(act, uri -> {
+                Ui.toast(act, "Mengunggah foto…");
+                Net.uploadFile(act, uri, "poster", null, (res, err) -> {
+                    if (err != null) { Ui.toast(act, err); return; }
+                    try {
+                        Net.post("/chat", new org.json.JSONObject().put("image", res.optString("url")), (r2, e2) -> {
+                            if (e2 != null) Ui.toast(act, e2); else ChatRepo.fetch();
+                        });
+                    } catch (Exception ignored) { }
+                });
+            }));
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(Ui.dp(44), Ui.dp(44));
+            cp.leftMargin = Ui.dp(8);
+            row.addView(cam, cp);
+        }
         FrameLayout stk = new FrameLayout(act);
         stk.setBackground(Ui.circle(0xCC282828, 1, 0x66555555));
         stk.addView(new IconView(act, IconView.STAR, 0xFFD4D4D4), new FrameLayout.LayoutParams(Ui.dp(22), Ui.dp(22), Gravity.CENTER));
