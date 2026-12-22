@@ -705,10 +705,11 @@ final class KomikUpReaderScreen extends Screen {
                 String url = images.optString(p, "");
                 if (url.isEmpty()) continue;
                 if (!url.startsWith("http")) url = "https://www.komikup.com" + (url.startsWith("/") ? "" : "/") + url;
+                final String imageUrl = url;
                 ImageView image = new ImageView(act); image.setAdjustViewBounds(true);
                 image.setScaleType(ImageView.ScaleType.FIT_CENTER);
                 content.addView(image, new LinearLayout.LayoutParams(-1, -2));
-                ApiClient.shared().loadImage(url, act.getResources().getDisplayMetrics().widthPixels, bmp -> {
+                ApiClient.shared().loadImage(imageUrl, act.getResources().getDisplayMetrics().widthPixels, bmp -> {
                     if (bmp != null) image.setImageBitmap(bmp);
                     else image.setContentDescription("Gambar gagal dimuat");
                 });
