@@ -79,9 +79,11 @@ final class ShortDramaScreen extends Screen {
         final int token = ++requestToken;
         status.removeAllViews();
         status.addView(Rows.note(act, "Memuat katalog PineDrama dan DramaBox…"));
-        final int[] pending = {2};
+        final int[] pending = {4};
         fetch("/api/pinedrama/foryou?cursor=1&lang=id", "pine", token, pending);
+        fetch("/api/pinedrama/trending?cursor=1&lang=id", "pine", token, pending);
         fetch("/api/dramabox/get-latest?lang=id", "box", token, pending);
+        fetch("/api/dramabox/trending?lang=id", "box", token, pending);
     }
 
     private void fetch(String path, String source, int token, int[] pending) {
