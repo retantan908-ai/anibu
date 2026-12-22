@@ -35,7 +35,8 @@ final class Confetti extends View {
         int[] pal = {0xFFFF5A5A, 0xFFFFC857, 0xFF5AD1FF, 0xFF7CFF8A, 0xFFB47CFF, 0xFFFFFFFF};
         for (int i = 0; i < N; i++) {
             x[i] = w / 2f + (r.nextFloat() - .5f) * w * .3f; y[i] = h * .55f;
-            double ang = Math.PI * (1.1 + r.nextFloat() * .8), sp = Ui.dp(7) + r.nextFloat() * Ui.dp(11);
+            double ang = Math.PI * (1.1 + r.nextFloat() * .8);
+            float sp = Ui.dp(7) + r.nextFloat() * Ui.dp(11);
             vx[i] = (float) Math.cos(ang) * sp * (1.2f + r.nextFloat()); vy[i] = (float) Math.sin(ang) * sp * 1.4f;
             rot[i] = r.nextFloat() * 360; vr[i] = (r.nextFloat() - .5f) * 20; sz[i] = Ui.dp(5) + r.nextFloat() * Ui.dp(5); col[i] = pal[r.nextInt(pal.length)];
         }

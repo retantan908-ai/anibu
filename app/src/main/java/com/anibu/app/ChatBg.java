@@ -45,7 +45,8 @@ final class ChatBg {
         o.inJustDecodeBounds = true;
         try (InputStream in = c.getContentResolver().openInputStream(u)) { BitmapFactory.decodeStream(in, null, o); }
         int s = 1;
-        while (o.outWidth / s > 1600 || o.outHeight / s > 1600) s *= 2;
+        if (o.outWidth <= 0) throw new Exception("Gambar tidak bisa dibaca.");
+        while (o.outWidth / s > 1280 || o.outHeight / s > 1280) s *= 2;
         o = new BitmapFactory.Options();
         o.inSampleSize = s;
         Bitmap b;
@@ -59,8 +60,15 @@ final class ChatBg {
         new AlertDialog.Builder(a).setTitle("Background Chat")
                 .setItems(new String[]{"Pilih gambar dari galeri", "Kegelapan: " + sp(a).getInt("chatBgDim", 45) + "%", "Hapus background"}, (d, i) -> {
                     if (i == 0) Upload.pickImage(a, uri -> {
-                        try { save(a, uri); Ui.toast(a, "Background chat diganti. Buka ulang halaman chat."); }
-                        catch (Exception e) { Ui.toast(a, e.getMessage() == null ? "Gagal." : e.getMessage()); }
+                        Ui.toast(a, "Memproses gambar…");
+                        // decoding a big photo on the UI thread froze the app for seconds: do it in the background
+                        new Thread(() -> {
+                            String msg;
+                            try { save(a.getApplicationContext(), uri); msg = "Background chat diganti. Buka ulang halaman chat."; }
+                            catch (Throwable e) { msg = e.getMessage() == null ? "Gagal memproses gambar." : e.getMessage(); }
+                            final String m = msg;
+                            a.runOnUiThread(() -> Ui.toast(a, m));
+                        }).start();
                     });
                     else if (i == 1) {
                         String[] l = new String[dims.length];
