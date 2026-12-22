@@ -335,6 +335,7 @@ final class Giveaway {
                         Net.post("/giveaways/" + g.optString("id") + "/claim", new JSONObject(), (r2, e2) -> {
                             take.setEnabled(true);
                             Ui.toast(act, e2 != null ? e2 : "🎉 Kamu dapat hadiahnya!");
+                            if (e2 == null) Confetti.burst(act);
                             refresh(act, box);
                         });
                     });

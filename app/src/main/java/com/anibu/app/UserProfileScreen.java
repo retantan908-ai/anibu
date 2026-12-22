@@ -149,7 +149,7 @@ final class UserProfileScreen extends Screen {
                         try {
                             Net.post("/gift/premium", new JSONObject().put("to", to).put("days", days), (res, e2) -> {
                                 if (e2 != null) Ui.toast(act, e2);
-                                else Ui.toast(act, "🎁 Terkirim " + res.optInt("days") + " hari (pajak " + res.optInt("tax") + ")" + (res.optInt("exp") > 0 ? " · +" + res.optInt("exp") + " EXP" : ""));
+                                else { Confetti.burst(act); Ui.toast(act, "🎁 Terkirim " + res.optInt("days") + " hari (pajak " + res.optInt("tax") + ")" + (res.optInt("exp") > 0 ? " · +" + res.optInt("exp") + " EXP" : "")); }
                             });
                         } catch (Exception ignored) { }
                     }).show();

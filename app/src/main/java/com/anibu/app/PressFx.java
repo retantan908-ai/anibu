@@ -26,6 +26,7 @@ final class PressFx {
                 pressed = v; sx = ev.getRawX(); sy = ev.getRawY(); baseAlpha = v.getAlpha();
                 int w = v.getWidth(), h = v.getHeight(), sw = a.getResources().getDisplayMetrics().widthPixels;
                 float f = (w > sw * 0.9f && h > Ui.dp(120)) ? 0.988f : (w > sw * 0.5f || h > Ui.dp(120)) ? 0.965f : 0.92f;
+                if (f < 0.95f) v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
                 v.animate().cancel();
                 v.animate().scaleX(f).scaleY(f).alpha(baseAlpha * 0.86f).setDuration(80).setInterpolator(null).start();
                 break;

@@ -131,6 +131,14 @@ final class Rows {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.bottomMargin = Ui.dp(8);
         t.setLayoutParams(lp);
+        if (msg.startsWith("Memuat")) {   // loading notes breathe so the screen never looks frozen
+            final android.animation.ObjectAnimator an = android.animation.ObjectAnimator.ofFloat(t, "alpha", 1f, 0.35f);
+            an.setDuration(700); an.setRepeatMode(android.animation.ValueAnimator.REVERSE); an.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+            t.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                @Override public void onViewAttachedToWindow(View v) { an.start(); }
+                @Override public void onViewDetachedFromWindow(View v) { an.cancel(); v.setAlpha(1f); }
+            });
+        }
         return t;
     }
 
