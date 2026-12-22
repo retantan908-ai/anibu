@@ -20,7 +20,7 @@ import java.util.Locale;
 /** Public short-drama catalog using Sansekai PineDrama and DramaBox metadata endpoints. */
 final class ShortDramaScreen extends Screen {
     private static final String API = "https://api.sansekai.my.id";
-    private static final long CACHE = 5 * 60 * 1000L;
+    private static final long CACHE = 30 * 60 * 1000L;
     private LinearLayout status, list, genreBox;
     private FlowLayout genres;
     private final ArrayList<JSONObject> items = new ArrayList<>();
@@ -39,7 +39,7 @@ final class ShortDramaScreen extends Screen {
         page.setOrientation(LinearLayout.VERTICAL);
         page.setPadding(0, Ui.dp(2), 0, Ui.dp(20));
         sv.addView(page, new ViewGroup.LayoutParams(-1, -2));
-        page.addView(Rows.topBar(act, "PineDrama & DramaBox", true));
+        page.addView(Rows.topBar(act, "Drama", true));
         LinearLayout body = new LinearLayout(act);
         body.setOrientation(LinearLayout.VERTICAL);
         body.setPadding(Ui.dp(16), 0, Ui.dp(16), 0);
@@ -82,8 +82,8 @@ final class ShortDramaScreen extends Screen {
         final int[] pending = {4};
         fetch("/api/pinedrama/foryou?cursor=1&lang=id", "pine", token, pending);
         fetch("/api/pinedrama/trending?cursor=1&lang=id", "pine", token, pending);
-        fetch("/api/dramabox/get-latest?lang=id", "box", token, pending);
-        fetch("/api/dramabox/trending?lang=id", "box", token, pending);
+        fetch("/dramabox/get-latest", "box", token, pending);
+        fetch("/dramabox/trending", "box", token, pending);
     }
 
     private void fetch(String path, String source, int token, int[] pending) {
@@ -107,7 +107,7 @@ final class ShortDramaScreen extends Screen {
         final int[] pending = {2};
         items.clear(); ids.clear(); allGenres.clear();
         fetch("/api/pinedrama/search?query=" + Uri.encode(query) + "&lang=id", "pine", token, pending);
-        fetch("/api/dramabox/search?query=" + Uri.encode(query) + "&lang=id", "box", token, pending);
+        fetch("/dramabox/search?query=" + Uri.encode(query), "box", token, pending);
     }
 
     private void collect(Object node, String source) {
@@ -262,8 +262,8 @@ final class ShortDramaDetailScreen extends Screen {
         body.addView(Rows.note(act, "Mengambil detail " + (src.equals("pine") ? "PineDrama" : "DramaBox") + "…"));
         String path = src.equals("pine")
                 ? "/api/pinedrama/detail?collection_id=" + Uri.encode(id) + "&lang=id"
-                : "/api/dramabox/details?bookId=" + Uri.encode(id) + "&lang=id";
-        ApiClient.shared().getExternal(API, path, 5 * 60 * 1000L, (json, error) -> {
+                : "/dramabox/details?bookId=" + Uri.encode(id);
+        ApiClient.shared().getExternal(API, path, 6 * 60 * 60 * 1000L, (json, error) -> {
             body.removeAllViews();
             if (error != null || json == null) {
                 body.addView(Rows.note(act, "Detail tidak dapat dimuat. " + (error == null ? "" : error.getMessage())));
@@ -295,8 +295,90 @@ final class ShortDramaDetailScreen extends Screen {
                 body.addView(flow);
             }
             Rows.gap(body, 12);
-            body.addView(Rows.note(act, "Data detail berhasil dimuat. Pemutaran episode belum diaktifkan karena format stream dan kompatibilitas player perlu diverifikasi terlebih dahulu."));
+            body.addView(Rows.note(act, "Detail berhasil dimuat."));
+            loadDramaBoxEpisodes(body, src, id);
         });
         return sv;
+    }
+
+    private void loadDramaBoxEpisodes(LinearLayout body, String source, String bookId) {
+        if (!"box".equals(source)) {
+            body.addView(Rows.note(act, "Daftar episode PineDrama tetap menggunakan sumber PineDrama."));
+            return;
+        }
+        String key = act.getSharedPreferences("sansekai_drama", android.content.Context.MODE_PRIVATE)
+                .getString("dramabox_apikey", "");
+        if (key.isEmpty()) {
+            body.addView(Rows.note(act, "Masukkan API key Sansekai satu kali untuk mengambil daftar episode. Gunakan API key baru karena key sebelumnya pernah terekspos."));
+            body.addView(Rows.button(act, "Atur API key", () -> promptDramaBoxKey(body, bookId)));
+            return;
+        }
+        body.addView(Ui.text(act, "Daftar Episode", 16, Color.WHITE, true));
+        body.addView(Rows.note(act, "Mengambil episode…"));
+        String path = "/dramabox/get-allepisode?bookId=" + Uri.encode(bookId) + "&apikey=" + Uri.encode(key);
+        ApiClient.shared().getExternal(API, path, 24 * 60 * 60 * 1000L, (json, error) -> {
+            if (body.getParent() == null) return;
+            int last = body.getChildCount() - 1;
+            if (last >= 0) body.removeViewAt(last);
+            if (error != null || json == null) {
+                body.addView(Rows.note(act, "Episode gagal dimuat: " + (error == null ? "respons kosong" : error.getMessage())));
+                return;
+            }
+            ArrayList<JSONObject> episodes = new ArrayList<>();
+            collectEpisodeNodes(json, episodes, new HashSet<String>(), 0);
+            if (episodes.isEmpty()) {
+                body.addView(Rows.note(act, "Respons episode diterima, tetapi format daftar episode belum dikenali."));
+                return;
+            }
+            for (int i = 0; i < episodes.size(); i++) {
+                JSONObject ep = episodes.get(i);
+                String name = Anime.str(ep, "chapterName", "episodeName", "name", "title");
+                if (name.isEmpty()) name = "Episode " + (ep.optInt("chapterIndex", i + 1));
+                boolean locked = ep.optBoolean("isCharge", ep.optBoolean("chargeChapter", false));
+                TextView row = Rows.softButton(act, name + (locked ? "  ·  Terkunci" : ""), null);
+                row.setOnClickListener(v -> Ui.toast(act, locked
+                        ? "Episode ini memerlukan akses resmi."
+                        : "Daftar episode sudah tersedia. Parameter pemutar perlu dicocokkan dengan dokumentasi decrypt-url-video."));
+                body.addView(row);
+            }
+        });
+    }
+
+    private void promptDramaBoxKey(LinearLayout body, String bookId) {
+        final android.widget.EditText input = new android.widget.EditText(act);
+        input.setSingleLine(true);
+        input.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        input.setHint("API key Sansekai");
+        new android.app.AlertDialog.Builder(act)
+                .setTitle("API key DramaBox")
+                .setMessage("Key disimpan hanya di penyimpanan privat aplikasi, bukan di GitHub.")
+                .setView(input)
+                .setNegativeButton("Batal", null)
+                .setPositiveButton("Simpan", (dialog, which) -> {
+                    String value = input.getText().toString().trim();
+                    if (value.isEmpty()) return;
+                    act.getSharedPreferences("sansekai_drama", android.content.Context.MODE_PRIVATE)
+                            .edit().putString("dramabox_apikey", value).apply();
+                    loadDramaBoxEpisodes(body, "box", bookId);
+                }).show();
+    }
+
+    private static void collectEpisodeNodes(Object node, ArrayList<JSONObject> out, HashSet<String> seen, int depth) {
+        if (node == null || depth > 7) return;
+        if (node instanceof JSONArray) {
+            JSONArray a = (JSONArray) node;
+            for (int i = 0; i < a.length(); i++) collectEpisodeNodes(a.opt(i), out, seen, depth + 1);
+            return;
+        }
+        if (!(node instanceof JSONObject)) return;
+        JSONObject o = (JSONObject) node;
+        String id = Anime.str(o, "chapterId", "chapter_id", "episodeId", "episode_id", "id");
+        String name = Anime.str(o, "chapterName", "episodeName", "name", "title");
+        if (!id.isEmpty() && (!name.isEmpty() || o.has("chapterIndex"))) {
+            if (seen.add(id)) out.add(o);
+            return;
+        }
+        String[] keys = {"data", "episodes", "episodeList", "chapterList", "list", "items", "results"};
+        for (String k : keys) collectEpisodeNodes(o.opt(k), out, seen, depth + 1);
     }
 }
