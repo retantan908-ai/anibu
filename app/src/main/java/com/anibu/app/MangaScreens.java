@@ -58,7 +58,19 @@ final class MangaApi {
         }
         return "";
     }
-    static SharedPreferences sp() { return Net.appCtx.getSharedPreferences("manga", Context.MODE_PRIVATE); }
+
+    static final String KOMIKUP_PRIMARY = "https://api.komikup.com/api";
+    static final String KOMIKUP_FALLBACK = "https://api2.komikup.com/api";
+    static void komikUp(String path, long ttl, ApiClient.JsonCallback cb) {
+        ApiClient.shared().getExternal(KOMIKUP_PRIMARY, path, ttl, (json, err) -> {
+            if (json != null && err == null) { cb.onResult(json, null); return; }
+            ApiClient.shared().getExternal(KOMIKUP_FALLBACK, path, ttl, (backup, backupErr) -> {
+                if (backup != null && backupErr == null) cb.onResult(backup, null);
+                else cb.onResult(null, backupErr != null ? backupErr : err);
+            });
+        });
+    }
+\n    static SharedPreferences sp() { return Net.appCtx.getSharedPreferences("manga", Context.MODE_PRIVATE); }
     static Set<String> read() { return new HashSet<>(sp().getStringSet("read", new HashSet<String>())); }
     static void markRead(String chapterId, String mangaId) {
         Set<String> s = read(); s.add(chapterId);
@@ -68,7 +80,7 @@ final class MangaApi {
 
 final class MangaListScreen extends Screen {
     private String order = "followedCount", query = "";
-    private boolean idOnly;
+    private boolean idOnly, komikUp;
     private int offset, req;
     private final HashSet<String> shownIds = new HashSet<>();
     private LinearLayout tabs, status, results, more;
@@ -106,7 +118,8 @@ final class MangaListScreen extends Screen {
         tabs.removeAllViews();
         String[][] t = {{"followedCount", "Populer"}, {"latestUploadedChapter", "Terbaru"}, {"rating", "Rating"}};
         for (final String[] x : t) addChip(x[1], order.equals(x[0]), () -> { order = x[0]; drawTabs(); reload(); });
-        addChip("🇮🇩 ID saja", idOnly, () -> { idOnly = !idOnly; drawTabs(); reload(); });
+        if (!komikUp) addChip("🇮🇩 ID saja", idOnly, () -> { idOnly = !idOnly; drawTabs(); reload(); });
+        addChip("KomikUp", komikUp, () -> { komikUp = !komikUp; idOnly = false; drawTabs(); reload(); });
     }
     private void addChip(String label, boolean on, final Runnable r) {
         TextView c = Rows.chip(act, label, on);
@@ -141,7 +154,71 @@ final class MangaListScreen extends Screen {
         });
     }
 
-    private void card(final JSONObject m) {
+
+    private void fetchKomikUp(final int requestId) {
+        int page = offset / 20 + 1;
+        String path = query.isEmpty()
+                ? (order.equals("followedCount") ? "/comic/top" : "/comic/newest/page/" + page)
+                : "/comic/search/" + Uri.encode(query);
+        MangaApi.komikUp(path, 3 * 60 * 1000L, (json, err) -> {
+            if (requestId != req) return;
+            status.removeAllViews();
+            if (err != null || json == null) {
+                status.addView(Rows.note(act, "Katalog KomikUp belum bisa dimuat." + (err == null ? "" : "\\n" + err.getMessage())));
+                status.addView(Rows.button(act, "Coba lagi", () -> fetchKomikUp(requestId)));
+                return;
+            }
+            JSONObject root = json.optJSONObject("data");
+            JSONArray arr = json.optJSONArray("data");
+            if (arr == null && root != null) arr = root.optJSONArray("data");
+            if (arr == null) { status.addView(Rows.note(act, "Format katalog KomikUp tidak dikenali.")); return; }
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject item = arr.optJSONObject(i);
+                if (item != null) komikUpCard(item);
+            }
+            more.removeAllViews();
+            if (arr.length() >= 20 && query.isEmpty())
+                more.addView(Rows.button(act, "Muat lebih banyak", () -> { offset += 20; fetch(); }));
+            if (arr.length() == 0 && offset == 0) status.addView(Rows.note(act, "Tidak ada komik yang cocok."));
+        });
+    }
+
+    private void komikUpCard(final JSONObject item) {
+        final String name = item.optString("title", "").trim();
+        final String endpoint = item.optString("endpoint", "").trim();
+        final String cover = item.optString("image", item.optString("thumbnail", ""));
+        final String desc = item.optString("desc", item.optString("description", ""));
+        if (name.isEmpty() || endpoint.isEmpty()) return;
+        String key = "ku:" + endpoint.toLowerCase(java.util.Locale.ROOT);
+        if (!shownIds.add(key)) return;
+        LinearLayout card = new LinearLayout(act);
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setPadding(Ui.dp(10), Ui.dp(10), Ui.dp(10), Ui.dp(10));
+        card.setBackground(Ui.glass(10, false));
+        ImageView poster = new ImageView(act);
+        poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        poster.setBackground(Ui.round(0xFF242424, 8, 0, 0));
+        card.addView(poster, new LinearLayout.LayoutParams(Ui.dp(76), Ui.dp(106)));
+        Ui.clip(poster, 8);
+        if (!cover.isEmpty()) ApiClient.shared().loadImage(cover, 200, bmp -> { if (bmp != null) poster.setImageBitmap(bmp); });
+        LinearLayout text = new LinearLayout(act);
+        text.setOrientation(LinearLayout.VERTICAL);
+        text.setPadding(Ui.dp(12), 0, 0, 0);
+        text.addView(Ui.text(act, name, 14, Color.WHITE, true));
+        String type = item.optString("type", "KomikUp");
+        text.addView(Ui.text(act, type + " · KomikUp", 11, Ui.MUTED, false));
+        TextView d = Ui.text(act, desc.isEmpty() ? "Sinopsis belum tersedia." : desc, 11.5f, 0xFFCECECE, false);
+        d.setMaxLines(3);
+        d.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        text.addView(d);
+        card.addView(text, new LinearLayout.LayoutParams(0, -2, 1));
+        card.setOnClickListener(v -> act.push(new KomikUpDetailScreen(act, endpoint, name, cover, desc)));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.bottomMargin = Ui.dp(9);
+        results.addView(card, lp);
+    }
+\n    private void card(final JSONObject m) {
         final String name = MangaApi.title(m);
         if (name.isEmpty() || MangaApi.hidden.contains(m.optString("id"))) return;
         final String cover = MangaApi.cover(m), desc = MangaApi.desc(m), mid = m.optString("id");
@@ -513,4 +590,141 @@ final class MangaReaderScreen extends Screen {
     }
 
     @Override void onDestroy() { dead = true; }
+}
+
+
+/** Detail and reader for KomikUp; kept inside the existing Komik section. */
+final class KomikUpDetailScreen extends Screen {
+    private final String endpoint, initialName, initialCover, initialDesc;
+    private LinearLayout status, chapterList;
+    private final ArrayList<KomikUpChapter> chapters = new ArrayList<>();
+    KomikUpDetailScreen(MainActivity a, String ep, String name, String cover, String desc) {
+        super(a); endpoint = ep; initialName = name; initialCover = cover; initialDesc = desc;
+    }
+    @Override View create() {
+        ScrollView scroll = new ScrollView(act);
+        LinearLayout page = new LinearLayout(act); page.setOrientation(LinearLayout.VERTICAL);
+        page.setPadding(0, Ui.dp(2), 0, Ui.dp(24)); scroll.addView(page);
+        page.addView(Rows.topBar(act, "Detail komik", true));
+        LinearLayout body = new LinearLayout(act); body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(Ui.dp(16), 0, Ui.dp(16), 0); page.addView(body);
+        LinearLayout head = new LinearLayout(act); head.setOrientation(LinearLayout.HORIZONTAL);
+        ImageView poster = new ImageView(act); poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        head.addView(poster, new LinearLayout.LayoutParams(Ui.dp(110), Ui.dp(155)));
+        Ui.clip(poster, 8);
+        if (!initialCover.isEmpty()) ApiClient.shared().loadImage(initialCover, 320, bmp -> { if (bmp != null) poster.setImageBitmap(bmp); });
+        LinearLayout side = new LinearLayout(act); side.setOrientation(LinearLayout.VERTICAL);
+        side.setPadding(Ui.dp(12), 0, 0, 0);
+        side.addView(Ui.text(act, initialName, 17, Color.WHITE, true));
+        side.addView(Ui.text(act, "KomikUp", 11, Ui.MUTED, false));
+        head.addView(side, new LinearLayout.LayoutParams(0, -2, 1)); body.addView(head);
+        Rows.gap(body, 10);
+        TextView desc = Ui.text(act, initialDesc.isEmpty() ? "Sinopsis belum tersedia." : initialDesc, 12.5f, 0xFFD6D6D6, false);
+        desc.setMaxLines(8); body.addView(desc);
+        Rows.gap(body, 12);
+        body.addView(Ui.text(act, "Daftar chapter", 15, Color.WHITE, true));
+        status = new LinearLayout(act); status.setOrientation(LinearLayout.VERTICAL); body.addView(status);
+        chapterList = new LinearLayout(act); chapterList.setOrientation(LinearLayout.VERTICAL); body.addView(chapterList);
+        load(); return scroll;
+    }
+    private void load() {
+        status.removeAllViews(); status.addView(Rows.note(act, "Memuat chapter KomikUp…"));
+        String ep = endpoint.startsWith("/") ? endpoint : "/" + endpoint;
+        MangaApi.komikUp("/comic/info" + ep, 3 * 60 * 1000L, (json, err) -> {
+            status.removeAllViews();
+            if (json == null || err != null) {
+                status.addView(Rows.note(act, "Detail KomikUp gagal dimuat." + (err == null ? "" : "\\n" + err.getMessage())));
+                status.addView(Rows.button(act, "Coba lagi", this::load)); return;
+            }
+            JSONObject data = json.optJSONObject("data");
+            JSONArray arr = data == null ? null : data.optJSONArray("chapter_list");
+            if (arr == null && data != null) arr = data.optJSONArray("chapters");
+            chapters.clear(); chapterList.removeAllViews();
+            for (int i = 0; arr != null && i < arr.length(); i++) {
+                JSONObject o = arr.optJSONObject(i); if (o == null) continue;
+                String epc = o.optString("endpoint", "").trim();
+                if (epc.isEmpty()) continue;
+                KomikUpChapter c = new KomikUpChapter();
+                c.endpoint = epc; c.name = o.optString("name", o.optString("title", "Chapter " + (i + 1)));
+                boolean duplicate = false;
+                for (KomikUpChapter old : chapters) if (old.endpoint.equalsIgnoreCase(c.endpoint)) { duplicate = true; break; }
+                if (duplicate) continue;
+                chapters.add(c);
+            }
+            if (chapters.isEmpty()) { status.addView(Rows.note(act, "Daftar chapter belum tersedia.")); return; }
+            for (int i = 0; i < chapters.size(); i++) {
+                final int index = i; KomikUpChapter c = chapters.get(i);
+                TextView row = Ui.text(act, c.name + "\\nKomikUp", 13, Color.WHITE, true);
+                row.setPadding(Ui.dp(12), Ui.dp(11), Ui.dp(12), Ui.dp(11));
+                row.setBackground(Ui.glass(10, false));
+                row.setOnClickListener(v -> act.push(new KomikUpReaderScreen(act, initialName, chapters, index)));
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+                lp.bottomMargin = Ui.dp(6); chapterList.addView(row, lp);
+            }
+        });
+    }
+}
+
+final class KomikUpChapter {
+    String endpoint, name;
+}
+
+final class KomikUpReaderScreen extends Screen {
+    private final String comicName;
+    private final ArrayList<KomikUpChapter> chapters;
+    private int index, request;
+    private LinearLayout content;
+    KomikUpReaderScreen(MainActivity a, String name, ArrayList<KomikUpChapter> list, int i) {
+        super(a); comicName = name; chapters = new ArrayList<>(list); index = i;
+    }
+    @Override View create() {
+        ScrollView scroll = new ScrollView(act); scroll.setVerticalScrollBarEnabled(false);
+        content = new LinearLayout(act); content.setOrientation(LinearLayout.VERTICAL);
+        content.setBackgroundColor(Color.BLACK); scroll.addView(content);
+        open(index); return scroll;
+    }
+    private void open(int i) {
+        index = i; final int req = ++request;
+        KomikUpChapter c = chapters.get(i);
+        content.removeAllViews();
+        content.addView(Rows.topBar(act, comicName + " · " + c.name, true));
+        content.addView(Rows.note(act, "Memuat halaman…"));
+        String ep = c.endpoint.startsWith("/") ? c.endpoint : "/" + c.endpoint;
+        MangaApi.komikUp("/comic/chapter" + ep, 5 * 60 * 1000L, (json, err) -> {
+            if (req != request) return;
+            content.removeAllViews(); content.addView(Rows.topBar(act, c.name, true));
+            if (json == null || err != null) {
+                content.addView(Rows.note(act, "Halaman chapter gagal dimuat." + (err == null ? "" : "\\n" + err.getMessage())));
+                content.addView(Rows.button(act, "Coba lagi", () -> open(index))); nav(); return;
+            }
+            JSONObject data = json.optJSONObject("data");
+            JSONArray images = data == null ? null : data.optJSONArray("image");
+            if (images == null && data != null) images = data.optJSONArray("images");
+            int count = 0;
+            for (int p = 0; images != null && p < images.length(); p++) {
+                String url = images.optString(p, "");
+                if (url.isEmpty()) continue;
+                if (!url.startsWith("http")) url = "https://www.komikup.com" + (url.startsWith("/") ? "" : "/") + url;
+                ImageView image = new ImageView(act); image.setAdjustViewBounds(true);
+                image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                content.addView(image, new LinearLayout.LayoutParams(-1, -2));
+                ApiClient.shared().loadImage(url, act.getResources().getDisplayMetrics().widthPixels, bmp -> {
+                    if (bmp != null) image.setImageBitmap(bmp);
+                    else image.setContentDescription("Gambar gagal dimuat");
+                });
+                count++;
+            }
+            if (count == 0) content.addView(Rows.note(act, "Belum ada gambar halaman pada chapter ini."));
+            nav();
+        });
+    }
+    private void nav() {
+        LinearLayout bar = new LinearLayout(act); bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setPadding(Ui.dp(12), Ui.dp(12), Ui.dp(12), Ui.dp(28));
+        TextView prev = Rows.button(act, "◀ Sebelumnya", () -> { if (index + 1 < chapters.size()) open(index + 1); else Ui.toast(act, "Tidak ada chapter sebelumnya."); });
+        TextView next = Rows.button(act, "Berikutnya ▶", () -> { if (index > 0) open(index - 1); else Ui.toast(act, "Tidak ada chapter berikutnya."); });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1); lp.rightMargin = Ui.dp(6);
+        bar.addView(prev, lp); bar.addView(next, new LinearLayout.LayoutParams(0, -2, 1));
+        content.addView(bar);
+    }
 }
