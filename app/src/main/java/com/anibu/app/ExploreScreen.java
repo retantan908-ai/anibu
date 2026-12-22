@@ -44,6 +44,8 @@ final class ExploreScreen extends Screen {
         pad.addView(Rows.searchBar(act, "Cari judul anime…", new Rows.OnText() {
             @Override public void on(String s) { query = s.trim(); renderMode(); }
         }), new LinearLayout.LayoutParams(-1, -2));
+        Rows.gap(pad, 10);
+        pad.addView(Rows.softButton(act, "PineDrama & DramaBox  ›", () -> act.push(new ShortDramaScreen(act))));
         Rows.gap(pad, 14);
 
         status = new LinearLayout(act);
