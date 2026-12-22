@@ -147,11 +147,6 @@ public class MainActivity extends Activity {
         return s;
     }
 
-    @Override public boolean dispatchTouchEvent(android.view.MotionEvent ev) {
-        PressFx.dispatch(this, ev);
-        return super.dispatchTouchEvent(ev);
-    }
-
     private final ArrayList<View> staggered = new ArrayList<>();
 
     /** Content of the new screen rises in one block after another instead of appearing all at once. */

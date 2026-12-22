@@ -15,6 +15,8 @@ final class PressFx {
     private static float sx, sy, baseAlpha = 1f;
     private static final int[] loc = new int[2];
 
+    static void onTouch(Activity a, MotionEvent ev) { dispatch(a, ev); }
+
     static void dispatch(Activity a, MotionEvent ev) {
         switch (ev.getActionMasked()) {
             case MotionEvent.ACTION_DOWN: {
