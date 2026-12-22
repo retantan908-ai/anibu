@@ -3,6 +3,8 @@ package com.anibu.app;
 import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
@@ -28,6 +30,8 @@ final class ShortDramaScreen extends Screen {
     private final HashSet<String> allGenres = new HashSet<>();
     private String provider = "all", query = "", selectedGenre = "";
     private int requestToken;
+    private final Handler searchHandler = new Handler(Looper.getMainLooper());
+    private Runnable pendingSearch;
 
     ShortDramaScreen(MainActivity a) { super(a); }
 
@@ -63,7 +67,13 @@ final class ShortDramaScreen extends Screen {
         boxFeeds.addView(popular);
         body.addView(boxFeeds);
         Rows.gap(body, 10);
-        body.addView(Rows.searchBar(act, "Cari judul drama…", s -> { query = s == null ? "" : s.trim(); search(); }));
+        body.addView(Rows.searchBar(act, "Cari judul drama…", s -> {
+            query = s == null ? "" : s.trim();
+            if (pendingSearch != null) searchHandler.removeCallbacks(pendingSearch);
+            if (query.isEmpty()) { render(); return; }
+            pendingSearch = () -> search();
+            searchHandler.postDelayed(pendingSearch, 550);
+        }));
         Rows.gap(body, 12);
         body.addView(Ui.text(act, "Genre", 16, Color.WHITE, true));
         Rows.gap(body, 7);
@@ -205,7 +215,8 @@ final class ShortDramaScreen extends Screen {
         if (!id.isEmpty() && !title.isEmpty()) {
             String key = source + ":" + id;
             if (ids.add(key)) {
-                JSONObject copy = new JSONObject(o.toString());
+                JSONObject copy;
+                try { copy = new JSONObject(o.toString()); } catch (Exception ignored) { copy = new JSONObject(); }
                 try { copy.put("_source", source); copy.put("_id", id); copy.put("_title", title); } catch (Exception ignored) { }
                 items.add(copy);
                 collectTags(copy);
