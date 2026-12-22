@@ -45,7 +45,17 @@ final class ExploreScreen extends Screen {
             @Override public void on(String s) { query = s.trim(); renderMode(); }
         }), new LinearLayout.LayoutParams(-1, -2));
         Rows.gap(pad, 10);
-        pad.addView(Rows.softButton(act, "PineDrama & DramaBox  ›", () -> act.push(new ShortDramaScreen(act))));
+        FlowLayout mediaButtons = new FlowLayout(act);
+        TextView filmButton = Rows.chip(act, "Film", false);
+        filmButton.setOnClickListener(v -> act.push(new FilmScreen(act)));
+        mediaButtons.addView(filmButton);
+        TextView comicButton = Rows.chip(act, "Komik", false);
+        comicButton.setOnClickListener(v -> act.push(new MangaListScreen(act)));
+        mediaButtons.addView(comicButton);
+        TextView dramaButton = Rows.chip(act, "Drama", false);
+        dramaButton.setOnClickListener(v -> act.push(new ShortDramaScreen(act)));
+        mediaButtons.addView(dramaButton);
+        pad.addView(mediaButtons);
         Rows.gap(pad, 14);
 
         status = new LinearLayout(act);
