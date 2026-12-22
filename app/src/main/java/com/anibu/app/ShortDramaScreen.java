@@ -1,0 +1,300 @@
+package com.anibu.app;
+
+import android.content.Intent;
+import android.graphics.Color;
+import android.net.Uri;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Locale;
+
+/** Public short-drama catalog using Sansekai PineDrama and DramaBox metadata endpoints. */
+final class ShortDramaScreen extends Screen {
+    private static final String API = "https://api.sansekai.my.id";
+    private static final long CACHE = 5 * 60 * 1000L;
+    private LinearLayout status, list, genreBox;
+    private FlowLayout genres;
+    private final ArrayList<JSONObject> items = new ArrayList<>();
+    private final HashSet<String> ids = new HashSet<>();
+    private final HashSet<String> allGenres = new HashSet<>();
+    private String provider = "all", query = "", selectedGenre = "";
+    private int requestToken;
+
+    ShortDramaScreen(MainActivity a) { super(a); }
+
+    @Override View create() {
+        ScrollView sv = new ScrollView(act);
+        sv.setFillViewport(true);
+        sv.setVerticalScrollBarEnabled(false);
+        LinearLayout page = new LinearLayout(act);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setPadding(0, Ui.dp(2), 0, Ui.dp(20));
+        sv.addView(page, new ViewGroup.LayoutParams(-1, -2));
+        page.addView(Rows.topBar(act, "PineDrama & DramaBox", true));
+        LinearLayout body = new LinearLayout(act);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(Ui.dp(16), 0, Ui.dp(16), 0);
+        page.addView(body);
+        body.addView(Ui.text(act, "Katalog drama pendek dari dua sumber. Genre dikumpulkan dari tag judul yang dikembalikan API.", 12.5f, Ui.MUTED, false));
+        Rows.gap(body, 10);
+        FlowLayout providers = new FlowLayout(act);
+        addProvider(providers, "Semua", "all");
+        addProvider(providers, "PineDrama", "pine");
+        addProvider(providers, "DramaBox", "box");
+        body.addView(providers);
+        Rows.gap(body, 10);
+        body.addView(Rows.searchBar(act, "Cari judul drama…", s -> { query = s == null ? "" : s.trim(); search(); }));
+        Rows.gap(body, 12);
+        body.addView(Ui.text(act, "Genre", 16, Color.WHITE, true));
+        Rows.gap(body, 7);
+        genreBox = new LinearLayout(act);
+        genreBox.setOrientation(LinearLayout.VERTICAL);
+        body.addView(genreBox);
+        status = new LinearLayout(act);
+        status.setOrientation(LinearLayout.VERTICAL);
+        body.addView(status);
+        list = new LinearLayout(act);
+        list.setOrientation(LinearLayout.VERTICAL);
+        body.addView(list);
+        loadCatalog();
+        return sv;
+    }
+
+    private void addProvider(FlowLayout host, String label, String value) {
+        TextView chip = Rows.chip(act, label, false);
+        chip.setOnClickListener(v -> { provider = value; render(); });
+        host.addView(chip);
+    }
+
+    private void loadCatalog() {
+        final int token = ++requestToken;
+        status.removeAllViews();
+        status.addView(Rows.note(act, "Memuat katalog PineDrama dan DramaBox…"));
+        final int[] pending = {2};
+        fetch("/api/pinedrama/foryou?cursor=1&lang=id", "pine", token, pending);
+        fetch("/api/dramabox/get-latest?lang=id", "box", token, pending);
+    }
+
+    private void fetch(String path, String source, int token, int[] pending) {
+        ApiClient.shared().getExternal(API, path, CACHE, (json, error) -> {
+            if (token != requestToken) return;
+            if (json != null) collect(json, source);
+            if (--pending[0] == 0) {
+                status.removeAllViews();
+                if (items.isEmpty()) status.addView(Rows.note(act, "Katalog belum tersedia. Coba muat ulang."));
+                render();
+            }
+        });
+    }
+
+    private void search() {
+        final int token = ++requestToken;
+        if (query.isEmpty()) { render(); return; }
+        status.removeAllViews();
+        list.removeAllViews();
+        status.addView(Rows.note(act, "Mencari di PineDrama dan DramaBox…"));
+        final int[] pending = {2};
+        items.clear(); ids.clear(); allGenres.clear();
+        fetch("/api/pinedrama/search?query=" + Uri.encode(query) + "&lang=id", "pine", token, pending);
+        fetch("/api/dramabox/search?query=" + Uri.encode(query) + "&lang=id", "box", token, pending);
+    }
+
+    private void collect(Object node, String source) {
+        if (node instanceof JSONArray) {
+            JSONArray a = (JSONArray) node;
+            for (int i = 0; i < a.length(); i++) collect(a.opt(i), source);
+            return;
+        }
+        if (!(node instanceof JSONObject)) return;
+        JSONObject o = (JSONObject) node;
+        String id = source.equals("pine")
+                ? Anime.str(o, "collection_id", "collectionId", "id")
+                : Anime.str(o, "bookId", "book_id", "id");
+        String title = source.equals("pine")
+                ? Anime.str(o, "title", "name", "collection_name")
+                : Anime.str(o, "bookName", "title", "name");
+        if (!id.isEmpty() && !title.isEmpty()) {
+            String key = source + ":" + id;
+            if (ids.add(key)) {
+                JSONObject copy = new JSONObject(o.toString());
+                try { copy.put("_source", source); copy.put("_id", id); copy.put("_title", title); } catch (Exception ignored) { }
+                items.add(copy);
+                collectTags(copy);
+            }
+            return;
+        }
+        String[] keys = source.equals("pine")
+                ? new String[]{"collections", "results", "data", "list", "items"}
+                : new String[]{"data", "list", "items", "results"};
+        for (String k : keys) {
+            Object child = o.opt(k);
+            if (child instanceof JSONObject || child instanceof JSONArray) collect(child, source);
+        }
+    }
+
+    private void collectTags(JSONObject o) {
+        String[] keys = {"tagNames", "tags", "genres", "genre", "categoryNames"};
+        for (String key : keys) {
+            Object raw = o.opt(key);
+            if (raw instanceof JSONArray) {
+                JSONArray a = (JSONArray) raw;
+                for (int i = 0; i < a.length(); i++) {
+                    Object g = a.opt(i);
+                    String name = g instanceof JSONObject ? Anime.str((JSONObject) g, "name", "title", "tagName") : String.valueOf(g);
+                    if (!name.isEmpty() && !"null".equals(name)) allGenres.add(name.trim());
+                }
+            } else if (raw instanceof String) {
+                for (String g : ((String) raw).split("[,|]")) if (!g.trim().isEmpty()) allGenres.add(g.trim());
+            }
+        }
+    }
+
+    private void render() {
+        if (list == null) return;
+        genreBox.removeAllViews();
+        genres = new FlowLayout(act);
+        TextView any = Rows.chip(act, "Semua", selectedGenre.isEmpty());
+        any.setOnClickListener(v -> { selectedGenre = ""; render(); });
+        genres.addView(any);
+        ArrayList<String> sorted = new ArrayList<>(allGenres);
+        java.util.Collections.sort(sorted, String.CASE_INSENSITIVE_ORDER);
+        for (String g : sorted) {
+            TextView chip = Rows.chip(act, g, g.equalsIgnoreCase(selectedGenre));
+            chip.setOnClickListener(v -> { selectedGenre = g; render(); });
+            genres.addView(chip);
+        }
+        genreBox.addView(genres, new LinearLayout.LayoutParams(-1, -2));
+        list.removeAllViews();
+        int shown = 0;
+        for (JSONObject o : items) {
+            String src = o.optString("_source");
+            if (!"all".equals(provider) && !(provider.equals("pine") && src.equals("pine")) && !(provider.equals("box") && src.equals("box"))) continue;
+            if (!selectedGenre.isEmpty() && !hasGenre(o, selectedGenre)) continue;
+            addCard(o);
+            shown++;
+        }
+        if (shown == 0) list.addView(Rows.note(act, "Tidak ada hasil untuk filter ini."));
+        if (!query.isEmpty()) status.removeAllViews();
+    }
+
+    private boolean hasGenre(JSONObject o, String wanted) {
+        int before = allGenres.size();
+        String[] keys = {"tagNames", "tags", "genres", "genre", "categoryNames"};
+        for (String key : keys) {
+            Object raw = o.opt(key);
+            if (raw instanceof JSONArray) {
+                JSONArray a = (JSONArray) raw;
+                for (int i = 0; i < a.length(); i++) {
+                    Object g = a.opt(i);
+                    String n = g instanceof JSONObject ? Anime.str((JSONObject) g, "name", "title", "tagName") : String.valueOf(g);
+                    if (n.equalsIgnoreCase(wanted)) return true;
+                }
+            } else if (raw instanceof String && ((String) raw).toLowerCase(Locale.ROOT).contains(wanted.toLowerCase(Locale.ROOT))) return true;
+        }
+        return false;
+    }
+
+    private void addCard(JSONObject o) {
+        String title = o.optString("_title");
+        String src = o.optString("_source");
+        String poster = Anime.str(o, "cover", "coverUrl", "cover_url", "poster", "posterUrl", "image", "imageUrl", "bookCover", "thumb");
+        String desc = Anime.str(o, "description", "introduction", "synopsis", "summary");
+        String eps = Anime.str(o, "episodeCount", "episode_count", "totalEpisode", "total_episode");
+        LinearLayout card = new LinearLayout(act);
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        card.setPadding(Ui.dp(10), Ui.dp(10), Ui.dp(10), Ui.dp(10));
+        card.setBackground(Ui.glass(10, false));
+        ImageView image = new ImageView(act);
+        image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        image.setBackground(Ui.round(0xFF242424, 8, 0, 0));
+        card.addView(image, new LinearLayout.LayoutParams(Ui.dp(76), Ui.dp(104)));
+        Ui.clip(image, 8);
+        if (!poster.isEmpty()) ApiClient.shared().loadImage(poster, 180, bmp -> { if (bmp != null) image.setImageBitmap(bmp); });
+        LinearLayout info = new LinearLayout(act);
+        info.setOrientation(LinearLayout.VERTICAL);
+        info.setPadding(Ui.dp(12), 0, 0, 0);
+        info.addView(Ui.text(act, title, 14, Color.WHITE, true));
+        info.addView(Ui.text(act, src.equals("pine") ? "PineDrama" : "DramaBox", 11, Ui.MUTED, false));
+        if (!eps.isEmpty()) info.addView(Ui.text(act, "Episode: " + eps, 11, Ui.MUTED, false));
+        TextView summary = Ui.text(act, desc.isEmpty() ? "Informasi ringkas belum tersedia." : desc, 11.5f, 0xFFCECECE, false);
+        summary.setMaxLines(3);
+        summary.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        info.addView(summary);
+        card.addView(info, new LinearLayout.LayoutParams(0, -2, 1));
+        card.setOnClickListener(v -> act.push(new ShortDramaDetailScreen(act, o)));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.bottomMargin = Ui.dp(9);
+        list.addView(card, lp);
+    }
+}
+
+/** Detail metadata and any episode list supplied by the selected provider. */
+final class ShortDramaDetailScreen extends Screen {
+    private static final String API = "https://api.sansekai.my.id";
+    private final JSONObject item;
+    ShortDramaDetailScreen(MainActivity a, JSONObject item) { super(a); this.item = item; }
+
+    @Override View create() {
+        ScrollView sv = new ScrollView(act);
+        LinearLayout page = new LinearLayout(act);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setPadding(0, Ui.dp(2), 0, Ui.dp(20));
+        sv.addView(page, new ViewGroup.LayoutParams(-1, -2));
+        String src = item.optString("_source");
+        String id = item.optString("_id");
+        page.addView(Rows.topBar(act, item.optString("_title"), true));
+        LinearLayout body = new LinearLayout(act);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(Ui.dp(16), 0, Ui.dp(16), 0);
+        page.addView(body);
+        body.addView(Rows.note(act, "Mengambil detail " + (src.equals("pine") ? "PineDrama" : "DramaBox") + "…"));
+        String path = src.equals("pine")
+                ? "/api/pinedrama/detail?collection_id=" + Uri.encode(id) + "&lang=id"
+                : "/api/dramabox/details?bookId=" + Uri.encode(id) + "&lang=id";
+        ApiClient.shared().getExternal(API, path, 5 * 60 * 1000L, (json, error) -> {
+            body.removeAllViews();
+            if (error != null || json == null) {
+                body.addView(Rows.note(act, "Detail tidak dapat dimuat. " + (error == null ? "" : error.getMessage())));
+                return;
+            }
+            JSONObject data = json.optJSONObject("data");
+            if (data == null) data = json;
+            String poster = Anime.str(data, "cover", "coverUrl", "cover_url", "poster", "image", "bookCover");
+            if (!poster.isEmpty()) {
+                ImageView iv = new ImageView(act);
+                iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                body.addView(iv, new LinearLayout.LayoutParams(Ui.dp(120), Ui.dp(160)));
+                ApiClient.shared().loadImage(poster, 240, bmp -> { if (bmp != null) iv.setImageBitmap(bmp); });
+            }
+            body.addView(Ui.text(act, Anime.str(data, "title", "bookName", "name").isEmpty() ? item.optString("_title") : Anime.str(data, "title", "bookName", "name"), 18, Color.WHITE, true));
+            String desc = Anime.str(data, "description", "introduction", "synopsis", "summary");
+            body.addView(Ui.text(act, desc.isEmpty() ? "Deskripsi belum tersedia." : desc, 12, 0xFFCECECE, false));
+            JSONArray tags = data.optJSONArray("tagNames");
+            if (tags == null) tags = data.optJSONArray("tags");
+            if (tags == null) tags = data.optJSONArray("genres");
+            if (tags != null && tags.length() > 0) {
+                Rows.gap(body, 10);
+                FlowLayout flow = new FlowLayout(act);
+                for (int i = 0; i < tags.length(); i++) {
+                    Object g = tags.opt(i);
+                    String name = g instanceof JSONObject ? Anime.str((JSONObject) g, "name", "title") : String.valueOf(g);
+                    if (!name.isEmpty()) flow.addView(Rows.chip(act, name, false));
+                }
+                body.addView(flow);
+            }
+            Rows.gap(body, 12);
+            body.addView(Rows.note(act, "Data detail berhasil dimuat. Pemutaran episode belum diaktifkan karena format stream dan kompatibilitas player perlu diverifikasi terlebih dahulu."));
+        });
+        return sv;
+    }
+}
