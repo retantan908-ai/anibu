@@ -184,8 +184,12 @@ public class ApiClient {
         imagePool.execute(new Runnable() {
             @Override public void run() {
                 String https = imageUrl.startsWith("http://") ? "https://" + imageUrl.substring(7) : imageUrl;
-                byte[] data = download(https);
-                if (data == null && !https.equals(imageUrl)) data = download(imageUrl);
+                byte[] data = diskGet(imageUrl);   // stickers, avatars and posters survive memory trims and restarts
+                if (data == null) {
+                    data = download(https);
+                    if (data == null && !https.equals(imageUrl)) data = download(imageUrl);
+                    if (data != null) diskPut(imageUrl, data);
+                }
                 Bitmap bmp = null;
                 if (data != null) {
                     try {
@@ -206,6 +210,44 @@ public class ApiClient {
                 main.post(new Runnable() { @Override public void run() { callback.onImage(result); } });
             }
         });
+    }
+
+    private static java.io.File diskFile(String url) {
+        try {
+            java.io.File dir = new java.io.File(Net.appCtx.getCacheDir(), "img");
+            if (!dir.exists()) dir.mkdirs();
+            byte[] h = java.security.MessageDigest.getInstance("SHA-1").digest(url.getBytes("UTF-8"));
+            StringBuilder sb = new StringBuilder();
+            for (byte b : h) sb.append(String.format("%02x", b));
+            return new java.io.File(dir, sb.toString());
+        } catch (Throwable t) { return null; }
+    }
+
+    private static byte[] diskGet(String url) {
+        try {
+            java.io.File f = diskFile(url);
+            if (f == null || !f.exists() || f.length() == 0) return null;
+            byte[] d = new byte[(int) f.length()];
+            try (java.io.FileInputStream in = new java.io.FileInputStream(f)) {
+                int off = 0, n;
+                while (off < d.length && (n = in.read(d, off, d.length - off)) > 0) off += n;
+            }
+            f.setLastModified(System.currentTimeMillis());
+            return d;
+        } catch (Throwable t) { return null; }
+    }
+
+    private static void diskPut(String url, byte[] data) {
+        try {
+            java.io.File f = diskFile(url);
+            if (f == null) return;
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(f)) { out.write(data); }
+            java.io.File[] all = f.getParentFile().listFiles();   // keep the folder under ~120 MB, dropping the least recently used
+            if (all != null && all.length > 600) {
+                java.util.Arrays.sort(all, (x, y) -> Long.compare(x.lastModified(), y.lastModified()));
+                for (int i = 0; i < 150; i++) all[i].delete();
+            }
+        } catch (Throwable ignored) { }
     }
 
     private static byte[] download(String url) {
