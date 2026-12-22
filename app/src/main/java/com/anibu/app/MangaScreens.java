@@ -70,7 +70,8 @@ final class MangaApi {
             });
         });
     }
-\n    static SharedPreferences sp() { return Net.appCtx.getSharedPreferences("manga", Context.MODE_PRIVATE); }
+
+    static SharedPreferences sp() { return Net.appCtx.getSharedPreferences("manga", Context.MODE_PRIVATE); }
     static Set<String> read() { return new HashSet<>(sp().getStringSet("read", new HashSet<String>())); }
     static void markRead(String chapterId, String mangaId) {
         Set<String> s = read(); s.add(chapterId);
@@ -218,7 +219,8 @@ final class MangaListScreen extends Screen {
         lp.bottomMargin = Ui.dp(9);
         results.addView(card, lp);
     }
-\n    private void card(final JSONObject m) {
+
+    private void card(final JSONObject m) {
         final String name = MangaApi.title(m);
         if (name.isEmpty() || MangaApi.hidden.contains(m.optString("id"))) return;
         final String cover = MangaApi.cover(m), desc = MangaApi.desc(m), mid = m.optString("id");
