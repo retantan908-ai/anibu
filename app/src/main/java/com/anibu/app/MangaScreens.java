@@ -70,6 +70,7 @@ final class MangaListScreen extends Screen {
     private String order = "followedCount", query = "";
     private boolean idOnly;
     private int offset, req;
+    private final HashSet<String> shownIds = new HashSet<>();
     private LinearLayout tabs, status, results, more;
 
     MangaListScreen(MainActivity a) { super(a); }
@@ -115,14 +116,14 @@ final class MangaListScreen extends Screen {
         tabs.addView(c, lp);
     }
 
-    private void reload() { offset = 0; results.removeAllViews(); more.removeAllViews(); fetch(); }
+    private void reload() { offset = 0; shownIds.clear(); results.removeAllViews(); more.removeAllViews(); fetch(); }
 
     private void fetch() {
         final int id = ++req;
         status.removeAllViews();
         status.addView(Rows.note(act, "Memuat komik…"));
         String lang = idOnly ? "&availableTranslatedLanguage%5B%5D=id" : "&availableTranslatedLanguage%5B%5D=id&availableTranslatedLanguage%5B%5D=en";
-        String path = "/manga?limit=20&offset=" + offset + "&includes%5B%5D=cover_art&hasAvailableChapters=true" + lang + MangaApi.RATING
+        String path = "/manga?limit=100&offset=" + offset + "&includes%5B%5D=cover_art&hasAvailableChapters=true" + lang + MangaApi.RATING
                 + (query.isEmpty() ? "&order%5B" + order + "%5D=desc" : "&title=" + Uri.encode(query) + "&order%5Brelevance%5D=desc");
         ApiClient.shared().getExternal(MangaApi.base(), path, 3 * 60 * 1000L, (json, err) -> {
             if (id != req) return;
@@ -136,7 +137,7 @@ final class MangaListScreen extends Screen {
             if (arr == null || arr.length() == 0) { if (offset == 0) status.addView(Rows.note(act, "Tidak ada komik yang cocok.")); return; }
             for (int i = 0; i < arr.length(); i++) { JSONObject m = arr.optJSONObject(i); if (m != null) card(m); }
             more.removeAllViews();
-            if (arr.length() >= 20) more.addView(Rows.button(act, "Muat lebih banyak", () -> { offset += 20; fetch(); }));
+            if (arr.length() >= 100) more.addView(Rows.button(act, "Muat lebih banyak", () -> { offset += 100; fetch(); }));
         });
     }
 
@@ -144,6 +145,7 @@ final class MangaListScreen extends Screen {
         final String name = MangaApi.title(m);
         if (name.isEmpty() || MangaApi.hidden.contains(m.optString("id"))) return;
         final String cover = MangaApi.cover(m), desc = MangaApi.desc(m), mid = m.optString("id");
+        if (mid.isEmpty() || !shownIds.add(mid)) return; // API pages can overlap; render each title only once.
         LinearLayout card = new LinearLayout(act);
         card.setOrientation(LinearLayout.HORIZONTAL);
         card.setGravity(Gravity.CENTER_VERTICAL);
