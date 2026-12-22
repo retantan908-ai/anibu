@@ -123,7 +123,50 @@ public class ApiClient {
         });
     }
 
-    /** Public Sansekai catalog API. Kept separate from the user's NexaStream backend. */
+    private static java.io.File externalCacheFile(String key) {
+        try {
+            if (Net.appCtx == null) return null;
+            byte[] hash = java.security.MessageDigest.getInstance("SHA-256").digest(key.getBytes("UTF-8"));
+            StringBuilder name = new StringBuilder();
+            for (byte b : hash) name.append(String.format("%02x", b));
+            java.io.File dir = new java.io.File(Net.appCtx.getCacheDir(), "sansekai-json");
+            if (!dir.exists()) dir.mkdirs();
+            return new java.io.File(dir, name.toString() + ".json");
+        } catch (Exception e) { return null; }
+    }
+
+    private static JSONObject readExternalDisk(String key, long ttlMs) {
+        try {
+            java.io.File f = externalCacheFile(key);
+            if (f == null || !f.isFile() || System.currentTimeMillis() - f.lastModified() > ttlMs) return null;
+            byte[] data = new byte[(int) f.length()];
+            try (java.io.FileInputStream in = new java.io.FileInputStream(f)) {
+                int off = 0, n;
+                while (off < data.length && (n = in.read(data, off, data.length - off)) > 0) off += n;
+            }
+            f.setLastModified(System.currentTimeMillis());
+            return new JSONObject(new String(data, "UTF-8"));
+        } catch (Exception e) { return null; }
+    }
+
+    private static void writeExternalDisk(String key, JSONObject json) {
+        try {
+            java.io.File f = externalCacheFile(key);
+            if (f == null) return;
+            java.io.File tmp = new java.io.File(f.getPath() + ".tmp");
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(tmp)) {
+                out.write(json.toString().getBytes("UTF-8"));
+            }
+            if (!tmp.renameTo(f)) { tmp.delete(); }
+            java.io.File[] files = f.getParentFile().listFiles();
+            if (files != null && files.length > 80) {
+                java.util.Arrays.sort(files, (a, b) -> Long.compare(a.lastModified(), b.lastModified()));
+                for (int i = 0; i < files.length - 60; i++) files[i].delete();
+            }
+        } catch (Exception ignored) { }
+    }
+
+    /** Public Sansekai catalog API. Uses memory + private disk cache to avoid repeat quota usage across launches. */
     public void getExternal(final String baseUrl, final String path, final long ttlMs, final JsonCallback callback) {
         final String cacheKey = "external:" + baseUrl + path;
         if (ttlMs > 0) {
@@ -132,6 +175,12 @@ public class ApiClient {
             if (hit != null && System.currentTimeMillis() - (Long) hit[0] < ttlMs) {
                 final JSONObject cached = (JSONObject) hit[1];
                 main.post(() -> callback.onResult(cached, null));
+                return;
+            }
+            final JSONObject disk = readExternalDisk(cacheKey, ttlMs);
+            if (disk != null) {
+                synchronized (jsonCache) { jsonCache.put(cacheKey, new Object[]{System.currentTimeMillis(), disk}); }
+                main.post(() -> callback.onResult(disk, null));
                 return;
             }
         }
@@ -152,7 +201,10 @@ public class ApiClient {
                 if (code < 200 || code >= 300) throw new IllegalStateException("HTTP " + code + ": " + body.substring(0, Math.min(160, body.length())));
                 final JSONObject json = body.trim().startsWith("[")
                         ? new JSONObject().put("data", new org.json.JSONArray(body)) : new JSONObject(body);
-                if (ttlMs > 0) synchronized (jsonCache) { jsonCache.put(cacheKey, new Object[]{System.currentTimeMillis(), json}); }
+                if (ttlMs > 0) {
+                    synchronized (jsonCache) { jsonCache.put(cacheKey, new Object[]{System.currentTimeMillis(), json}); }
+                    writeExternalDisk(cacheKey, json);
+                }
                 main.post(() -> callback.onResult(json, null));
             } catch (Exception e) {
                 final Exception error = e;
