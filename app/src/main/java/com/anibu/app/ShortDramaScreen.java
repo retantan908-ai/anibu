@@ -51,6 +51,17 @@ final class ShortDramaScreen extends Screen {
         addProvider(providers, "PineDrama", "pine");
         addProvider(providers, "DramaBox", "box");
         body.addView(providers);
+        Rows.gap(body, 8);
+        FlowLayout boxFeeds = new FlowLayout(act);
+        addBoxFeed(boxFeeds, "Trending", "/dramabox/trending");
+        addBoxFeed(boxFeeds, "Terbaru", "/dramabox/get-latest");
+        addBoxFeed(boxFeeds, "Dub Indo", "/dramabox/dubindo");
+        addBoxFeed(boxFeeds, "VIP", "/dramabox/vip");
+        addBoxFeed(boxFeeds, "For You", "/dramabox/foryou");
+        TextView popular = Rows.chip(act, "Populer dicari", false);
+        popular.setOnClickListener(v -> loadPopularSearches());
+        boxFeeds.addView(popular);
+        body.addView(boxFeeds);
         Rows.gap(body, 10);
         body.addView(Rows.searchBar(act, "Cari judul drama…", s -> { query = s == null ? "" : s.trim(); search(); }));
         Rows.gap(body, 12);
@@ -73,6 +84,73 @@ final class ShortDramaScreen extends Screen {
         TextView chip = Rows.chip(act, label, false);
         chip.setOnClickListener(v -> { provider = value; render(); });
         host.addView(chip);
+    }
+
+    private void addBoxFeed(FlowLayout host, String label, String path) {
+        TextView chip = Rows.chip(act, label, false);
+        chip.setOnClickListener(v -> {
+            provider = "box"; query = ""; selectedGenre = "";
+            int token = ++requestToken;
+            items.clear(); ids.clear(); allGenres.clear();
+            status.removeAllViews(); list.removeAllViews();
+            status.addView(Rows.note(act, "Memuat " + label + "…"));
+            fetch(path, "box", token, new int[]{1});
+        });
+        host.addView(chip);
+    }
+
+    private void loadPopularSearches() {
+        provider = "box"; query = ""; selectedGenre = "";
+        final int token = ++requestToken;
+        items.clear(); ids.clear(); allGenres.clear();
+        status.removeAllViews(); list.removeAllViews();
+        status.addView(Rows.note(act, "Memuat pencarian populer…"));
+        ApiClient.shared().getExternal(API, "/dramabox/get-populersearch", 12 * 60 * 60 * 1000L, (json, error) -> {
+            if (token != requestToken) return;
+            status.removeAllViews();
+            if (error != null || json == null) {
+                status.addView(Rows.note(act, "Pencarian populer belum tersedia."));
+                return;
+            }
+            ArrayList<String> words = new ArrayList<>();
+            collectPopularWords(json, words, new HashSet<String>(), 0);
+            if (words.isEmpty()) {
+                status.addView(Rows.note(act, "Belum ada kata kunci populer."));
+                return;
+            }
+            FlowLayout chips = new FlowLayout(act);
+            for (String word : words) {
+                TextView chip = Rows.chip(act, word, false);
+                chip.setOnClickListener(v -> { query = word; search(); });
+                chips.addView(chip);
+            }
+            list.addView(chips);
+        });
+    }
+
+    private static void collectPopularWords(Object node, ArrayList<String> out, HashSet<String> seen, int depth) {
+        if (node == null || depth > 6) return;
+        if (node instanceof JSONArray) {
+            JSONArray a = (JSONArray) node;
+            for (int i = 0; i < a.length(); i++) collectPopularWords(a.opt(i), out, seen, depth + 1);
+            return;
+        }
+        if (node instanceof String) {
+            String value = ((String) node).trim();
+            if (!value.isEmpty() && seen.add(value.toLowerCase(Locale.ROOT))) out.add(value);
+            return;
+        }
+        if (!(node instanceof JSONObject)) return;
+        JSONObject o = (JSONObject) node;
+        String word = Anime.str(o, "word", "keyword", "searchWord", "title", "name");
+        if (!word.isEmpty() && seen.add(word.toLowerCase(Locale.ROOT))) out.add(word);
+        if (!word.isEmpty()) return;
+        java.util.Iterator<String> it = o.keys();
+        while (it.hasNext()) {
+            Object child = o.opt(it.next());
+            if (child instanceof JSONObject || child instanceof JSONArray || child instanceof String)
+                collectPopularWords(child, out, seen, depth + 1);
+        }
     }
 
     private void loadCatalog() {
