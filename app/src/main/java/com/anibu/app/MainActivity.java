@@ -424,7 +424,7 @@ public class MainActivity extends Activity {
         items.add(new Object[]{IconView.TROPHY, "Papan Peringkat", "EXP, donatur, dan waktu nonton", "leaderboard"});
         items.add(new Object[]{IconView.CHAT, "Pesan", "Chat pribadi", "dm"});
         items.add(new Object[]{IconView.STAR, "Mode Film", "Buka katalog film", "film"});
-        items.add(new Object[]{IconView.BOOK, "Komik", "Baca manga dan komik", "komik"});
+        items.add(new Object[]{IconView.BOOKMARK, "Komik", "Baca manga dan komik", "komik"});
         items.add(new Object[]{IconView.PLAY, "Drama", "DramaBox dan PineDrama", "drama"});
         items.add(new Object[]{IconView.STAR, "NexaFish", "Mini game memancing", "fish"});
         if (Session.isStaff()) items.add(new Object[]{IconView.SHIELD, "Admin Panel", "Khusus staf", "admin"});
