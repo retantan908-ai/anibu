@@ -727,6 +727,58 @@ public class AdminActivity extends Activity {
                     }
                 }));
                 content.addView(fc);
+                if (sup) {
+                    final LinearLayout bt = card();
+                    bt.addView(Ui.text(this, "Bot AI (tsundere permanen)", 13, Color.WHITE, true));
+                    bt.addView(Ui.text(this, "Chat global: awali pesan dengan ! atau balas pesan bot. DM bot: khusus yang punya role. API key tidak ditampilkan lagi setelah disimpan. Kepribadian tsundere terkunci di server.", 11, Ui.MUTED, false));
+                    final TextView bst = Ui.text(this, "Memuat…", 12, Ui.MUTED, false);
+                    bt.addView(bst);
+                    final EditText bk = field("API key (kosongkan jika tidak diubah)", InputType.TYPE_CLASS_TEXT), bn = field("Nama bot", InputType.TYPE_CLASS_TEXT),
+                            bb = field("Base URL (mis. https://host/v1)", InputType.TYPE_CLASS_TEXT), bm = field("Model", InputType.TYPE_CLASS_TEXT),
+                            bc = field("Jeda per pengguna (detik)", InputType.TYPE_CLASS_NUMBER), bd = field("Batas pesan per pengguna per hari (0 = tanpa batas)", InputType.TYPE_CLASS_NUMBER),
+                            bi = field("Maks panjang pesan masuk (karakter)", InputType.TYPE_CLASS_NUMBER), bo = field("Maks panjang jawaban (karakter)", InputType.TYPE_CLASS_NUMBER);
+                    bt.addView(bk); bt.addView(bn); bt.addView(bb); bt.addView(bm); bt.addView(bc); bt.addView(bd); bt.addView(bi); bt.addView(bo);
+                    final TextView blog = Ui.text(this, "", 11, Ui.MUTED, false);
+                    final boolean[] on = {false, true, true};
+                    final Runnable[] load = new Runnable[1];
+                    load[0] = new Runnable() {
+                        @Override public void run() {
+                            Net.get("/admin/bot", (r, e) -> {
+                                if (e != null || r == null) { bst.setText("Gagal memuat: " + e); return; }
+                                JSONObject o = r.optJSONObject("bot"); if (o == null) return;
+                                on[0] = o.optBoolean("on"); on[1] = o.optBoolean("chat"); on[2] = o.optBoolean("dm");
+                                bst.setText("Status: " + (on[0] ? "AKTIF" : "MATI") + " | chat global: " + (on[1] ? "ya" : "tidak") + " | DM: " + (on[2] ? "ya" : "tidak") + " | API key: " + (o.optBoolean("hasKey") ? "terisi" : "kosong"));
+                                bn.setText(o.optString("name")); bb.setText(o.optString("base")); bm.setText(o.optString("model"));
+                                bc.setText(String.valueOf(o.optInt("cooldown"))); bd.setText(String.valueOf(o.optInt("daily")));
+                                bi.setText(String.valueOf(o.optInt("maxIn"))); bo.setText(String.valueOf(o.optInt("maxOut")));
+                                org.json.JSONArray lg = r.optJSONArray("log"); StringBuilder sb = new StringBuilder("Log error terakhir:");
+                                if (lg == null || lg.length() == 0) sb.append(" (kosong)");
+                                else for (int i = 0; i < lg.length(); i++) { JSONObject x = lg.optJSONObject(i); if (x != null) sb.append("\n• ").append(x.optString("msg")); }
+                                blog.setText(sb.toString());
+                            });
+                        }
+                    };
+                    bt.addView(mini("Hidup / matikan bot", new Runnable() { @Override public void run() { Net.put("/admin/bot", j("botOn", !on[0]), ok("Tersimpan.", load[0])); } }));
+                    bt.addView(mini("Aktif/nonaktif di chat global", new Runnable() { @Override public void run() { Net.put("/admin/bot", j("botChat", !on[1]), ok("Tersimpan.", load[0])); } }));
+                    bt.addView(mini("Aktif/nonaktif di DM", new Runnable() { @Override public void run() { Net.put("/admin/bot", j("botDm", !on[2]), ok("Tersimpan.", load[0])); } }));
+                    bt.addView(mini("Simpan pengaturan bot", new Runnable() {
+                        @Override public void run() {
+                            JSONObject o = j("botName", bn.getText().toString().trim(), "botBase", bb.getText().toString().trim(), "botModel", bm.getText().toString().trim(),
+                                    "botCooldown", bc.getText().toString().trim(), "botDaily", bd.getText().toString().trim(), "botMaxIn", bi.getText().toString().trim(), "botMaxOut", bo.getText().toString().trim());
+                            try { if (!bk.getText().toString().trim().isEmpty()) o.put("botKey", bk.getText().toString().trim()); } catch (Exception ignored) { }
+                            Net.put("/admin/bot", o, ok("Tersimpan.", load[0]));
+                        }
+                    }));
+                    bt.addView(mini("Tes bot", new Runnable() {
+                        @Override public void run() {
+                            Net.post("/admin/bot/test", new JSONObject(), (r, e) -> { Ui.toast(AdminActivity.this, e != null ? e : "Bot: " + r.optString("reply")); load[0].run(); });
+                        }
+                    }));
+                    bt.addView(mini("Hapus log", new Runnable() { @Override public void run() { Net.put("/admin/bot", j("clearLog", true), ok("Log dihapus.", load[0])); } }));
+                    bt.addView(blog);
+                    content.addView(bt);
+                    load[0].run();
+                }
                 LinearLayout wm = card();
                 wm.addView(Ui.text(this, "Film (Watchmode)", 13, Color.WHITE, true));
                 wm.addView(Ui.text(this, "API key dari watchmode.com. Tidak ditampilkan lagi setelah disimpan. Wilayah: kode negara dipisah koma, mis. ID,US. Kuota gratis terbatas, hasil di-cache 30 hari.", 11, Ui.MUTED, false));

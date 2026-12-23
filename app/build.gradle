@@ -10,8 +10,8 @@ android {
         applicationId 'com.anibu.app'
         minSdk 23
         targetSdk 35
-        versionCode 71
-        versionName '0.23.5'
+        versionCode 72
+        versionName '0.24.0'
         ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }   // x86 only matters for emulators; halves the size
     }
 
