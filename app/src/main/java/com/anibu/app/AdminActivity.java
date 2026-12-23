@@ -736,8 +736,9 @@ public class AdminActivity extends Activity {
                     final EditText bk = field("API key (kosongkan jika tidak diubah)", InputType.TYPE_CLASS_TEXT), bn = field("Nama bot", InputType.TYPE_CLASS_TEXT),
                             bb = field("Base URL (mis. https://host/v1)", InputType.TYPE_CLASS_TEXT), bm = field("Model", InputType.TYPE_CLASS_TEXT),
                             bc = field("Jeda per pengguna (detik)", InputType.TYPE_CLASS_NUMBER), bd = field("Batas pesan per pengguna per hari (0 = tanpa batas)", InputType.TYPE_CLASS_NUMBER),
-                            bi = field("Maks panjang pesan masuk (karakter)", InputType.TYPE_CLASS_NUMBER), bo = field("Maks panjang jawaban (karakter)", InputType.TYPE_CLASS_NUMBER);
-                    bt.addView(bk); bt.addView(bn); bt.addView(bb); bt.addView(bm); bt.addView(bc); bt.addView(bd); bt.addView(bi); bt.addView(bo);
+                            bi = field("Maks panjang pesan masuk (karakter)", InputType.TYPE_CLASS_NUMBER), bo = field("Maks panjang jawaban (karakter)", InputType.TYPE_CLASS_NUMBER),
+                            bcl = field("Tag clan bot (kosongkan = tanpa clan)", InputType.TYPE_CLASS_TEXT);
+                    bt.addView(bk); bt.addView(bn); bt.addView(bb); bt.addView(bm); bt.addView(bc); bt.addView(bd); bt.addView(bi); bt.addView(bo); bt.addView(bcl);
                     final TextView blog = Ui.text(this, "", 11, Ui.MUTED, false);
                     final boolean[] on = {false, true, true};
                     final Runnable[] load = new Runnable[1];
@@ -747,10 +748,10 @@ public class AdminActivity extends Activity {
                                 if (e != null || r == null) { bst.setText("Gagal memuat: " + e); return; }
                                 JSONObject o = r.optJSONObject("bot"); if (o == null) return;
                                 on[0] = o.optBoolean("on"); on[1] = o.optBoolean("chat"); on[2] = o.optBoolean("dm");
-                                bst.setText("Status: " + (on[0] ? "AKTIF" : "MATI") + " | chat global: " + (on[1] ? "ya" : "tidak") + " | DM: " + (on[2] ? "ya" : "tidak") + " | API key: " + (o.optBoolean("hasKey") ? "terisi" : "kosong"));
+                                bst.setText("Status: " + (on[0] ? "AKTIF" : "MATI") + " | chat global: " + (on[1] ? "ya" : "tidak") + " | DM: " + (on[2] ? "ya" : "tidak") + " | API key: " + (o.optBoolean("hasKey") ? "terisi" : "kosong") + " | foto: " + (o.optBoolean("hasPhoto") ? "ada" : "belum"));
                                 bn.setText(o.optString("name")); bb.setText(o.optString("base")); bm.setText(o.optString("model"));
                                 bc.setText(String.valueOf(o.optInt("cooldown"))); bd.setText(String.valueOf(o.optInt("daily")));
-                                bi.setText(String.valueOf(o.optInt("maxIn"))); bo.setText(String.valueOf(o.optInt("maxOut")));
+                                bi.setText(String.valueOf(o.optInt("maxIn"))); bcl.setText(o.optString("clan")); bo.setText(String.valueOf(o.optInt("maxOut")));
                                 org.json.JSONArray lg = r.optJSONArray("log"); StringBuilder sb = new StringBuilder("Log error terakhir:");
                                 if (lg == null || lg.length() == 0) sb.append(" (kosong)");
                                 else for (int i = 0; i < lg.length(); i++) { JSONObject x = lg.optJSONObject(i); if (x != null) sb.append("\n• ").append(x.optString("msg")); }
@@ -764,11 +765,20 @@ public class AdminActivity extends Activity {
                     bt.addView(mini("Simpan pengaturan bot", new Runnable() {
                         @Override public void run() {
                             JSONObject o = j("botName", bn.getText().toString().trim(), "botBase", bb.getText().toString().trim(), "botModel", bm.getText().toString().trim(),
-                                    "botCooldown", bc.getText().toString().trim(), "botDaily", bd.getText().toString().trim(), "botMaxIn", bi.getText().toString().trim(), "botMaxOut", bo.getText().toString().trim());
+                                    "botCooldown", bc.getText().toString().trim(), "botDaily", bd.getText().toString().trim(), "botMaxIn", bi.getText().toString().trim(), "botMaxOut", bo.getText().toString().trim(), "botClan", bcl.getText().toString().trim());
                             try { if (!bk.getText().toString().trim().isEmpty()) o.put("botKey", bk.getText().toString().trim()); } catch (Exception ignored) { }
                             Net.put("/admin/bot", o, ok("Tersimpan.", load[0]));
                         }
                     }));
+                    bt.addView(mini("Ganti foto bot", new Runnable() {
+                        @Override public void run() {
+                            Upload.pickImage(AdminActivity.this, uri -> {
+                                try { String b64 = Profiles.encodePhoto(AdminActivity.this, uri); Net.put("/admin/bot", j("botPhoto", b64), ok("Foto bot diganti.", load[0])); }
+                                catch (Exception ex) { Ui.toast(AdminActivity.this, ex.getMessage() == null ? "Foto gagal dibaca." : ex.getMessage()); }
+                            });
+                        }
+                    }));
+                    bt.addView(mini("Hapus foto bot", new Runnable() { @Override public void run() { Net.put("/admin/bot", j("botPhoto", ""), ok("Foto dihapus.", load[0])); } }));
                     bt.addView(mini("Tes bot", new Runnable() {
                         @Override public void run() {
                             Net.post("/admin/bot/test", new JSONObject(), (r, e) -> { Ui.toast(AdminActivity.this, e != null ? e : "Bot: " + r.optString("reply")); load[0].run(); });
