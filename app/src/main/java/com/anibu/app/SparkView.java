@@ -15,7 +15,7 @@ public final class SparkView extends View {
     private int next;
     private long last;
     private boolean running;
-    private static final int[] COLORS = {0xFFB69CFF, 0xFF7DD3FC, 0xFFF9A8D4, 0xFFFFE08A, 0xFFFFFFFF};
+    private static final int[] COLORS = {0xFF5EEAD4, 0xFF67E8F9, 0xFFFDE68A, 0xFFFFC857, 0xFFFFFFFF};
 
     public SparkView(Context c) { super(c); setClickable(false); setFocusable(false); }
 

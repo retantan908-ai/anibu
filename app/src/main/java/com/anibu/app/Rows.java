@@ -35,7 +35,7 @@ final class Rows {
             bar.addView(b, new LinearLayout.LayoutParams(Ui.dp(42), Ui.dp(42)));
         }
         TextView t = Ui.text(act, title, 21, Color.WHITE, true);
-        Shimmer.text(t, 220, 0xFFFFFFFF, 0xFFC9B8FF, 0xFF9BDCFF, 0xFFFFC2E2);
+        Shimmer.text(t, 220, 0xFFFFFFFF, 0xFF99F6E4, 0xFF67E8F9, 0xFFFFD98A);
         t.setSingleLine(true);
         t.setEllipsize(TextUtils.TruncateAt.END);
         t.setPadding(back ? Ui.dp(12) : 0, 0, 0, 0);

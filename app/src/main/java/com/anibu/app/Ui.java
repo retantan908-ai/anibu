@@ -53,7 +53,7 @@ final class Ui {
     static GradientDrawable round(int fill, float radiusDp, float strokeDp, int stroke) {
         GradientDrawable d = new GradientDrawable();
         int fc = Theme.fill(fill);
-        if (!Theme.blue && fc == Theme.NOVA_ACCENT) { d.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT); d.setColors(new int[]{0xFF8B5CF6, 0xFFC04BE8, 0xFFEC4899}); }
+        if (!Theme.blue && fc == Theme.NOVA_ACCENT) { d.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT); d.setColors(new int[]{0xFF10B981, 0xFF14B8A6, 0xFF06B6D4}); }
         else d.setColor(fc);
         d.setCornerRadius(dp(radiusDp * 0.9f));
         if (strokeDp > 0) d.setStroke(dp(1.2f), Theme.stroke(stroke));
@@ -72,8 +72,8 @@ final class Ui {
 
     /** "Liquid glass": translucent dark base, soft light sheen from the top-left and a bright rim. */
     static android.graphics.drawable.Drawable glass(float radiusDp, boolean circle) {
-        int[] fillC = Theme.blue ? new int[]{0xE6143266, 0xE60A1B40} : new int[]{0xE61F1547, 0xE60E0928};
-        int rim = Theme.blue ? 0xAA4A90E2 : 0xAA7C5CFF;
+        int[] fillC = Theme.blue ? new int[]{0xE6143266, 0xE60A1B40} : new int[]{0xE6113030, 0xE6071A1A};
+        int rim = Theme.blue ? 0xAA4A90E2 : 0xAA2DD4BF;
         GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, fillC);
         if (circle) g.setShape(GradientDrawable.OVAL); else g.setCornerRadius(dp(Math.max(10, radiusDp * 1.6f)));
         g.setStroke(dp(1.2f), rim);

@@ -24,8 +24,8 @@ final class Giveaway {
     private Giveaway() {}
     private static final Handler H = new Handler(Looper.getMainLooper());
     private static int ink() { return Color.WHITE; }
-    private static int paper() { return Theme.blue ? 0xFF0E2248 : 0xFF1A1440; }
-    private static int muted() { return Theme.blue ? 0xFF9DB4D8 : 0xFFA9A3D6; }
+    private static int paper() { return Theme.blue ? 0xFF0E2248 : 0xFF0B2424; }
+    private static int muted() { return Theme.blue ? 0xFF9DB4D8 : 0xFF9CC4BE; }
 
     private static LinearLayout panel(Context c) {
         LinearLayout p = new LinearLayout(c);

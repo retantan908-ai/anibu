@@ -9,7 +9,7 @@ final class Theme {
     private Theme() {}
 
     static boolean blue;
-    static final int NOVA_ACCENT = 0xFF8B5CF6, NOVA_BORDER = 0xFF7457E8;
+    static final int NOVA_ACCENT = 0xFF14B8A6, NOVA_BORDER = 0xFF2DD4BF;
     static final int ACCENT = 0xFF2E7BE6, ACCENT_LIGHT = 0xFF6DB3FF, BORDER = 0xFF3E7BD6;
 
     private static SharedPreferences prefs(Context c) { return c.getSharedPreferences("anibu", Context.MODE_PRIVATE); }
@@ -50,8 +50,8 @@ final class Theme {
             Ui.BG = 0xFF061230; Ui.PANEL = 0xFF0B1D42; Ui.PANEL_2 = 0xFF12295A; Ui.PURPLE = 0xFF6DB3FF; Ui.PURPLE_DEEP = 0xFF1E4A94;
             Ui.LAVENDER = 0xFFDCEBFF; Ui.MUTED = 0xFF9DB4D8; Ui.GOLD = 0xFF9CCBFF; Ui.STROKE = BORDER;
         } else {
-            Ui.BG = 0xFF070415; Ui.PANEL = 0xFF120C2B; Ui.PANEL_2 = 0xFF1D1342; Ui.PURPLE = 0xFFB69CFF; Ui.PURPLE_DEEP = 0xFF5B3FD0;
-            Ui.LAVENDER = 0xFFEDE9FE; Ui.MUTED = 0xFFA9A3D6; Ui.GOLD = 0xFFFFD36E; Ui.STROKE = NOVA_BORDER;
+            Ui.BG = 0xFF03100F; Ui.PANEL = 0xFF0A1C1C; Ui.PANEL_2 = 0xFF112A2A; Ui.PURPLE = 0xFF5EEAD4; Ui.PURPLE_DEEP = 0xFF0F766E;
+            Ui.LAVENDER = 0xFFE6FFFA; Ui.MUTED = 0xFF9CC4BE; Ui.GOLD = 0xFFFFC857; Ui.STROKE = NOVA_BORDER;
         }
     }
 
@@ -72,7 +72,7 @@ final class Theme {
     private static int tintNova(int c) {
         int a = c >>> 24, v = lum(c);
         float t = v / 255f;
-        int r = Math.min(255, Math.round(v * 0.82f + 12 * (1 - t))), g = Math.round(v * 0.66f + 5 * (1 - t)), b = Math.min(255, Math.round(v * 1.0f + 38 * (1 - t)));
+        int r = Math.round(v * 0.66f + 4 * (1 - t)), g = Math.min(255, Math.round(v * 0.98f + 26 * (1 - t))), b = Math.min(255, Math.round(v * 0.94f + 24 * (1 - t)));
         return (a << 24) | (r << 16) | (g << 8) | b;
     }
 
@@ -92,7 +92,7 @@ final class Theme {
         if (v >= 235) return c;
         float k = (v - 60) / 175f;
         int r = Math.round(120 + 85 * k), g = Math.round(150 + 72 * k), b = Math.round(200 + 45 * k);
-        if (!blue) { r = Math.round(150 + 85 * k); g = Math.round(140 + 85 * k); b = Math.round(205 + 40 * k); }
+        if (!blue) { r = Math.round(140 + 85 * k); g = Math.round(185 + 55 * k); b = Math.round(178 + 60 * k); }
         return (c & 0xFF000000) | (r << 16) | (g << 8) | b;
     }
 

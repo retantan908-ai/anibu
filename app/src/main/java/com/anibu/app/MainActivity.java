@@ -50,7 +50,7 @@ public class MainActivity extends Activity {
     private static final String[] KEYS = {"home", "explore", "more", "chat", "profile"};
     private static final String[] LABELS = {"Beranda", "Explore", "", "Chat", "Profil"};
     private static final int[] ICONS = {IconView.HOME, IconView.COMPASS, IconView.SPARKLE, IconView.CHAT, IconView.USER};
-    private static final int NAV_IDLE = 0xFF9A94C9;
+    private static final int NAV_IDLE = 0xFF8FB8B2;
     private static final int NAV_ACTIVE = 0xFFFFFFFF;
 
     private FrameLayout rootFrame, stage, sheetLayer;
@@ -370,8 +370,8 @@ public class MainActivity extends Activity {
         final View pulse = new View(this);
         GradientDrawable pd = new GradientDrawable();
         pd.setShape(GradientDrawable.OVAL);
-        pd.setColor(0x228B5CF6);
-        pd.setStroke(Ui.dp(2), 0xAAB69CFF);
+        pd.setColor(0x2214B8A6);
+        pd.setStroke(Ui.dp(2), 0xAA5EEAD4);
         pulse.setBackground(pd);
         wrap.addView(pulse, new FrameLayout.LayoutParams(Ui.dp(76), Ui.dp(76), Gravity.TOP | Gravity.CENTER_HORIZONTAL));
         android.animation.ObjectAnimator ps = android.animation.ObjectAnimator.ofFloat(pulse, View.SCALE_X, 1f, 1.45f);
@@ -393,8 +393,8 @@ public class MainActivity extends Activity {
         g.setShape(GradientDrawable.OVAL);
         g.setGradientType(GradientDrawable.RADIAL_GRADIENT);
         g.setGradientRadius(Ui.dp(40));
-        g.setColors(new int[]{0xFFC4B5FD, 0xFF8B5CF6, 0xFF4C1D95});
-        g.setStroke(Ui.dp(2), 0xFFE9D5FF);
+        g.setColors(new int[]{0xFF99F6E4, 0xFF14B8A6, 0xFF0F766E});
+        g.setStroke(Ui.dp(2), 0xFFCCFBF1);
         button.setBackground(g);
         IconView spark = new IconView(this, IconView.SPARKLE, Color.WHITE);
         button.addView(spark, new FrameLayout.LayoutParams(Ui.dp(34), Ui.dp(34), Gravity.CENTER));
@@ -418,8 +418,8 @@ public class MainActivity extends Activity {
             label.setTextColor(sel ? Color.WHITE : NAV_IDLE);
             View itemView = (View) label.getParent();
             if (sel) {
-                GradientDrawable sg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0x778B5CF6, 0x44E0449C});
-                sg.setCornerRadius(Ui.dp(24)); sg.setStroke(Ui.dp(1.2f), 0x99B69CFF);
+                GradientDrawable sg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0x7714B8A6, 0x44F59E0B});
+                sg.setCornerRadius(Ui.dp(24)); sg.setStroke(Ui.dp(1.2f), 0x992DD4BF);
                 itemView.setBackground(sg);
                 if (!key.equals(lastNavTab)) {
                     View box = ((android.view.ViewGroup) itemView).getChildAt(0);

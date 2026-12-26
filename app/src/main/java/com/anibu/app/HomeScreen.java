@@ -89,7 +89,6 @@ final class HomeScreen extends Screen {
         buildBanner();
         buildAnnouncement();
         buildShortcuts();
-        buildQuickActions();
         buildTrendingSection();
         extras = new HomeExtras(act, col);
         buildBottomCards();
@@ -122,11 +121,11 @@ final class HomeScreen extends Screen {
         TextView brand = t("NEXASTREAM", 24, Color.WHITE, true);
         brand.setTypeface(Typeface.create("sans-serif-black", Typeface.ITALIC));
         brand.setLetterSpacing(0.02f);
-        Shimmer.text(brand, 150, 0xFFFFFFFF, 0xFFB69CFF, 0xFF7DD3FC, 0xFFF9A8D4);
+        Shimmer.text(brand, 150, 0xFFFFFFFF, 0xFF99F6E4, 0xFF67E8F9, 0xFFFFD98A);
         FrameLayout.LayoutParams bp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
         bp.topMargin = dp(14);
         logo.addView(brand, bp);
-        TextView tag = t("Anime • Friends • More ✦", 11, 0xFFC9BFF5, false);
+        TextView tag = t("Anime • Friends • More ✦", 11, 0xFFBFEFE6, false);
         FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
         tp.topMargin = dp(52);
         logo.addView(tag, tp);
@@ -470,62 +469,75 @@ final class HomeScreen extends Screen {
 
     // -------------------------------------------------------------- trending
 
-    /** Grid of big glowing shortcut tiles; each pops in one after another and then floats gently. */
+    private View tile(String emoji, String label, int emojiSp, final Runnable go, int idx) {
+        LinearLayout tile = new LinearLayout(act);
+        tile.setOrientation(LinearLayout.VERTICAL);
+        tile.setGravity(Gravity.CENTER);
+        tile.setPadding(dp(4), dp(10), dp(4), dp(10));
+        tile.setBackground(Ui.glass(16, false));
+        final TextView em = t(emoji, emojiSp, Color.WHITE, false);
+        em.setGravity(Gravity.CENTER);
+        tile.addView(em, new LinearLayout.LayoutParams(-2, -2));
+        TextView lb = t(label, 11, 0xFFD2F5EE, true);
+        lb.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        lp.topMargin = dp(5);
+        tile.addView(lb, lp);
+        tile.setOnClickListener(v -> go.run());
+        tile.setScaleX(0f); tile.setScaleY(0f); tile.setAlpha(0f);
+        tile.animate().scaleX(1f).scaleY(1f).alpha(1f).setStartDelay(100L + idx * 70L).setDuration(420)
+                .setInterpolator(new android.view.animation.OvershootInterpolator(2.2f)).start();
+        final android.animation.ObjectAnimator bob = android.animation.ObjectAnimator.ofFloat(em, View.TRANSLATION_Y, 0f, -dp(3), 0f);
+        bob.setDuration(2400 + idx * 170L);
+        bob.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+        em.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View v) { if (!bob.isStarted()) bob.start(); }
+            @Override public void onViewDetachedFromWindow(View v) { bob.cancel(); }
+        });
+        return tile;
+    }
+
+    /** Bento layout: one big Chat tile beside two stacked tiles, then a row of five small ones. */
     private void buildShortcuts() {
         gap(6);
-        TextView head = t("Jelajahi", 17, Color.WHITE, true);
-        col.addView(head, new LinearLayout.LayoutParams(-2, -2));
+        col.addView(t("Jelajahi", 17, Color.WHITE, true), new LinearLayout.LayoutParams(-2, -2));
         gap(10);
-        final String[][] items = {{"💬", "Chat"}, {"🎬", "Nobar"}, {"📚", "Komik"}, {"🎞", "Film"},
-                {"🎭", "Drama"}, {"🎯", "Misi"}, {"🏆", "Peringkat"}, {"🛒", "Market"}};
-        for (int r = 0; r < 2; r++) {
-            LinearLayout row = new LinearLayout(act);
-            for (int c = 0; c < 4; c++) {
-                final int idx = r * 4 + c;
-                LinearLayout tile = new LinearLayout(act);
-                tile.setOrientation(LinearLayout.VERTICAL);
-                tile.setGravity(Gravity.CENTER);
-                tile.setPadding(0, dp(12), 0, dp(10));
-                tile.setBackground(Ui.glass(16, false));
-                TextView em = t(items[idx][0], 26, Color.WHITE, false);
-                em.setGravity(Gravity.CENTER);
-                tile.addView(em, new LinearLayout.LayoutParams(-2, -2));
-                TextView lb = t(items[idx][1], 11, 0xFFD9D2FF, true);
-                lb.setGravity(Gravity.CENTER);
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-                lp.topMargin = dp(6);
-                tile.addView(lb, lp);
-                tile.setOnClickListener(v -> {
-                    switch (idx) {
-                        case 0: act.showTab("chat"); break;
-                        case 1: act.push(new RoomsScreen(act)); break;
-                        case 2: act.push(new MangaListScreen(act)); break;
-                        case 3: act.push(new FilmScreen(act)); break;
-                        case 4: act.push(new ShortDramaScreen(act)); break;
-                        case 5: act.push(new MissionsScreen(act)); break;
-                        case 6: act.push(new LeaderboardScreen(act)); break;
-                        default: act.showTab("market");
-                    }
-                });
-                LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, -2, 1);
-                tp.setMargins(c == 0 ? 0 : dp(4), 0, c == 3 ? 0 : dp(4), 0);
-                row.addView(tile, tp);
-                tile.setScaleX(0f); tile.setScaleY(0f); tile.setAlpha(0f);
-                tile.animate().scaleX(1f).scaleY(1f).alpha(1f).setStartDelay(120L + idx * 60L).setDuration(420)
-                        .setInterpolator(new android.view.animation.OvershootInterpolator(2.4f)).start();
-                android.animation.ObjectAnimator bob = android.animation.ObjectAnimator.ofFloat(em, View.TRANSLATION_Y, 0f, -dp(3), 0f);
-                bob.setDuration(2400 + idx * 170L);
-                bob.setRepeatCount(android.animation.ValueAnimator.INFINITE);
-                bob.setStartDelay(idx * 130L);
-                em.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
-                    @Override public void onViewAttachedToWindow(View v) { if (!bob.isStarted()) bob.start(); }
-                    @Override public void onViewDetachedFromWindow(View v) { bob.cancel(); }
-                });
-            }
-            col.addView(row, new LinearLayout.LayoutParams(-1, -2));
-            if (r == 0) gap(8);
+        int unread = Session.loggedIn() ? ChatRepo.unread(act) : 0;
+        LinearLayout top = new LinearLayout(act);
+        View big = tile("💬", unread > 0 ? "Global Chat · " + unread + " baru" : "Global Chat", 44, () -> act.showTab("chat"), 0);
+        top.addView(big, new LinearLayout.LayoutParams(0, dp(150), 1.25f));
+        LinearLayout side = new LinearLayout(act);
+        side.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams s1 = new LinearLayout.LayoutParams(-1, 0, 1);
+        s1.bottomMargin = dp(4);
+        side.addView(tile("🎬", "Nobar", 26, () -> act.push(new RoomsScreen(act)), 1), s1);
+        LinearLayout.LayoutParams s2 = new LinearLayout.LayoutParams(-1, 0, 1);
+        s2.topMargin = dp(4);
+        side.addView(tile("📚", "Komik", 26, () -> act.push(new MangaListScreen(act)), 2), s2);
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, dp(150), 1);
+        sp.leftMargin = dp(8);
+        top.addView(side, sp);
+        col.addView(top, new LinearLayout.LayoutParams(-1, -2));
+        gap(8);
+        LinearLayout bot = new LinearLayout(act);
+        String[][] small = {{"🎞", "Film"}, {"🎭", "Drama"}, {"🎯", "Misi"}, {"🏆", "Rank"}, {"🛒", "Market"}};
+        for (int i = 0; i < small.length; i++) {
+            final int k = i;
+            View tl = tile(small[i][0], small[i][1], 22, () -> {
+                switch (k) {
+                    case 0: act.push(new FilmScreen(act)); break;
+                    case 1: act.push(new ShortDramaScreen(act)); break;
+                    case 2: act.push(new MissionsScreen(act)); break;
+                    case 3: act.push(new LeaderboardScreen(act)); break;
+                    default: act.showTab("market");
+                }
+            }, 3 + i);
+            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(0, -2, 1);
+            bp.setMargins(i == 0 ? 0 : dp(3), 0, i == small.length - 1 ? 0 : dp(3), 0);
+            bot.addView(tl, bp);
         }
-        gap(4);
+        col.addView(bot, new LinearLayout.LayoutParams(-1, -2));
+        gap(14);
     }
 
     private void buildQuickActions() {
