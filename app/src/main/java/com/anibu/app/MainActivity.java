@@ -25,6 +25,10 @@ import java.util.HashMap;
  */
 public class MainActivity extends Activity {
     private Backdrop backdrop;
+    private FrameLayout pillBox;
+    private LinearLayout pill;
+    private View lens;
+    private float lensX = -1;
     private SnowView snowView;
     private SparkView sparkView;
     private String lastNavTab = "";
@@ -57,6 +61,7 @@ public class MainActivity extends Activity {
     private LinearLayout column;
     private View splash;
     private TextView chatBadge;
+    private final HashMap<String, View> navItems = new HashMap<>();
     private final HashMap<String, IconView> navIcons = new HashMap<>();
     private final HashMap<String, TextView> navLabels = new HashMap<>();
     private final HashMap<String, Screen> tabs = new HashMap<>();
@@ -320,14 +325,27 @@ public class MainActivity extends Activity {
         wrap.setClipChildren(false);
         column.addView(wrap, new LinearLayout.LayoutParams(-1, Ui.dp(92)));
 
-        LinearLayout pill = new LinearLayout(this);
-        pill.setOrientation(LinearLayout.HORIZONTAL);
-        pill.setGravity(Gravity.CENTER_VERTICAL);
-        pill.setBackground(Ui.glass(33, false));
-        pill.setElevation(Ui.dp(8));
+        pillBox = new FrameLayout(this);
+        pillBox.setBackground(Ui.glass(33, false));
+        pillBox.setElevation(Ui.dp(8));
         FrameLayout.LayoutParams pp = new FrameLayout.LayoutParams(-1, Ui.dp(66), Gravity.BOTTOM);
         pp.setMargins(Ui.dp(12), 0, Ui.dp(12), Ui.dp(8));
-        wrap.addView(pill, pp);
+        wrap.addView(pillBox, pp);
+        // the "neon lens": a glowing capsule that slides (and stretches) to the chosen tab
+        lens = new View(this);
+        GradientDrawable lg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0x9914B8A6, 0x5506B6D4});
+        lg.setCornerRadius(Ui.dp(26)); lg.setStroke(Ui.dp(1.6f), 0xDD5EEAD4);
+        GradientDrawable lglow = new GradientDrawable();
+        lglow.setCornerRadius(Ui.dp(30)); lglow.setStroke(Ui.dp(4), 0x335EEAD4);
+        android.graphics.drawable.LayerDrawable lld = new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{lglow, lg});
+        lld.setLayerInset(1, Ui.dp(3), Ui.dp(3), Ui.dp(3), Ui.dp(3));
+        lens.setBackground(lld);
+        lens.setVisibility(View.INVISIBLE);
+        pillBox.addView(lens, new FrameLayout.LayoutParams(Ui.dp(70), Ui.dp(58), Gravity.START | Gravity.CENTER_VERTICAL));
+        pill = new LinearLayout(this);
+        pill.setOrientation(LinearLayout.HORIZONTAL);
+        pill.setGravity(Gravity.CENTER_VERTICAL);
+        pillBox.addView(pill, new FrameLayout.LayoutParams(-1, -1));
 
         for (int i = 0; i < KEYS.length; i++) {
             final String key = KEYS[i];
@@ -357,6 +375,7 @@ public class MainActivity extends Activity {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
             lp.topMargin = Ui.dp(3);
             item.addView(label, lp);
+            navItems.put(key, item);
             navIcons.put(key, icon);
             navLabels.put(key, label);
             item.setOnClickListener(new View.OnClickListener() {
@@ -418,9 +437,8 @@ public class MainActivity extends Activity {
             label.setTextColor(sel ? Color.WHITE : NAV_IDLE);
             View itemView = (View) label.getParent();
             if (sel) {
-                GradientDrawable sg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0x7714B8A6, 0x44F59E0B});
-                sg.setCornerRadius(Ui.dp(24)); sg.setStroke(Ui.dp(1.2f), 0x992DD4BF);
-                itemView.setBackground(sg);
+                itemView.setBackground(null);
+                moveLens(itemView, !key.equals(lastNavTab) && lensX >= 0);
                 if (!key.equals(lastNavTab)) {
                     View box = ((android.view.ViewGroup) itemView).getChildAt(0);
                     box.setScaleX(0.7f); box.setScaleY(0.7f);
@@ -430,6 +448,26 @@ public class MainActivity extends Activity {
             label.setTypeface(Typeface.DEFAULT, sel ? Typeface.BOLD : Typeface.NORMAL);
         }
         lastNavTab = tab;
+    }
+
+    /** Slide the neon lens under [item]; it stretches while travelling, then settles with a small overshoot. */
+    private void moveLens(final View item, final boolean animate) {
+        if (lens == null) return;
+        if (item.getWidth() == 0) { item.post(new Runnable() { @Override public void run() { moveLens(item, false); } }); return; }
+        final float w = item.getWidth() + Ui.dp(4), x = item.getLeft() - Ui.dp(2);
+        android.view.ViewGroup.LayoutParams lp = lens.getLayoutParams();
+        if (lp.width != Math.round(w)) { lp.width = Math.round(w); lens.setLayoutParams(lp); }
+        lens.setVisibility(View.VISIBLE);
+        lens.animate().cancel();
+        if (!animate) { lens.setTranslationX(x); lens.setScaleX(1f); lensX = x; return; }
+        float from = lensX;
+        lensX = x;
+        lens.setPivotX(w / 2f);
+        lens.animate().translationX(x).setDuration(460).setInterpolator(new android.view.animation.OvershootInterpolator(1.1f)).start();
+        float stretch = 1f + Math.min(0.9f, Math.abs(x - from) / (w * 3f));
+        android.animation.ObjectAnimator sx = android.animation.ObjectAnimator.ofFloat(lens, View.SCALE_X, 1f, stretch, 1f);
+        sx.setDuration(460);
+        sx.start();
     }
 
     void updateBadge() {
