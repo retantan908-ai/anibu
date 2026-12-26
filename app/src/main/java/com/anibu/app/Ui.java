@@ -52,7 +52,9 @@ final class Ui {
 
     static GradientDrawable round(int fill, float radiusDp, float strokeDp, int stroke) {
         GradientDrawable d = new GradientDrawable();
-        d.setColor(Theme.fill(fill));
+        int fc = Theme.fill(fill);
+        if (!Theme.blue && fc == Theme.NOVA_ACCENT) { d.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT); d.setColors(new int[]{0xFF8B5CF6, 0xFFC04BE8, 0xFFEC4899}); }
+        else d.setColor(fc);
         d.setCornerRadius(dp(radiusDp * 0.9f));
         if (strokeDp > 0) d.setStroke(dp(1.2f), Theme.stroke(stroke));
         return d;
