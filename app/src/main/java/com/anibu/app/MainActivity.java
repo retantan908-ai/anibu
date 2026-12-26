@@ -590,49 +590,48 @@ public class MainActivity extends Activity {
         FrameLayout s = new FrameLayout(this);
         s.setClickable(true);
         s.addView(new Backdrop(this), new FrameLayout.LayoutParams(-1, -1));
-        s.addView(new AuroraView(this, false), new FrameLayout.LayoutParams(-1, -1));
+        s.addView(new SplashArt(this, -62), new FrameLayout.LayoutParams(-1, -1));
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER_HORIZONTAL);
 
         FrameLayout logo = new FrameLayout(this);
-        final View glow = new View(this);
-        glow.setBackground(Ui.circle(0x44A5A5A5, 0, 0));
-        logo.addView(glow, new FrameLayout.LayoutParams(Ui.dp(150), Ui.dp(150), Gravity.CENTER));
-        View ring = new View(this);
-        ring.setBackground(Ui.circle(0x00000000, 2, 0x88CCCCCC));
-        logo.addView(ring, new FrameLayout.LayoutParams(Ui.dp(118), Ui.dp(118), Gravity.CENTER));
         FrameLayout disc = new FrameLayout(this);
-        disc.setBackground(Ui.grad(new int[]{0xFF414141, 0xFF242424}, GradientDrawable.Orientation.TL_BR, 40, 2, 0xAAD5D5D5));
-        disc.addView(new CrownMarkView(this), new FrameLayout.LayoutParams(Ui.dp(52), Ui.dp(43), Gravity.CENTER));
-        logo.addView(disc, new FrameLayout.LayoutParams(Ui.dp(92), Ui.dp(92), Gravity.CENTER));
+        disc.setBackground(Ui.grad(new int[]{0xFF14B8A6, 0xFF0F766E, 0xFF064E4B}, GradientDrawable.Orientation.TL_BR, 40, 2, 0xFFCCFBF1));
+        disc.setElevation(Ui.dp(10));
+        disc.addView(new CrownMarkView(this), new FrameLayout.LayoutParams(Ui.dp(46), Ui.dp(38), Gravity.CENTER));
+        logo.addView(disc, new FrameLayout.LayoutParams(Ui.dp(84), Ui.dp(84), Gravity.CENTER));
         box.addView(logo, new LinearLayout.LayoutParams(Ui.dp(150), Ui.dp(150)));
-        pulse(glow, 1f, 1.25f, 0.9f, 0.4f, 1500);
-        pulse(ring, 0.92f, 1.18f, 1f, 0f, 1800);
-        pulse(disc, 1f, 1.06f, 1f, 1f, 1100);
+        pulse(disc, 1f, 1.07f, 1f, 1f, 1100);
+        disc.setScaleX(0f); disc.setScaleY(0f);
+        disc.animate().scaleX(1f).scaleY(1f).setDuration(700).setInterpolator(new android.view.animation.OvershootInterpolator(2.6f)).start();
 
         TextView brand = Ui.text(this, "NEXASTREAM", 36, Color.WHITE, true);
         brand.setTypeface(Typeface.create("sans-serif-black", Typeface.ITALIC));
         brand.setLetterSpacing(0.06f);
-        Ui.gradientText(brand, 180, 0xFFFFFFFF, 0xFFA5A5A5);
+        Shimmer.text(brand, 200, 0xFFFFFFFF, 0xFF99F6E4, 0xFF67E8F9, 0xFFFFD98A);
+        brand.setAlpha(0f); brand.setTranslationY(Ui.dp(18));
+        brand.animate().alpha(1f).translationY(0f).setStartDelay(300).setDuration(700).start();
         box.addView(brand);
-        TextView tag = Ui.text(this, "Anime • Friends • More", 13, 0xFFCCCCCC, false);
-        tag.setPadding(0, Ui.dp(4), 0, Ui.dp(30));
+        TextView tag = Ui.text(this, "Anime • Friends • More ✦", 13, 0xFFBFEFE6, false);
+        tag.setPadding(0, Ui.dp(4), 0, Ui.dp(28));
+        tag.setAlpha(0f);
+        tag.animate().alpha(1f).setStartDelay(650).setDuration(700).start();
         box.addView(tag);
 
         FrameLayout track = new FrameLayout(this);
-        track.setBackground(Ui.round(0x33FFFFFF, 4, 0, 0));
+        track.setBackground(Ui.round(0x2AFFFFFF, 4, 0, 0));
         final View fill = new View(this);
-        fill.setBackground(Ui.grad(new int[]{0xFF636363, 0xFFA2A2A2, 0xFFD4D4D4},
+        fill.setBackground(Ui.grad(new int[]{0xFF10B981, 0xFF06B6D4, 0xFFFFC857},
                 GradientDrawable.Orientation.LEFT_RIGHT, 4, 0, 0));
-        final int trackW = Ui.dp(170);
-        track.addView(fill, new FrameLayout.LayoutParams(Ui.dp(70), -1));
-        box.addView(track, new LinearLayout.LayoutParams(trackW, Ui.dp(5)));
+        final int trackW = Ui.dp(190);
+        track.addView(fill, new FrameLayout.LayoutParams(Ui.dp(80), -1));
+        box.addView(track, new LinearLayout.LayoutParams(trackW, Ui.dp(6)));
         android.animation.ValueAnimator va = android.animation.ValueAnimator.ofFloat(0f, 1f);
-        va.setDuration(1200);
+        va.setDuration(1100);
         va.setRepeatCount(android.animation.ValueAnimator.INFINITE);
         va.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
-        final int fw = Ui.dp(70);
+        final int fw = Ui.dp(80);
         va.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
             @Override public void onAnimationUpdate(android.animation.ValueAnimator a) {
                 fill.setTranslationX((trackW + fw) * (float) a.getAnimatedValue() - fw);
@@ -640,9 +639,23 @@ public class MainActivity extends Activity {
         });
         va.start();
         splashAnims.add(va);
-        TextView st = Ui.text(this, "Menyiapkan dunia anime…", 12, 0xFFB3B3B3, false);
+        final String[] tips = {"Menyiapkan dunia anime…", "Memanggil para waifu…", "Menyalakan lampu bioskop…", "Mengumpulkan serpihan salju ❄", "Hampir siap!"};
+        final TextView st = Ui.text(this, tips[0], 12, 0xFFA5D8CF, false);
         st.setPadding(0, Ui.dp(14), 0, 0);
         box.addView(st);
+        final Runnable[] tipRun = new Runnable[1];
+        tipRun[0] = new Runnable() {
+            int n = 0;
+            @Override public void run() {
+                if (splash == null) return;
+                n = (n + 1) % tips.length;
+                st.animate().alpha(0f).setDuration(160).withEndAction(new Runnable() {
+                    @Override public void run() { st.setText(tips[n]); st.animate().alpha(1f).setDuration(220).start(); }
+                }).start();
+                handler.postDelayed(tipRun[0], 1000);
+            }
+        };
+        handler.postDelayed(tipRun[0], 1000);
         s.addView(box, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
         splash = s;
         rootFrame.addView(splash, new FrameLayout.LayoutParams(-1, -1));
