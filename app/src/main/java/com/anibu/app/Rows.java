@@ -27,14 +27,15 @@ final class Rows {
         bar.setPadding(Ui.dp(16), Ui.dp(10), Ui.dp(16), Ui.dp(8));
         if (back) {
             FrameLayout b = new FrameLayout(act);
-            b.setBackground(Ui.circle(0xB01F1F1F, 1, 0x66595959));
+            b.setBackground(Ui.glass(21, true));
             b.addView(new IconView(act, IconView.BACK, Color.WHITE), new FrameLayout.LayoutParams(Ui.dp(22), Ui.dp(22), Gravity.CENTER));
             b.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { act.onBackPressed(); }
             });
             bar.addView(b, new LinearLayout.LayoutParams(Ui.dp(42), Ui.dp(42)));
         }
-        TextView t = Ui.text(act, title, 20, Color.WHITE, true);
+        TextView t = Ui.text(act, title, 21, Color.WHITE, true);
+        Shimmer.text(t, 220, 0xFFFFFFFF, 0xFFC9B8FF, 0xFF9BDCFF, 0xFFFFC2E2);
         t.setSingleLine(true);
         t.setEllipsize(TextUtils.TruncateAt.END);
         t.setPadding(back ? Ui.dp(12) : 0, 0, 0, 0);
