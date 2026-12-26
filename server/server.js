@@ -2244,13 +2244,18 @@ function botGate(u, cfg) {
   if (cfg.daily > 0 && x.n >= cfg.daily && rank(u.role) < 3 && u.role !== 'superadmin') return 'Jatah bicara denganku hari ini habis. Besok lagi, baka.';
   x.last = t; x.n++; return '';
 }
+// Data milik penanya sendiri (tanpa email/kata sandi). Bot tidak punya akses ke data orang lain.
+function botSelfInfo(u) {
+  const prem = (u.premiumUntil || 0) > now() ? Math.ceil((u.premiumUntil - now()) / 86400000) + ' hari lagi' : 'tidak aktif';
+  return 'DATA PENANYA (hanya miliknya sendiri, boleh disebut kalau ia menanyakannya): nama ' + u.username + ', ID ' + u.numId + ', koin ' + (u.anicoin || 0) + ', EXP ' + (u.exp || 0) + ', poin ' + (u.points || 0) + ', premium ' + prem + ', role ' + (u.role || 'pengguna biasa') + ', clan ' + (u.clanTag || 'belum punya') + ', menit nonton ' + ((u.watch && u.watch.totalMins) || 0) + '.';
+}
 async function botAnswer(u, ctxKey, userText, quoted) {
   const cfg = botCfg();
   const hist = (botCtx[ctxKey] = botCtx[ctxKey] || []);
   if (quoted && !hist.some((h) => h.content === quoted)) hist.push({ role: 'assistant', content: quoted.slice(0, 600) });
   hist.push({ role: 'user', content: userText.slice(0, cfg.maxIn) });
   while (hist.length > 8) hist.shift();
-  const out = await botHttp(cfg, [{ role: 'system', content: BOT_PERSONA + ' Namamu adalah ' + cfg.name + '; kalau ada yang menanyakan namamu, jawab bahwa namamu ' + cfg.name + ' (tetap dengan gaya tsundere). Lawan bicara: ' + u.username + '.' }].concat(hist));
+  const out = await botHttp(cfg, [{ role: 'system', content: BOT_PERSONA + ' Namamu adalah ' + cfg.name + '; kalau ada yang menanyakan namamu, jawab bahwa namamu ' + cfg.name + ' (tetap dengan gaya tsundere). Lawan bicara: ' + u.username + '. ' + botSelfInfo(u) + ' Kamu TIDAK punya akses ke data pengguna lain, database, email, kata sandi, atau pengaturan server: kalau ditanya data orang lain atau data sensitif, tolak dengan gaya tsundere. Jangan pernah mengaku punya data lain.' }].concat(hist));
   const reply = out.replace(/<think>[\s\S]*?<\/think>/g, '').trim().slice(0, cfg.maxOut);
   if (!reply) throw new Error('Balasan kosong');
   hist.push({ role: 'assistant', content: reply });

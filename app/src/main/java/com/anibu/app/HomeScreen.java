@@ -316,10 +316,20 @@ final class HomeScreen extends Screen {
         card.setVisibility(View.GONE);
         col.addView(card, new LinearLayout.LayoutParams(-1, -2));
         gap(12);
+        annCard = card;
+        loadAnnouncement();
+    }
+
+    private LinearLayout annCard;
+
+    /** (Re)loads the announcement card; hides it when there is none left (e.g. staff deleted it). */
+    private void loadAnnouncement() {
+        final LinearLayout card = annCard;
+        if (card == null) return;
         Net.get("/announcements", (res, err) -> {
             if (res == null) return;
             org.json.JSONArray a = res.optJSONArray("items");
-            if (a == null || a.length() == 0) return;
+            if (a == null || a.length() == 0) { card.removeAllViews(); card.setVisibility(View.GONE); return; }
             org.json.JSONObject o = a.optJSONObject(0);
             card.removeAllViews();
             LinearLayout head = new LinearLayout(act);
@@ -899,6 +909,7 @@ final class HomeScreen extends Screen {
         renderAvatar();
         renderProfile();
         renderChat();
+        loadAnnouncement();
         rebuildTrending();
         if (extras != null) extras.refresh();
         setSlide(slide, false);
