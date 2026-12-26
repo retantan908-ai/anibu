@@ -53,8 +53,8 @@ final class Ui {
     static GradientDrawable round(int fill, float radiusDp, float strokeDp, int stroke) {
         GradientDrawable d = new GradientDrawable();
         d.setColor(Theme.fill(fill));
-        d.setCornerRadius(dp(Theme.blue ? radiusDp * 0.9f : radiusDp * 0.5f));
-        if (strokeDp > 0) d.setStroke(Theme.blue ? dp(1.3f) : Math.max(dp(1.6f), dp(strokeDp)), Theme.stroke(stroke));
+        d.setCornerRadius(dp(radiusDp * 0.9f));
+        if (strokeDp > 0) d.setStroke(dp(1.2f), Theme.stroke(stroke));
         return d;
     }
 
@@ -64,29 +64,23 @@ final class Ui {
         for (int i = 0; i < cc.length; i++) cc[i] = Theme.fill(cc[i]);
         GradientDrawable d = new GradientDrawable(o, cc);
         d.setCornerRadius(dp(radiusDp));
-        if (strokeDp > 0) d.setStroke(Theme.blue ? dp(1.3f) : Math.max(1, dp(strokeDp)), Theme.stroke(stroke));
+        if (strokeDp > 0) d.setStroke(dp(1.2f), Theme.stroke(stroke));
         return d;
     }
 
     /** "Liquid glass": translucent dark base, soft light sheen from the top-left and a bright rim. */
     static android.graphics.drawable.Drawable glass(float radiusDp, boolean circle) {
-        if (Theme.blue) {
-            GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xE6143266, 0xE60A1B40});
-            if (circle) g.setShape(GradientDrawable.OVAL); else g.setCornerRadius(dp(Math.max(10, radiusDp * 1.6f)));
-            g.setStroke(dp(1.3f), 0xAA4A90E2);
-            return g;
-        }
-        GradientDrawable shadow = new GradientDrawable();
-        GradientDrawable panel = new GradientDrawable();
-        shadow.setColor(0xFF3C3C3C);
-        panel.setColor(0xFF0D0D0D);
-        for (GradientDrawable g : new GradientDrawable[]{shadow, panel}) {
-            if (circle) g.setShape(GradientDrawable.OVAL); else g.setCornerRadius(dp(Math.max(3, radiusDp * 0.4f)));
-        }
-        panel.setStroke(Math.max(1, dp(2f)), 0xFFFFFFFF);
-        android.graphics.drawable.LayerDrawable ld = new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{shadow, panel});
-        ld.setLayerInset(0, dp(3), dp(3), 0, 0);
-        ld.setLayerInset(1, 0, 0, dp(3), dp(3));
+        int[] fillC = Theme.blue ? new int[]{0xE6143266, 0xE60A1B40} : new int[]{0xE61F1547, 0xE60E0928};
+        int rim = Theme.blue ? 0xAA4A90E2 : 0xAA7C5CFF;
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, fillC);
+        if (circle) g.setShape(GradientDrawable.OVAL); else g.setCornerRadius(dp(Math.max(10, radiusDp * 1.6f)));
+        g.setStroke(dp(1.2f), rim);
+        // soft sheen along the top edge
+        GradientDrawable sheen = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0x2EFFFFFF, 0x00FFFFFF});
+        if (circle) sheen.setShape(GradientDrawable.OVAL); else sheen.setCornerRadius(dp(Math.max(10, radiusDp * 1.6f)));
+        android.graphics.drawable.LayerDrawable ld = new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{g, sheen});
+        ld.setLayerInset(1, dp(1), dp(1), dp(1), circle ? dp(1) : dp(Math.max(10, radiusDp * 1.6f) * 1.3f));
+        if (circle) ld.setLayerInset(1, dp(2), dp(2), dp(2), dp(18));
         return ld;
     }
 
@@ -102,7 +96,7 @@ final class Ui {
         GradientDrawable d = new GradientDrawable();
         d.setShape(GradientDrawable.OVAL);
         d.setColor(Theme.fill(fill));
-        if (strokeDp > 0) d.setStroke(Theme.blue ? dp(1.3f) : Math.max(1, dp(strokeDp)), Theme.stroke(stroke));
+        if (strokeDp > 0) d.setStroke(dp(1.2f), Theme.stroke(stroke));
         return d;
     }
 

@@ -24,7 +24,25 @@ import java.util.HashMap;
  * bottom navigation with the raised centre button, the centre-button sheet and the opening screen.
  */
 public class MainActivity extends Activity {
+    private Backdrop backdrop;
+    private SnowView snowView;
+    private SparkView sparkView;
+    private String lastNavTab = "";
+    private final ArrayList<android.animation.Animator> loops = new ArrayList<>();
+
+    /** Apply the on/off switches of the visual effects (called at start and from the profile menu). */
+    void applyFx() {
+        if (snowView != null) snowView.setVisibility(Effects.snow(this) ? View.VISIBLE : View.GONE);
+        if (backdrop != null) backdrop.setAnimate(Effects.sky(this));
+        if (sparkView != null) sparkView.setVisibility(Effects.sparks(this) ? View.VISIBLE : View.GONE);
+    }
+
     @Override public boolean dispatchTouchEvent(android.view.MotionEvent ev) {
+        if (sparkView != null && sparkView.getVisibility() == View.VISIBLE) {
+            int a = ev.getActionMasked();
+            if (a == android.view.MotionEvent.ACTION_DOWN) sparkView.emit(ev.getRawX(), ev.getRawY() - sparkTop(), 14, 190);
+            else if (a == android.view.MotionEvent.ACTION_MOVE) sparkView.emit(ev.getRawX(), ev.getRawY() - sparkTop(), 1, 60);
+        }
         PressFx.onTouch(this, ev);
         return super.dispatchTouchEvent(ev);
     }
@@ -32,8 +50,8 @@ public class MainActivity extends Activity {
     private static final String[] KEYS = {"home", "explore", "more", "chat", "profile"};
     private static final String[] LABELS = {"Beranda", "Explore", "", "Chat", "Profil"};
     private static final int[] ICONS = {IconView.HOME, IconView.COMPASS, IconView.SPARKLE, IconView.CHAT, IconView.USER};
-    private static final int NAV_IDLE = 0xFFB3B3B3;
-    private static final int NAV_ACTIVE = 0xFFA5A5A5;
+    private static final int NAV_IDLE = 0xFF9A94C9;
+    private static final int NAV_ACTIVE = 0xFFFFFFFF;
 
     private FrameLayout rootFrame, stage, sheetLayer;
     private LinearLayout column;
@@ -67,7 +85,8 @@ public class MainActivity extends Activity {
 
         rootFrame = new FrameLayout(this);
         rootFrame.setBackgroundColor(Ui.BG);
-        rootFrame.addView(new Backdrop(this), new FrameLayout.LayoutParams(-1, -1));
+        backdrop = new Backdrop(this);
+        rootFrame.addView(backdrop, new FrameLayout.LayoutParams(-1, -1));
 
         column = new LinearLayout(this);
         column.setOrientation(LinearLayout.VERTICAL);
@@ -75,6 +94,12 @@ public class MainActivity extends Activity {
         stage = new FrameLayout(this);
         column.addView(stage, new LinearLayout.LayoutParams(-1, 0, 1));
         buildNav();
+
+        snowView = new SnowView(this);
+        rootFrame.addView(snowView, new FrameLayout.LayoutParams(-1, -1));
+        sparkView = new SparkView(this);
+        rootFrame.addView(sparkView, new FrameLayout.LayoutParams(-1, -1));
+        applyFx();
 
         sheetLayer = new FrameLayout(this);
         sheetLayer.setVisibility(View.GONE);
@@ -126,6 +151,8 @@ public class MainActivity extends Activity {
         ChatRepo.unlisten(chatChanged);
         Session.unlisten(chatChanged);
         handler.removeCallbacksAndMessages(null);
+        for (android.animation.Animator an : loops) an.cancel();
+        loops.clear();
         if (shown != null) shown.onHide();
         for (Screen s : stack) s.onDestroy();
         for (Screen s : tabs.values()) s.onDestroy();
@@ -133,6 +160,8 @@ public class MainActivity extends Activity {
     }
 
     // ------------------------------------------------------------ navigation
+
+    private int sparkTop() { int[] loc = new int[2]; rootFrame.getLocationOnScreen(loc); return loc[1]; }
 
     private Screen tabScreen(String key) {
         Screen s = tabs.get(key);
@@ -338,6 +367,23 @@ public class MainActivity extends Activity {
             pill.addView(item, ip);
         }
 
+        final View pulse = new View(this);
+        GradientDrawable pd = new GradientDrawable();
+        pd.setShape(GradientDrawable.OVAL);
+        pd.setColor(0x228B5CF6);
+        pd.setStroke(Ui.dp(2), 0xAAB69CFF);
+        pulse.setBackground(pd);
+        wrap.addView(pulse, new FrameLayout.LayoutParams(Ui.dp(76), Ui.dp(76), Gravity.TOP | Gravity.CENTER_HORIZONTAL));
+        android.animation.ObjectAnimator ps = android.animation.ObjectAnimator.ofFloat(pulse, View.SCALE_X, 1f, 1.45f);
+        android.animation.ObjectAnimator ps2 = android.animation.ObjectAnimator.ofFloat(pulse, View.SCALE_Y, 1f, 1.45f);
+        android.animation.ObjectAnimator pa = android.animation.ObjectAnimator.ofFloat(pulse, View.ALPHA, 0.9f, 0f);
+        android.animation.AnimatorSet pset = new android.animation.AnimatorSet();
+        pset.playTogether(ps, ps2, pa);
+        pset.setDuration(2200);
+        for (android.animation.ObjectAnimator o : new android.animation.ObjectAnimator[]{ps, ps2, pa}) o.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+        pset.start();
+        loops.add(pset);
+
         FrameLayout ring = new FrameLayout(this);
         ring.setBackground(Ui.glass(38, true));
         ring.setElevation(Ui.dp(9));
@@ -347,11 +393,14 @@ public class MainActivity extends Activity {
         g.setShape(GradientDrawable.OVAL);
         g.setGradientType(GradientDrawable.RADIAL_GRADIENT);
         g.setGradientRadius(Ui.dp(40));
-        g.setColors(new int[]{0xFF929292, 0xFF565656, 0xFF313131});
-        g.setStroke(Ui.dp(2), 0xFFBCBCBC);
+        g.setColors(new int[]{0xFFC4B5FD, 0xFF8B5CF6, 0xFF4C1D95});
+        g.setStroke(Ui.dp(2), 0xFFE9D5FF);
         button.setBackground(g);
-        button.addView(new IconView(this, IconView.SPARKLE, Color.WHITE),
-                new FrameLayout.LayoutParams(Ui.dp(34), Ui.dp(34), Gravity.CENTER));
+        IconView spark = new IconView(this, IconView.SPARKLE, Color.WHITE);
+        button.addView(spark, new FrameLayout.LayoutParams(Ui.dp(34), Ui.dp(34), Gravity.CENTER));
+        android.animation.ObjectAnimator rot = android.animation.ObjectAnimator.ofFloat(spark, View.ROTATION, 0f, 360f);
+        rot.setDuration(9000); rot.setRepeatCount(android.animation.ValueAnimator.INFINITE); rot.setInterpolator(new android.view.animation.LinearInterpolator());
+        rot.start(); loops.add(rot);
         ring.addView(button, new FrameLayout.LayoutParams(Ui.dp(62), Ui.dp(62), Gravity.CENTER));
         ring.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { openSheet(); }
@@ -368,9 +417,19 @@ public class MainActivity extends Activity {
             icon.set(type, sel ? NAV_ACTIVE : NAV_IDLE, sel);
             label.setTextColor(sel ? Color.WHITE : NAV_IDLE);
             View itemView = (View) label.getParent();
-            itemView.setBackground(sel ? Ui.round(0x33FFFFFF, 26, 1, 0x55FFFFFF) : null);
+            if (sel) {
+                GradientDrawable sg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0x778B5CF6, 0x44E0449C});
+                sg.setCornerRadius(Ui.dp(24)); sg.setStroke(Ui.dp(1.2f), 0x99B69CFF);
+                itemView.setBackground(sg);
+                if (!key.equals(lastNavTab)) {
+                    View box = ((android.view.ViewGroup) itemView).getChildAt(0);
+                    box.setScaleX(0.7f); box.setScaleY(0.7f);
+                    box.animate().scaleX(1f).scaleY(1f).setDuration(420).setInterpolator(new android.view.animation.OvershootInterpolator(3f)).start();
+                }
+            } else itemView.setBackground(null);
             label.setTypeface(Typeface.DEFAULT, sel ? Typeface.BOLD : Typeface.NORMAL);
         }
+        lastNavTab = tab;
     }
 
     void updateBadge() {

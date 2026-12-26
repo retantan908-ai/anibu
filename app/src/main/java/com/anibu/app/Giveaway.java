@@ -23,9 +23,9 @@ import org.json.JSONObject;
 final class Giveaway {
     private Giveaway() {}
     private static final Handler H = new Handler(Looper.getMainLooper());
-    private static int ink() { return Theme.blue ? Color.WHITE : Color.BLACK; }
-    private static int paper() { return Theme.blue ? 0xFF0E2248 : Color.WHITE; }
-    private static int muted() { return Theme.blue ? 0xFF9DB4D8 : 0xFF5F5F5F; }
+    private static int ink() { return Color.WHITE; }
+    private static int paper() { return Theme.blue ? 0xFF0E2248 : 0xFF1A1440; }
+    private static int muted() { return Theme.blue ? 0xFF9DB4D8 : 0xFFA9A3D6; }
 
     private static LinearLayout panel(Context c) {
         LinearLayout p = new LinearLayout(c);
@@ -36,7 +36,7 @@ final class Giveaway {
     }
 
     private static TextView comicButton(Context c, String label, boolean filled) {
-        TextView t = Ui.text(c, label, 13.5f, Theme.blue ? Color.WHITE : (filled ? paper() : ink()), true);
+        TextView t = Ui.text(c, label, 13.5f, Color.WHITE, true);
         t.setGravity(Gravity.CENTER);
         t.setPadding(Ui.dp(12), Ui.dp(11), Ui.dp(12), Ui.dp(11));
         t.setBackground(Ui.round(filled ? ink() : paper(), 8, 2.5f, ink()));

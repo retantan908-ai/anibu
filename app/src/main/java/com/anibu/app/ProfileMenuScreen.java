@@ -61,7 +61,10 @@ final class ProfileMenuScreen extends Screen {
             row("🎞", "Pengaturan Video", "Loncat ketuk 2x, intro/outro, resolusi, ganti server", () -> VideoPrefs.dialog(act)),
             row("🖼", "Background Chat", "Gambar latar chat dari galerimu", () -> ChatBg.dialog(act)),
             row("💬", "Custom Chat Bubble", "Warna bubble chat kamu", this::bubbleDialog),
-            row("🎨", "Tema Biru (Premium)", Theme.blue ? "Aktif · ketuk untuk kembali ke tema komik" : "Ganti tampilan komik jadi tema biru", () -> {
+            row("❄", "Efek Salju", Effects.snow(act) ? "Aktif · ketuk untuk mematikan" : "Mati · ketuk untuk menyalakan", () -> { Effects.set(act, "snow", !Effects.snow(act)); act.applyFx(); Ui.toast(act, Effects.snow(act) ? "Salju menyala ❄" : "Salju dimatikan"); }),
+            row("✨", "Efek Sentuhan", Effects.sparks(act) ? "Aktif · percikan cahaya saat disentuh" : "Mati · ketuk untuk menyalakan", () -> { Effects.set(act, "sparks", !Effects.sparks(act)); act.applyFx(); Ui.toast(act, Effects.sparks(act) ? "Efek sentuhan menyala" : "Efek sentuhan dimatikan"); }),
+            row("🌌", "Langit Animasi", Effects.sky(act) ? "Aktif · aurora & bintang berkedip" : "Mati · hemat baterai", () -> { Effects.set(act, "sky", !Effects.sky(act)); act.applyFx(); Ui.toast(act, Effects.sky(act) ? "Langit animasi menyala" : "Langit animasi dimatikan"); }),
+            row("🎨", "Tema Biru (Premium)", Theme.blue ? "Aktif · ketuk untuk kembali ke tema ungu" : "Ganti tema ungu jadi tema biru", () -> {
                 if (!Theme.allowed()) { Ui.toast(act, "Tema Biru khusus member Premium."); return; }
                 Theme.set(act, !Theme.blue);
             }));

@@ -121,11 +121,11 @@ final class HomeScreen extends Screen {
         TextView brand = t("NEXASTREAM", 24, Color.WHITE, true);
         brand.setTypeface(Typeface.create("sans-serif-black", Typeface.ITALIC));
         brand.setLetterSpacing(0.02f);
-        Ui.gradientText(brand, 120, 0xFFFFFFFF, 0xFF979797);
+        Shimmer.text(brand, 150, 0xFFFFFFFF, 0xFFB69CFF, 0xFF7DD3FC, 0xFFF9A8D4);
         FrameLayout.LayoutParams bp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
         bp.topMargin = dp(14);
         logo.addView(brand, bp);
-        TextView tag = t("Anime • Friends • More", 11, 0xFFCCCCCC, false);
+        TextView tag = t("Anime • Friends • More ✦", 11, 0xFFC9BFF5, false);
         FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
         tp.topMargin = dp(52);
         logo.addView(tag, tp);

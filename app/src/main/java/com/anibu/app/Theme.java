@@ -9,6 +9,7 @@ final class Theme {
     private Theme() {}
 
     static boolean blue;
+    static final int NOVA_ACCENT = 0xFF8B5CF6, NOVA_BORDER = 0xFF7457E8;
     static final int ACCENT = 0xFF2E7BE6, ACCENT_LIGHT = 0xFF6DB3FF, BORDER = 0xFF3E7BD6;
 
     private static SharedPreferences prefs(Context c) { return c.getSharedPreferences("anibu", Context.MODE_PRIVATE); }
@@ -49,8 +50,8 @@ final class Theme {
             Ui.BG = 0xFF061230; Ui.PANEL = 0xFF0B1D42; Ui.PANEL_2 = 0xFF12295A; Ui.PURPLE = 0xFF6DB3FF; Ui.PURPLE_DEEP = 0xFF1E4A94;
             Ui.LAVENDER = 0xFFDCEBFF; Ui.MUTED = 0xFF9DB4D8; Ui.GOLD = 0xFF9CCBFF; Ui.STROKE = BORDER;
         } else {
-            Ui.BG = 0xFF050505; Ui.PANEL = 0xFF101010; Ui.PANEL_2 = 0xFF1C1C1C; Ui.PURPLE = 0xFFFFFFFF; Ui.PURPLE_DEEP = 0xFF3A3A3A;
-            Ui.LAVENDER = 0xFFEDEDED; Ui.MUTED = 0xFFA6A6A6; Ui.GOLD = 0xFFFFFFFF; Ui.STROKE = 0xFFFFFFFF;
+            Ui.BG = 0xFF070415; Ui.PANEL = 0xFF120C2B; Ui.PANEL_2 = 0xFF1D1342; Ui.PURPLE = 0xFFB69CFF; Ui.PURPLE_DEEP = 0xFF5B3FD0;
+            Ui.LAVENDER = 0xFFEDE9FE; Ui.MUTED = 0xFFA9A3D6; Ui.GOLD = 0xFFFFD36E; Ui.STROKE = NOVA_BORDER;
         }
     }
 
@@ -68,31 +69,39 @@ final class Theme {
         return (a << 24) | (r << 16) | (g << 8) | b;
     }
 
-    /** Fill colour: white buttons/papers become blue, greys become navy. */
-    static int fill(int c) {
-        if (!blue || !neutral(c)) return c;
+    private static int tintNova(int c) {
         int a = c >>> 24, v = lum(c);
-        if (v >= 235) return a >= 0xCC ? ACCENT : c;
-        return tint(c);
+        float t = v / 255f;
+        int r = Math.min(255, Math.round(v * 0.82f + 12 * (1 - t))), g = Math.round(v * 0.66f + 5 * (1 - t)), b = Math.min(255, Math.round(v * 1.0f + 38 * (1 - t)));
+        return (a << 24) | (r << 16) | (g << 8) | b;
+    }
+
+    /** Fill colour: white buttons/papers become the accent, greys become deep indigo. */
+    static int fill(int c) {
+        if (!neutral(c)) return c;
+        int a = c >>> 24, v = lum(c);
+        if (v >= 235) return a >= 0xCC ? (blue ? ACCENT : NOVA_ACCENT) : c;
+        return blue ? tint(c) : tintNova(c);
     }
 
     /** Text colour: near-black ink turns white, greys turn blue-grey, white stays. */
     static int text(int c) {
-        if (!blue || !neutral(c)) return c;
+        if (!neutral(c)) return c;
         int v = lum(c);
         if (v < 60) return (c & 0xFF000000) | 0x00FFFFFF;
         if (v >= 235) return c;
         float k = (v - 60) / 175f;
         int r = Math.round(120 + 85 * k), g = Math.round(150 + 72 * k), b = Math.round(200 + 45 * k);
+        if (!blue) { r = Math.round(150 + 85 * k); g = Math.round(140 + 85 * k); b = Math.round(205 + 40 * k); }
         return (c & 0xFF000000) | (r << 16) | (g << 8) | b;
     }
 
     /** Stroke colour: every white/black comic outline becomes a soft blue border. */
     static int stroke(int c) {
-        if (!blue || !neutral(c)) return c;
+        if (!neutral(c)) return c;
         int v = lum(c);
         int a = c >>> 24;
-        if (v >= 120 || v < 40) return (a << 24) | (BORDER & 0xFFFFFF);
-        return tint(c);
+        if (v >= 120 || v < 40) return (a << 24) | ((blue ? BORDER : NOVA_BORDER) & 0xFFFFFF);
+        return blue ? tint(c) : tintNova(c);
     }
 }
