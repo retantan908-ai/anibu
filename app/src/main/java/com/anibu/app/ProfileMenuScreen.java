@@ -67,9 +67,13 @@ final class ProfileMenuScreen extends Screen {
                 new android.app.AlertDialog.Builder(act).setTitle("Pilih warna tema").setItems(names, (d, w) -> Theme.setLook(act, w)).show();
             }),
             row("💞", "Afinitas", "Pacar, sahabat, partner nobar & teman jejak", () -> act.push(new AffinityScreen(act))),
-            row("❄", "Efek Salju", Effects.snow(act) ? "Aktif · ketuk untuk mematikan" : "Mati · ketuk untuk menyalakan", () -> { Effects.set(act, "snow", !Effects.snow(act)); act.applyFx(); Ui.toast(act, Effects.snow(act) ? "Salju menyala ❄" : "Salju dimatikan"); }),
-            row("✨", "Efek Sentuhan", Effects.sparks(act) ? "Aktif · percikan cahaya saat disentuh" : "Mati · ketuk untuk menyalakan", () -> { Effects.set(act, "sparks", !Effects.sparks(act)); act.applyFx(); Ui.toast(act, Effects.sparks(act) ? "Efek sentuhan menyala" : "Efek sentuhan dimatikan"); }),
-            row("🌌", "Langit Animasi", Effects.sky(act) ? "Aktif · aurora & bintang berkedip" : "Mati · hemat baterai", () -> { Effects.set(act, "sky", !Effects.sky(act)); act.applyFx(); Ui.toast(act, Effects.sky(act) ? "Langit animasi menyala" : "Langit animasi dimatikan"); }),
+            row("✨", "Animasi", "Salju, sentuhan & langit animasi", () -> {
+                final String[] names = {"❄ Efek salju", "✨ Percikan saat disentuh", "🌌 Langit animasi (aurora & bintang)"};
+                final String[] keys = {"snow", "sparks", "sky"};
+                final boolean[] on = {Effects.snow(act), Effects.sparks(act), Effects.sky(act)};
+                new android.app.AlertDialog.Builder(act).setTitle("Animasi").setMultiChoiceItems(names, on, (d, w, checked) -> { Effects.set(act, keys[w], checked); act.applyFx(); })
+                        .setPositiveButton("Selesai", null).show();
+            }),
             row("🎨", "Tema Biru (Premium)", Theme.blue ? "Aktif · ketuk untuk kembali ke tema ungu" : "Ganti tema ungu jadi tema biru", () -> {
                 if (!Theme.allowed()) { Ui.toast(act, "Tema Biru khusus member Premium."); return; }
                 Theme.set(act, !Theme.blue);

@@ -55,6 +55,7 @@ final class Fx {
     static void apply(final TextView t, String fx) {
         android.animation.ValueAnimator old = RUN.remove(t);
         if (old != null) old.cancel();
+        FxParticles.apply(t, fx);
         int[] c = colors(fx);
         t.getPaint().setShader(null);
         t.setShadowLayer(0, 0, 0, 0);

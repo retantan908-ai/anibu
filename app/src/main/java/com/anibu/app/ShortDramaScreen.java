@@ -384,6 +384,7 @@ final class ShortDramaDetailScreen extends Screen {
                 body.addView(flow);
             }
             Rows.gap(body, 12);
+            ExtraEps.attach(act, body, "drama-" + src + "-" + id, item.optString("_title"), poster);
             body.addView(Rows.note(act, "Detail berhasil dimuat."));
             loadDramaBoxEpisodes(body, src, id);
         });

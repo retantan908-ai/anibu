@@ -109,5 +109,6 @@ final class FilmDetailScreen extends Screen {
         } else {
             b.addView(Rows.note(act, "Trailer film ini belum tersedia."));
         }
+        ExtraEps.attach(act, b, "film-" + id, ft, f.optString("poster"));
     }
 }
