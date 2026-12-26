@@ -38,6 +38,7 @@ final class Borders {
         } catch (Exception ignored) {
             // no border folder = no borders
         }
+        for (String n : FxBorder.NAMES) out.add(n + ".fx");
         cached = out;
         return out;
     }
@@ -50,6 +51,7 @@ final class Borders {
         String n = file;
         int dot = n.lastIndexOf('.');
         if (dot > 0) n = n.substring(0, dot);
+        if (file.endsWith(".fx")) n = n.replace("free_", "") + " ✦";
         if (n.startsWith("free_")) n = n.substring(5);
         n = n.replace('_', ' ').replace('-', ' ').trim();
         return n.isEmpty() ? file : n.substring(0, 1).toUpperCase(Locale.ROOT) + n.substring(1);
@@ -57,6 +59,7 @@ final class Borders {
 
     /** A fresh drawable per call (animated drawables cannot be shared between views). */
     static Drawable load(Context c, String file) {
+        if (file != null && file.endsWith(".fx")) return new FxBorder(file);
         try {
             if (Build.VERSION.SDK_INT >= 28) return Api28.load(c, file);
             InputStream in = c.getAssets().open("borders/" + file);

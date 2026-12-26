@@ -1797,7 +1797,7 @@ route('POST', '/saved', (req, p, b) => {
 });
 
 // ---- market
-const TYPES = ['border', 'badge', 'nameFx', 'sticker'], FX = ['gold', 'rainbow', 'neon', 'fire', 'ice', 'sakura', 'glitch'];
+const TYPES = ['border', 'badge', 'nameFx', 'sticker'], FX = ['gold', 'rainbow', 'neon', 'fire', 'ice', 'sakura', 'glitch', 'aurora', 'galaxy', 'lava', 'toxic', 'ocean', 'candy', 'sunset', 'matrix', 'royal', 'diamond', 'blood', 'thunder', 'cyber', 'rose'];
 const MIN_ROLE = { sticker: 'moderator', badge: 'moderator', border: 'admin', nameFx: 'admin' };
 const itemOut = (i, u) => ({ id: i.id, type: i.type, name: i.name, price: i.price, file: i.file || '', fx: i.fx || '', by: i.by, sold: i.sold || 0,
   owned: !!(u.inv && (u.inv[i.type] || []).includes(i.id)), equipped: !!(u.eq && u.eq[i.type] === i.id) });
