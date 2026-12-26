@@ -51,7 +51,7 @@ final class Borders {
         String n = file;
         int dot = n.lastIndexOf('.');
         if (dot > 0) n = n.substring(0, dot);
-        if (file.endsWith(".fx")) n = n.replace("free_", "") + " ✦";
+        if (file.endsWith(".fx")) n = n.replace("free_", "").replace("mythic_", "Mythic ") + " ✦";
         if (n.startsWith("free_")) n = n.substring(5);
         n = n.replace('_', ' ').replace('-', ' ').trim();
         return n.isEmpty() ? file : n.substring(0, 1).toUpperCase(Locale.ROOT) + n.substring(1);

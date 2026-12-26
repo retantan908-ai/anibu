@@ -28,7 +28,7 @@ public final class SparkView extends View {
             x[i] = px; y[i] = py; vx[i] = (float) Math.cos(a) * s; vy[i] = (float) Math.sin(a) * s - 20 * d;
             max[i] = life[i] = 0.45f + (float) Math.random() * 0.5f;
             sz[i] = (1.5f + (float) Math.random() * 2.5f) * d;
-            col[i] = COLORS[(int) (Math.random() * COLORS.length)];
+            col[i] = Theme.P.spark[(int) (Math.random() * Theme.P.spark.length)];
         }
         if (!running) { running = true; last = 0; postInvalidateOnAnimation(); }
     }

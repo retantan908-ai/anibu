@@ -277,7 +277,7 @@ final class ChatUi {
                 if (found != null) {
                     final Anime item = found.slug.isEmpty() ? new Anime(found.title, found.poster, slug, found.type, found.status) : found;
                     title.setText(item.title);
-                    Ui.poster(poster, item, Ui.dp(100));
+                    Ui.poster(poster, item, Ui.dp(100), false);
                     card.setOnClickListener(v -> act.push(new DetailScreen(act, item)));
                 } else title.setText("Anime: " + slug);
             });

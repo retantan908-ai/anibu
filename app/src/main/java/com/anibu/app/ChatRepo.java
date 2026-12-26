@@ -84,6 +84,17 @@ final class ChatRepo {
         for (Msg m : messages) raws.add(m.raw);
     }
 
+    /** Drops messages that staff deleted (the server lists recently deleted ids). Returns true if anything vanished. */
+    private static boolean removed(JSONObject res) {
+        JSONArray d = res.optJSONArray("deleted");
+        if (d == null || d.length() == 0 || messages.isEmpty()) return false;
+        java.util.HashSet<String> gone = new java.util.HashSet<>();
+        for (int i = 0; i < d.length(); i++) gone.add(String.valueOf(d.opt(i)));
+        boolean any = false;
+        for (int i = messages.size() - 1; i >= 0; i--) if (gone.contains(messages.get(i).id)) { messages.remove(i); any = true; }
+        return any;
+    }
+
     /** Initial load gets only the latest page; later calls fetch only messages newer than the latest ID. */
     static void fetch() {
         final boolean initial = messages.isEmpty();
@@ -111,9 +122,11 @@ final class ChatRepo {
                 java.util.HashSet<String> ids = new java.util.HashSet<>();
                 for (Msg m : messages) ids.add(m.id);
                 for (Msg m : incoming) if (ids.add(m.id)) messages.add(m);
-            } else if (!hadError) {
+            } else if (!hadError && !removed(res)) {
                 return;
             }
+            if (!initial && incoming.isEmpty()) { /* only deletions changed */ }
+            removed(res);
             rebuildRaw();
             fire();
         });

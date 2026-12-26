@@ -219,7 +219,7 @@ final class DetailScreen extends Screen {
         poster.setBackground(Ui.round(0xFF252525, 14, 0, 0));
         head.addView(poster, new LinearLayout.LayoutParams(Ui.dp(112), Ui.dp(158)));
         Ui.clip(poster, 14);
-        Ui.poster(poster, anime, Ui.dp(180));
+        Ui.poster(poster, anime, Ui.dp(180), false);
 
         LinearLayout info = new LinearLayout(act);
         info.setOrientation(LinearLayout.VERTICAL);

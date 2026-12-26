@@ -14,7 +14,8 @@ public final class IconView extends View {
     public static final int HOME = 0, COMPASS = 1, SPARKLE = 2, CHAT = 3, USER = 4, SEARCH = 5,
             BELL = 6, STAR = 7, COIN = 8, DIAMOND = 9, PLAY = 10, CHECK = 11, CHEVRON = 12,
             SEND = 13, BACK = 14, CLOSE = 15, SHIELD = 16, TROPHY = 17, LOGOUT = 18, PLUS = 19,
-            BAG = 20, TARGET = 21, BOOKMARK = 22, HEART = 23, UPLOAD = 24, TRASH = 25, GIFT = 26;
+            BAG = 20, TARGET = 21, BOOKMARK = 22, HEART = 23, UPLOAD = 24, TRASH = 25, GIFT = 26,
+            BOOK = 27, CLAPPER = 28, PEOPLE = 29, FILM = 30, LINK = 31;
 
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private int type;
@@ -296,6 +297,36 @@ public final class IconView extends View {
                 path.moveTo(12, 7); path.lineTo(12, 20);
                 path.moveTo(12, 7); path.cubicTo(8, 7, 7, 3, 9.5f, 3.5f); path.cubicTo(11.5f, 4, 12, 7, 12, 7);
                 path.moveTo(12, 7); path.cubicTo(16, 7, 17, 3, 14.5f, 3.5f); path.cubicTo(12.5f, 4, 12, 7, 12, 7);
+                c.drawPath(path, p);
+                break;
+            case BOOK:
+                stroke(1.9f);
+                path.moveTo(12, 6.5f); path.cubicTo(9.5f, 4.5f, 6, 4.5f, 3.5f, 5.5f); path.lineTo(3.5f, 18.5f); path.cubicTo(6, 17.5f, 9.5f, 17.5f, 12, 19.5f);
+                path.cubicTo(14.5f, 17.5f, 18, 17.5f, 20.5f, 18.5f); path.lineTo(20.5f, 5.5f); path.cubicTo(18, 4.5f, 14.5f, 4.5f, 12, 6.5f);
+                path.moveTo(12, 6.5f); path.lineTo(12, 19.5f);
+                c.drawPath(path, p);
+                break;
+            case CLAPPER:
+                stroke(1.9f);
+                path.moveTo(4, 10); path.lineTo(20, 10); path.lineTo(20, 19.5f); path.lineTo(4, 19.5f); path.close();
+                path.moveTo(4, 10); path.lineTo(3.2f, 6.2f); path.lineTo(19.5f, 4); path.lineTo(20, 8);
+                path.moveTo(8, 5.5f); path.lineTo(10, 9.2f); path.moveTo(12.5f, 4.9f); path.lineTo(14.5f, 8.6f);
+                c.drawPath(path, p);
+                break;
+            case PEOPLE:
+                stroke(1.9f);
+                c.drawCircle(9, 8.5f, 3.2f, p);
+                c.drawCircle(17, 9.5f, 2.5f, p);
+                path.moveTo(3, 19.5f); path.cubicTo(3, 14.5f, 15, 14.5f, 15, 19.5f);
+                path.moveTo(15.5f, 14.2f); path.cubicTo(19.5f, 13.8f, 21.5f, 16, 21.5f, 19);
+                c.drawPath(path, p);
+                break;
+            case FILM:
+                stroke(1.9f);
+                path.moveTo(4, 4.5f); path.lineTo(20, 4.5f); path.lineTo(20, 19.5f); path.lineTo(4, 19.5f); path.close();
+                path.moveTo(8, 4.5f); path.lineTo(8, 19.5f); path.moveTo(16, 4.5f); path.lineTo(16, 19.5f);
+                path.moveTo(4, 9.5f); path.lineTo(8, 9.5f); path.moveTo(4, 14.5f); path.lineTo(8, 14.5f);
+                path.moveTo(16, 9.5f); path.lineTo(20, 9.5f); path.moveTo(16, 14.5f); path.lineTo(20, 14.5f);
                 c.drawPath(path, p);
                 break;
             default:

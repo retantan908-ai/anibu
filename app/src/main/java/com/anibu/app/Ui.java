@@ -53,7 +53,7 @@ final class Ui {
     static GradientDrawable round(int fill, float radiusDp, float strokeDp, int stroke) {
         GradientDrawable d = new GradientDrawable();
         int fc = Theme.fill(fill);
-        if (!Theme.blue && fc == Theme.NOVA_ACCENT) { d.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT); d.setColors(new int[]{0xFF10B981, 0xFF14B8A6, 0xFF06B6D4}); }
+        if (!Theme.blue && fc == Theme.NOVA_ACCENT) { d.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT); d.setColors(Theme.P.btn); }
         else d.setColor(fc);
         d.setCornerRadius(dp(radiusDp * 0.9f));
         if (strokeDp > 0) d.setStroke(dp(1.2f), Theme.stroke(stroke));
@@ -72,8 +72,8 @@ final class Ui {
 
     /** "Liquid glass": translucent dark base, soft light sheen from the top-left and a bright rim. */
     static android.graphics.drawable.Drawable glass(float radiusDp, boolean circle) {
-        int[] fillC = Theme.blue ? new int[]{0xE6143266, 0xE60A1B40} : new int[]{0xE6113030, 0xE6071A1A};
-        int rim = Theme.blue ? 0xAA4A90E2 : 0xAA2DD4BF;
+        int[] fillC = Theme.blue ? new int[]{0xE6143266, 0xE60A1B40} : new int[]{Theme.P.glassA, Theme.P.glassB};
+        int rim = Theme.blue ? 0xAA4A90E2 : ((Theme.P.border & 0x00FFFFFF) | 0xAA000000);
         GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, fillC);
         if (circle) g.setShape(GradientDrawable.OVAL); else g.setCornerRadius(dp(Math.max(10, radiusDp * 1.6f)));
         g.setStroke(dp(1.2f), rim);
@@ -166,7 +166,32 @@ final class Ui {
     // ---------------------------------------------------------------- images
 
     /** Load an anime poster into an ImageView, fetching the poster from the detail API if missing. */
-    static void poster(final ImageView iv, final Anime a, final int reqWidthPx) {
+    static void poster(ImageView iv, Anime a, int reqWidthPx) { poster(iv, a, reqWidthPx, true); }
+
+    /** Small "Ditonton" ribbon on the poster's top-left corner (only when the poster sits in a FrameLayout). */
+    private static void watchedBadge(final ImageView iv, final Anime a, final boolean mark) {
+        iv.post(new Runnable() {
+            @Override public void run() {
+                if (!(iv.getParent() instanceof android.widget.FrameLayout)) return;
+                android.widget.FrameLayout p = (android.widget.FrameLayout) iv.getParent();
+                for (int i = p.getChildCount() - 1; i >= 0; i--) if ("wbadge".equals(p.getChildAt(i).getTag())) p.removeViewAt(i);
+                String ep = mark ? History.watchedEp(iv.getContext(), a.slug) : null;
+                if (ep == null) return;
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d+)").matcher(ep);
+                String n = ""; while (m.find()) n = m.group(1);
+                TextView b = text(iv.getContext(), "✓ Ditonton" + (n.isEmpty() ? "" : " · EP " + n), 9.5f, Color.WHITE, true);
+                b.setTag("wbadge");
+                b.setPadding(dp(6), dp(3), dp(6), dp(3));
+                b.setBackground(round(0xDD10B981, 8, 0, 0));
+                android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
+                lp.setMargins(dp(5), dp(5), 0, 0);
+                p.addView(b, lp);
+            }
+        });
+    }
+
+    static void poster(final ImageView iv, final Anime a, final int reqWidthPx, boolean mark) {
+        watchedBadge(iv, a, mark);
         iv.setImageDrawable(null);
         iv.setTag(a.slug);
         Runnable go = new Runnable() {

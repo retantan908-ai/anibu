@@ -28,7 +28,7 @@ public final class Backdrop extends View {
 
     @Override protected void onSizeChanged(int nw, int nh, int ow, int oh) {
         super.onSizeChanged(nw, nh, ow, oh);
-        int top = Theme.blue ? 0xFF0A1B46 : 0xFF05211F, bot = Theme.blue ? 0xFF040B20 : 0xFF010807;
+        int top = Theme.blue ? 0xFF0A1B46 : Theme.P.bgTop, bot = Theme.blue ? 0xFF040B20 : Theme.P.bgBot;
         base = new LinearGradient(0, 0, 0, nh, top, bot, Shader.TileMode.CLAMP);
     }
 
@@ -47,9 +47,9 @@ public final class Backdrop extends View {
         float t = (animate ? SystemClock.uptimeMillis() : 0) / 1000f;
         boolean bl = Theme.blue;
         float d = getResources().getDisplayMetrics().density;
-        blob(c, w * (0.80f + 0.10f * (float) Math.sin(t * 0.21f)), h * (0.10f + 0.04f * (float) Math.cos(t * 0.17f)), w * 0.95f, bl ? 0x552F7DE1 : 0x5510B981);
-        blob(c, w * (0.12f + 0.10f * (float) Math.cos(t * 0.19f)), h * (0.92f + 0.03f * (float) Math.sin(t * 0.23f)), w * 0.85f, bl ? 0x442A5FD0 : 0x44F59E0B);
-        blob(c, w * (0.50f + 0.25f * (float) Math.sin(t * 0.13f)), h * (0.50f + 0.12f * (float) Math.cos(t * 0.11f)), w * 0.65f, bl ? 0x2236C5F0 : 0x2206B6D4);
+        blob(c, w * (0.80f + 0.10f * (float) Math.sin(t * 0.21f)), h * (0.10f + 0.04f * (float) Math.cos(t * 0.17f)), w * 0.95f, bl ? 0x552F7DE1 : Theme.P.blob1);
+        blob(c, w * (0.12f + 0.10f * (float) Math.cos(t * 0.19f)), h * (0.92f + 0.03f * (float) Math.sin(t * 0.23f)), w * 0.85f, bl ? 0x442A5FD0 : Theme.P.blob2);
+        blob(c, w * (0.50f + 0.25f * (float) Math.sin(t * 0.13f)), h * (0.50f + 0.12f * (float) Math.cos(t * 0.11f)), w * 0.65f, bl ? 0x2236C5F0 : Theme.P.blob3);
         for (int i = 0; i < sx.length; i++) {
             float tw = animate ? 0.35f + 0.65f * (0.5f + 0.5f * (float) Math.sin(t * sp[i] + i)) : 0.6f;
             p.setColor(((int) (200 * tw) << 24) | 0x00FFFFFF);

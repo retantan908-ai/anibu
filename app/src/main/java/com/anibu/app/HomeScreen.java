@@ -121,11 +121,11 @@ final class HomeScreen extends Screen {
         TextView brand = t("NEXASTREAM", 24, Color.WHITE, true);
         brand.setTypeface(Typeface.create("sans-serif-black", Typeface.ITALIC));
         brand.setLetterSpacing(0.02f);
-        Shimmer.text(brand, 150, 0xFFFFFFFF, 0xFF99F6E4, 0xFF67E8F9, 0xFFFFD98A);
+        Shimmer.text(brand, 150, Theme.P.shimmer);
         FrameLayout.LayoutParams bp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
         bp.topMargin = dp(14);
         logo.addView(brand, bp);
-        TextView tag = t("Anime • Friends • More ✦", 11, 0xFFBFEFE6, false);
+        TextView tag = t("Anime • Friends • More ✦", 11, Theme.P.light, false);
         FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
         tp.topMargin = dp(52);
         logo.addView(tag, tp);
@@ -399,7 +399,7 @@ final class HomeScreen extends Screen {
         for (Anime a : trending) withArt.add(a);
         if (withArt.isEmpty()) { bannerArt.setImageDrawable(null); return; }
         Anime a = withArt.get(slide % withArt.size());
-        Ui.poster(bannerArt, a, dp(300));
+        Ui.poster(bannerArt, a, dp(300), false);
     }
 
     private void renderDots() {
@@ -469,16 +469,15 @@ final class HomeScreen extends Screen {
 
     // -------------------------------------------------------------- trending
 
-    private View tile(String emoji, String label, int emojiSp, final Runnable go, int idx) {
+    private View tile(int icon, String label, int iconDp, final Runnable go, int idx) {
         LinearLayout tile = new LinearLayout(act);
         tile.setOrientation(LinearLayout.VERTICAL);
         tile.setGravity(Gravity.CENTER);
         tile.setPadding(dp(4), dp(10), dp(4), dp(10));
         tile.setBackground(Ui.glass(16, false));
-        final TextView em = t(emoji, emojiSp, Color.WHITE, false);
-        em.setGravity(Gravity.CENTER);
-        tile.addView(em, new LinearLayout.LayoutParams(-2, -2));
-        TextView lb = t(label, 11, 0xFFD2F5EE, true);
+        final IconView em = new IconView(act, icon, 0xFFFFFFFF);
+        tile.addView(em, new LinearLayout.LayoutParams(dp(iconDp), dp(iconDp)));
+        TextView lb = t(label, 11, Theme.P.light, true);
         lb.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
         lp.topMargin = dp(5);
@@ -504,36 +503,38 @@ final class HomeScreen extends Screen {
         gap(10);
         int unread = Session.loggedIn() ? ChatRepo.unread(act) : 0;
         LinearLayout top = new LinearLayout(act);
-        View big = tile("💬", unread > 0 ? "Global Chat · " + unread + " baru" : "Global Chat", 44, () -> act.showTab("chat"), 0);
+        View big = tile(IconView.CHAT, unread > 0 ? "Global Chat · " + unread + " baru" : "Global Chat", 46, () -> act.showTab("chat"), 0);
         top.addView(big, new LinearLayout.LayoutParams(0, dp(150), 1.25f));
         LinearLayout side = new LinearLayout(act);
         side.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams s1 = new LinearLayout.LayoutParams(-1, 0, 1);
         s1.bottomMargin = dp(4);
-        side.addView(tile("🎬", "Nobar", 26, () -> act.push(new RoomsScreen(act)), 1), s1);
+        side.addView(tile(IconView.PEOPLE, "Nobar", 28, () -> act.push(new RoomsScreen(act)), 1), s1);
         LinearLayout.LayoutParams s2 = new LinearLayout.LayoutParams(-1, 0, 1);
         s2.topMargin = dp(4);
-        side.addView(tile("📚", "Komik", 26, () -> act.push(new MangaListScreen(act)), 2), s2);
+        side.addView(tile(IconView.BOOK, "Komik", 28, () -> act.push(new MangaListScreen(act)), 2), s2);
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, dp(150), 1);
         sp.leftMargin = dp(8);
         top.addView(side, sp);
         col.addView(top, new LinearLayout.LayoutParams(-1, -2));
         gap(8);
         LinearLayout bot = new LinearLayout(act);
-        String[][] small = {{"🎞", "Film"}, {"🎭", "Drama"}, {"🎯", "Misi"}, {"🏆", "Rank"}, {"🛒", "Market"}};
-        for (int i = 0; i < small.length; i++) {
+        int[] smallIc = {IconView.FILM, IconView.CLAPPER, IconView.TARGET, IconView.TROPHY, IconView.HEART, IconView.BAG};
+        String[] smallLb = {"Film", "Drama", "Misi", "Rank", "Afinitas", "Market"};
+        for (int i = 0; i < smallLb.length; i++) {
             final int k = i;
-            View tl = tile(small[i][0], small[i][1], 22, () -> {
+            View tl = tile(smallIc[i], smallLb[i], 24, () -> {
                 switch (k) {
                     case 0: act.push(new FilmScreen(act)); break;
                     case 1: act.push(new ShortDramaScreen(act)); break;
                     case 2: act.push(new MissionsScreen(act)); break;
                     case 3: act.push(new LeaderboardScreen(act)); break;
+                    case 4: act.push(new AffinityScreen(act)); break;
                     default: act.showTab("market");
                 }
             }, 3 + i);
             LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(0, -2, 1);
-            bp.setMargins(i == 0 ? 0 : dp(3), 0, i == small.length - 1 ? 0 : dp(3), 0);
+            bp.setMargins(i == 0 ? 0 : dp(3), 0, i == smallLb.length - 1 ? 0 : dp(3), 0);
             bot.addView(tl, bp);
         }
         col.addView(bot, new LinearLayout.LayoutParams(-1, -2));

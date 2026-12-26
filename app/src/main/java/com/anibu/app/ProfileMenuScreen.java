@@ -61,6 +61,12 @@ final class ProfileMenuScreen extends Screen {
             row("🎞", "Pengaturan Video", "Loncat ketuk 2x, intro/outro, resolusi, ganti server", () -> VideoPrefs.dialog(act)),
             row("🖼", "Background Chat", "Gambar latar chat dari galerimu", () -> ChatBg.dialog(act)),
             row("💬", "Custom Chat Bubble", "Warna bubble chat kamu", this::bubbleDialog),
+            row("🖌", "Warna Tema", "Sekarang: " + Theme.LOOKS[Theme.look].name, () -> {
+                String[] names = new String[Theme.LOOKS.length];
+                for (int i = 0; i < names.length; i++) names[i] = Theme.LOOKS[i].name + (i == Theme.look ? "  ✓" : "");
+                new android.app.AlertDialog.Builder(act).setTitle("Pilih warna tema").setItems(names, (d, w) -> Theme.setLook(act, w)).show();
+            }),
+            row("💞", "Afinitas", "Pacar, sahabat, partner nobar & teman jejak", () -> act.push(new AffinityScreen(act))),
             row("❄", "Efek Salju", Effects.snow(act) ? "Aktif · ketuk untuk mematikan" : "Mati · ketuk untuk menyalakan", () -> { Effects.set(act, "snow", !Effects.snow(act)); act.applyFx(); Ui.toast(act, Effects.snow(act) ? "Salju menyala ❄" : "Salju dimatikan"); }),
             row("✨", "Efek Sentuhan", Effects.sparks(act) ? "Aktif · percikan cahaya saat disentuh" : "Mati · ketuk untuk menyalakan", () -> { Effects.set(act, "sparks", !Effects.sparks(act)); act.applyFx(); Ui.toast(act, Effects.sparks(act) ? "Efek sentuhan menyala" : "Efek sentuhan dimatikan"); }),
             row("🌌", "Langit Animasi", Effects.sky(act) ? "Aktif · aurora & bintang berkedip" : "Mati · hemat baterai", () -> { Effects.set(act, "sky", !Effects.sky(act)); act.applyFx(); Ui.toast(act, Effects.sky(act) ? "Langit animasi menyala" : "Langit animasi dimatikan"); }),

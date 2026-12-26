@@ -35,7 +35,7 @@ final class Rows {
             bar.addView(b, new LinearLayout.LayoutParams(Ui.dp(42), Ui.dp(42)));
         }
         TextView t = Ui.text(act, title, 21, Color.WHITE, true);
-        Shimmer.text(t, 220, 0xFFFFFFFF, 0xFF99F6E4, 0xFF67E8F9, 0xFFFFD98A);
+        Shimmer.text(t, 220, Theme.P.shimmer);
         t.setSingleLine(true);
         t.setEllipsize(TextUtils.TruncateAt.END);
         t.setPadding(back ? Ui.dp(12) : 0, 0, 0, 0);
@@ -52,7 +52,9 @@ final class Rows {
         poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
         poster.setBackground(Ui.grad(new int[]{0xFF303030, 0xFF121212},
                 android.graphics.drawable.GradientDrawable.Orientation.TL_BR, 0, 0, 0));
-        card.addView(poster, new LinearLayout.LayoutParams(Ui.dp(68), Ui.dp(94)));
+        FrameLayout pw = new FrameLayout(act);
+        pw.addView(poster, new FrameLayout.LayoutParams(-1, -1));
+        card.addView(pw, new LinearLayout.LayoutParams(Ui.dp(68), Ui.dp(94)));
         Ui.clip(poster, 12);
         Ui.poster(poster, a, Ui.dp(100));
 
@@ -90,7 +92,9 @@ final class Rows {
         poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
         poster.setBackground(Ui.grad(new int[]{0xFF303030, 0xFF121212},
                 android.graphics.drawable.GradientDrawable.Orientation.TL_BR, 0, 0, 0));
-        c.addView(poster, new LinearLayout.LayoutParams(-1, 0, 1));
+        FrameLayout pw = new FrameLayout(act);
+        pw.addView(poster, new FrameLayout.LayoutParams(-1, -1));
+        c.addView(pw, new LinearLayout.LayoutParams(-1, 0, 1));
         Ui.clip(poster, 14);
         Ui.poster(poster, a, Ui.dp(140));
         TextView t = Ui.text(act, a.title, 11.5f, Color.WHITE, true);

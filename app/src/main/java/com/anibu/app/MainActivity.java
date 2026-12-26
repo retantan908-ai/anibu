@@ -54,7 +54,7 @@ public class MainActivity extends Activity {
     private static final String[] KEYS = {"home", "explore", "more", "chat", "profile"};
     private static final String[] LABELS = {"Beranda", "Explore", "", "Chat", "Profil"};
     private static final int[] ICONS = {IconView.HOME, IconView.COMPASS, IconView.SPARKLE, IconView.CHAT, IconView.USER};
-    private static final int NAV_IDLE = 0xFF8FB8B2;
+    private static int navIdle() { return Theme.blue ? 0xFF8FB0DD : Theme.P.muted; }
     private static final int NAV_ACTIVE = 0xFFFFFFFF;
 
     private FrameLayout rootFrame, stage, sheetLayer;
@@ -92,6 +92,8 @@ public class MainActivity extends Activity {
         rootFrame.setBackgroundColor(Ui.BG);
         backdrop = new Backdrop(this);
         rootFrame.addView(backdrop, new FrameLayout.LayoutParams(-1, -1));
+        snowView = new SnowView(this);   // snow lives in the background only, behind every screen
+        rootFrame.addView(snowView, new FrameLayout.LayoutParams(-1, -1));
 
         column = new LinearLayout(this);
         column.setOrientation(LinearLayout.VERTICAL);
@@ -100,8 +102,6 @@ public class MainActivity extends Activity {
         column.addView(stage, new LinearLayout.LayoutParams(-1, 0, 1));
         buildNav();
 
-        snowView = new SnowView(this);
-        rootFrame.addView(snowView, new FrameLayout.LayoutParams(-1, -1));
         sparkView = new SparkView(this);
         rootFrame.addView(sparkView, new FrameLayout.LayoutParams(-1, -1));
         applyFx();
@@ -333,10 +333,10 @@ public class MainActivity extends Activity {
         wrap.addView(pillBox, pp);
         // the "neon lens": a glowing capsule that slides (and stretches) to the chosen tab
         lens = new View(this);
-        GradientDrawable lg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0x9914B8A6, 0x5506B6D4});
-        lg.setCornerRadius(Ui.dp(26)); lg.setStroke(Ui.dp(1.6f), 0xDD5EEAD4);
+        GradientDrawable lg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{(Theme.P.accent & 0xFFFFFF) | 0x99000000, (Theme.P.btn[1] & 0xFFFFFF) | 0x55000000});
+        lg.setCornerRadius(Ui.dp(26)); lg.setStroke(Ui.dp(1.6f), (Theme.P.accent & 0xFFFFFF) | 0xDD000000);
         GradientDrawable lglow = new GradientDrawable();
-        lglow.setCornerRadius(Ui.dp(30)); lglow.setStroke(Ui.dp(4), 0x335EEAD4);
+        lglow.setCornerRadius(Ui.dp(30)); lglow.setStroke(Ui.dp(4), (Theme.P.accent & 0xFFFFFF) | 0x33000000);
         android.graphics.drawable.LayerDrawable lld = new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{lglow, lg});
         lld.setLayerInset(1, Ui.dp(3), Ui.dp(3), Ui.dp(3), Ui.dp(3));
         lens.setBackground(lld);
@@ -357,7 +357,7 @@ public class MainActivity extends Activity {
             item.setOrientation(LinearLayout.VERTICAL);
             item.setGravity(Gravity.CENTER);
             FrameLayout iconBox = new FrameLayout(this);
-            IconView icon = new IconView(this, ICONS[i], NAV_IDLE);
+            IconView icon = new IconView(this, ICONS[i], navIdle());
             iconBox.addView(icon, new FrameLayout.LayoutParams(Ui.dp(26), Ui.dp(26), Gravity.CENTER));
             if ("chat".equals(key)) {
                 chatBadge = Ui.text(this, "", 9, Color.WHITE, true);
@@ -370,7 +370,7 @@ public class MainActivity extends Activity {
                 iconBox.addView(chatBadge, bp);
             }
             item.addView(iconBox, new LinearLayout.LayoutParams(Ui.dp(46), Ui.dp(28)));
-            TextView label = Ui.text(this, LABELS[i], 11, NAV_IDLE, false);
+            TextView label = Ui.text(this, LABELS[i], 11, navIdle(), false);
             label.setGravity(Gravity.CENTER);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
             lp.topMargin = Ui.dp(3);
@@ -389,8 +389,8 @@ public class MainActivity extends Activity {
         final View pulse = new View(this);
         GradientDrawable pd = new GradientDrawable();
         pd.setShape(GradientDrawable.OVAL);
-        pd.setColor(0x2214B8A6);
-        pd.setStroke(Ui.dp(2), 0xAA5EEAD4);
+        pd.setColor((Theme.P.accent & 0xFFFFFF) | 0x22000000);
+        pd.setStroke(Ui.dp(2), (Theme.P.accent & 0xFFFFFF) | 0xAA000000);
         pulse.setBackground(pd);
         wrap.addView(pulse, new FrameLayout.LayoutParams(Ui.dp(76), Ui.dp(76), Gravity.TOP | Gravity.CENTER_HORIZONTAL));
         android.animation.ObjectAnimator ps = android.animation.ObjectAnimator.ofFloat(pulse, View.SCALE_X, 1f, 1.45f);
@@ -412,8 +412,8 @@ public class MainActivity extends Activity {
         g.setShape(GradientDrawable.OVAL);
         g.setGradientType(GradientDrawable.RADIAL_GRADIENT);
         g.setGradientRadius(Ui.dp(40));
-        g.setColors(new int[]{0xFF99F6E4, 0xFF14B8A6, 0xFF0F766E});
-        g.setStroke(Ui.dp(2), 0xFFCCFBF1);
+        g.setColors(new int[]{Theme.P.light, Theme.P.accent, Theme.P.deep});
+        g.setStroke(Ui.dp(2), Theme.P.light);
         button.setBackground(g);
         IconView spark = new IconView(this, IconView.SPARKLE, Color.WHITE);
         button.addView(spark, new FrameLayout.LayoutParams(Ui.dp(34), Ui.dp(34), Gravity.CENTER));
@@ -433,8 +433,8 @@ public class MainActivity extends Activity {
             if (icon == null || label == null) continue;
             boolean sel = key.equals(tab);
             int type = ICONS[java.util.Arrays.asList(KEYS).indexOf(key)];
-            icon.set(type, sel ? NAV_ACTIVE : NAV_IDLE, sel);
-            label.setTextColor(sel ? Color.WHITE : NAV_IDLE);
+            icon.set(type, sel ? NAV_ACTIVE : navIdle(), sel);
+            label.setTextColor(sel ? Color.WHITE : navIdle());
             View itemView = (View) label.getParent();
             if (sel) {
                 itemView.setBackground(null);
@@ -635,7 +635,7 @@ public class MainActivity extends Activity {
 
         FrameLayout logo = new FrameLayout(this);
         FrameLayout disc = new FrameLayout(this);
-        disc.setBackground(Ui.grad(new int[]{0xFF14B8A6, 0xFF0F766E, 0xFF064E4B}, GradientDrawable.Orientation.TL_BR, 40, 2, 0xFFCCFBF1));
+        disc.setBackground(Ui.grad(new int[]{Theme.P.accent, Theme.P.deep, Theme.P.bgBot}, GradientDrawable.Orientation.TL_BR, 40, 2, Theme.P.light));
         disc.setElevation(Ui.dp(10));
         disc.addView(new CrownMarkView(this), new FrameLayout.LayoutParams(Ui.dp(46), Ui.dp(38), Gravity.CENTER));
         logo.addView(disc, new FrameLayout.LayoutParams(Ui.dp(84), Ui.dp(84), Gravity.CENTER));
@@ -647,7 +647,7 @@ public class MainActivity extends Activity {
         TextView brand = Ui.text(this, "NEXASTREAM", 36, Color.WHITE, true);
         brand.setTypeface(Typeface.create("sans-serif-black", Typeface.ITALIC));
         brand.setLetterSpacing(0.06f);
-        Shimmer.text(brand, 200, 0xFFFFFFFF, 0xFF99F6E4, 0xFF67E8F9, 0xFFFFD98A);
+        Shimmer.text(brand, 200, Theme.P.shimmer);
         brand.setAlpha(0f); brand.setTranslationY(Ui.dp(18));
         brand.animate().alpha(1f).translationY(0f).setStartDelay(300).setDuration(700).start();
         box.addView(brand);
@@ -660,7 +660,7 @@ public class MainActivity extends Activity {
         FrameLayout track = new FrameLayout(this);
         track.setBackground(Ui.round(0x2AFFFFFF, 4, 0, 0));
         final View fill = new View(this);
-        fill.setBackground(Ui.grad(new int[]{0xFF10B981, 0xFF06B6D4, 0xFFFFC857},
+        fill.setBackground(Ui.grad(new int[]{Theme.P.btn[0], Theme.P.btn[1], Theme.P.gold},
                 GradientDrawable.Orientation.LEFT_RIGHT, 4, 0, 0));
         final int trackW = Ui.dp(190);
         track.addView(fill, new FrameLayout.LayoutParams(Ui.dp(80), -1));
