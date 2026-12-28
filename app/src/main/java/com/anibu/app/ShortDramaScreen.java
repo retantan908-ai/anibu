@@ -496,13 +496,9 @@ final class ShortDramaDetailScreen extends Screen {
         });
     }
 
-    /** Fetch the provider's real episode catalogue instead of synthesizing episode numbers. */
+    /** PineDrama detail includes episode_count; resolve each selected episode on demand. */
     private void loadPineDramaEpisodes(LinearLayout body, String dramaId, JSONObject detail) {
         body.addView(Ui.text(act, "Daftar Episode", 16, Color.WHITE, true));
-        TextView loading = Rows.note(act, "Memuat daftar episode PineDrama…");
-        body.addView(loading);
-        // Sansekai PineDrama exposes the episode list through detail metadata;
-        // playback is resolved per episode using /api/pinedrama/episode?id=&ep=&lang=.
         int count = findPineEpisodeCount(detail, 0);
         if (count <= 0) count = findPineEpisodeCount(item, 0);
         if (count <= 0) {
@@ -516,31 +512,6 @@ final class ShortDramaDetailScreen extends Screen {
             row.setOnClickListener(v -> playPineDramaEpisode(dramaId, episodeNo));
             body.addView(row);
         }
-        return;
-        /* no separate /episodes route exists on this Sansekai API */
-        ApiClient.shared().getExternal(API, path, 5 * 60 * 1000L, (json, error) -> {
-            if (body.getParent() == null) return;
-            body.removeView(loading);
-            if (error != null || json == null) {
-                body.addView(Rows.note(act, "Daftar episode gagal dimuat: " + (error == null ? "respons kosong" : error.getMessage())));
-                return;
-            }
-            ArrayList<JSONObject> episodes = new ArrayList<>();
-            collectPineEpisodeNodes(json, episodes, new HashSet<String>(), 0);
-            if (episodes.isEmpty()) {
-                body.addView(Rows.note(act, "API PineDrama tidak mengembalikan daftar episode yang dikenali."));
-                return;
-            }
-            for (int i = 0; i < episodes.size(); i++) {
-                JSONObject ep = episodes.get(i);
-                final int episodeNo = pineEpisodeNumber(ep, i + 1);
-                String label = Anime.str(ep, "title", "name", "episode_name", "episodeName", "label");
-                if (label.isEmpty()) label = "Episode " + episodeNo;
-                TextView row = Rows.softButton(act, label, null);
-                row.setOnClickListener(v -> playPineDramaEpisode(dramaId, episodeNo));
-                body.addView(row);
-            }
-        });
     }
 
     private static void collectPineEpisodeNodes(Object node, ArrayList<JSONObject> out, HashSet<String> seen, int depth) {
