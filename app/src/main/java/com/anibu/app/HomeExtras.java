@@ -47,6 +47,7 @@ final class HomeExtras {
         latest();
         popularComics();
         popularFilms();
+        popularDramas();
     }
 
     // ------------------------------------------------------------- helpers
@@ -325,6 +326,43 @@ final class HomeExtras {
             }
             if (items.isEmpty()) return;
             box.addView(sectionHead("Film Populer", "Pilihan untuk ditonton", () -> act.push(new FilmScreen(act))));
+            Rows.gap(box, 10);
+            posterRow(box, items);
+            Rows.gap(box, 14);
+        });
+    }
+
+
+    private static void dramaNodes(Object n, ArrayList<org.json.JSONObject> out, int depth) {
+        if (n == null || depth > 6 || out.size() >= 12) return;
+        if (n instanceof org.json.JSONArray) { org.json.JSONArray a = (org.json.JSONArray) n; for (int i = 0; i < a.length(); i++) dramaNodes(a.opt(i), out, depth + 1); return; }
+        if (!(n instanceof org.json.JSONObject)) return;
+        org.json.JSONObject o = (org.json.JSONObject) n;
+        String id = Anime.str(o, "bookId", "book_id"), title = Anime.str(o, "bookName", "title", "name");
+        if (!id.isEmpty() && !title.isEmpty()) { out.add(o); return; }
+        for (String k : new String[]{"data", "list", "items", "results", "records"}) dramaNodes(o.opt(k), out, depth + 1);
+    }
+
+    /** Metadata only (title + poster) of the DramaBox trending feed; opens the normal drama detail page. */
+    private void popularDramas() {
+        final LinearLayout box = new LinearLayout(act);
+        box.setOrientation(LinearLayout.VERTICAL);
+        host.addView(box);
+        ApiClient.shared().getExternal("https://api.sansekai.my.id", "/dramabox/trending", 30 * 60 * 1000L, (json, err) -> {
+            if (json == null) return;
+            ArrayList<org.json.JSONObject> nodes = new ArrayList<>();
+            dramaNodes(json, nodes, 0);
+            if (nodes.isEmpty()) return;
+            ArrayList<Object[]> items = new ArrayList<>();
+            for (final org.json.JSONObject o : nodes) {
+                final String id = Anime.str(o, "bookId", "book_id"), title = Anime.str(o, "bookName", "title", "name");
+                String cover = Anime.str(o, "cover", "coverUrl", "cover_url", "bookCover", "poster", "image");
+                org.json.JSONObject copy;
+                try { copy = new org.json.JSONObject(o.toString()); copy.put("_source", "box"); copy.put("_id", id); copy.put("_title", title); } catch (Exception e) { continue; }
+                final org.json.JSONObject item = copy;
+                items.add(new Object[]{title, cover, (Runnable) () -> act.push(new ShortDramaDetailScreen(act, item))});
+            }
+            box.addView(sectionHead("Drama Populer", "Sedang ramai dibicarakan", () -> act.push(new ShortDramaScreen(act))));
             Rows.gap(box, 10);
             posterRow(box, items);
             Rows.gap(box, 14);
