@@ -496,22 +496,69 @@ final class ShortDramaDetailScreen extends Screen {
         });
     }
 
-    /** Load PineDrama's real episode count from all known response/card fields. */
+    /** Fetch the provider's real episode catalogue instead of synthesizing episode numbers. */
     private void loadPineDramaEpisodes(LinearLayout body, String dramaId, JSONObject detail) {
         body.addView(Ui.text(act, "Daftar Episode", 16, Color.WHITE, true));
-        int count = findPineEpisodeCount(detail, 0);
-        if (count <= 0) count = findPineEpisodeCount(item, 0);
-        if (count <= 0) {
-            body.addView(Rows.note(act, "Jumlah episode tidak ditemukan pada respons PineDrama. Detail berhasil dimuat, tetapi endpoint detail tidak menyertakan daftar episode."));
+        TextView loading = Rows.note(act, "Memuat daftar episode PineDrama…");
+        body.addView(loading);
+        String path = "/api/pinedrama/episodes/" + Uri.encode(dramaId);
+        ApiClient.shared().getExternal(API, path, 5 * 60 * 1000L, (json, error) -> {
+            if (body.getParent() == null) return;
+            body.removeView(loading);
+            if (error != null || json == null) {
+                body.addView(Rows.note(act, "Daftar episode gagal dimuat: " + (error == null ? "respons kosong" : error.getMessage())));
+                return;
+            }
+            ArrayList<JSONObject> episodes = new ArrayList<>();
+            collectPineEpisodeNodes(json, episodes, new HashSet<String>(), 0);
+            if (episodes.isEmpty()) {
+                body.addView(Rows.note(act, "API PineDrama tidak mengembalikan daftar episode yang dikenali."));
+                return;
+            }
+            for (int i = 0; i < episodes.size(); i++) {
+                JSONObject ep = episodes.get(i);
+                final int episodeNo = pineEpisodeNumber(ep, i + 1);
+                String label = Anime.str(ep, "title", "name", "episode_name", "episodeName", "label");
+                if (label.isEmpty()) label = "Episode " + episodeNo;
+                TextView row = Rows.softButton(act, label, null);
+                row.setOnClickListener(v -> playPineDramaEpisode(dramaId, episodeNo));
+                body.addView(row);
+            }
+        });
+    }
+
+    private static void collectPineEpisodeNodes(Object node, ArrayList<JSONObject> out, HashSet<String> seen, int depth) {
+        if (node == null || depth > 8) return;
+        if (node instanceof JSONArray) {
+            JSONArray a = (JSONArray) node;
+            for (int i = 0; i < a.length(); i++) collectPineEpisodeNodes(a.opt(i), out, seen, depth + 1);
             return;
         }
-        final int total = Math.min(count, 300);
-        for (int ep = 1; ep <= total; ep++) {
-            final int episodeNo = ep;
-            TextView row = Rows.softButton(act, "Episode " + ep, null);
-            row.setOnClickListener(v -> playPineDramaEpisode(dramaId, episodeNo));
-            body.addView(row);
+        if (!(node instanceof JSONObject)) return;
+        JSONObject o = (JSONObject) node;
+        String id = Anime.str(o, "episode_id", "episodeId", "video_id", "videoId", "id");
+        String name = Anime.str(o, "title", "name", "episode_name", "episodeName", "label");
+        if (!id.isEmpty() || !name.isEmpty() || o.has("episode_no") || o.has("episodeNumber")) {
+            String key = id.isEmpty() ? o.toString() : id;
+            if (seen.add(key)) out.add(o);
+            return;
         }
+        java.util.Iterator<String> it = o.keys();
+        while (it.hasNext()) {
+            Object child = o.opt(it.next());
+            if (child instanceof JSONObject || child instanceof JSONArray)
+                collectPineEpisodeNodes(child, out, seen, depth + 1);
+        }
+    }
+
+    private static int pineEpisodeNumber(JSONObject ep, int fallback) {
+        String[] keys = {"episode", "episode_no", "episodeNo", "episode_number", "episodeNumber", "number", "index", "sort"};
+        for (String key : keys) {
+            Object v = ep.opt(key);
+            if (v instanceof Number) return Math.max(1, ((Number) v).intValue());
+            if (v instanceof String) try { return Math.max(1, Integer.parseInt((String) v)); } catch (Exception ignored) { }
+        }
+        return fallback;
     }
 
     private static int findPineEpisodeCount(Object node, int depth) {
@@ -556,8 +603,7 @@ final class ShortDramaDetailScreen extends Screen {
 
     private void playPineDramaEpisode(String dramaId, int episodeNo) {
         Ui.toast(act, "Mengambil video episode " + episodeNo + "…");
-        String path = "/api/pinedrama/episode?id=" + Uri.encode(dramaId)
-                + "&ep=" + episodeNo + "&lang=id";
+        String path = "/api/pinedrama/episode/" + Uri.encode(dramaId) + "/" + episodeNo;
         ApiClient.shared().getExternal(API, path, 0, (json, error) -> {
             if (error != null || json == null) {
                 Ui.toast(act, "Video episode gagal diambil: " + (error == null ? "respons kosong" : error.getMessage()));
