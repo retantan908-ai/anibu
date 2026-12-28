@@ -350,7 +350,7 @@ final class ShortDramaDetailScreen extends Screen {
         page.addView(body);
         body.addView(Rows.note(act, "Mengambil detail " + (src.equals("pine") ? "PineDrama" : "DramaBox") + "…"));
         String path = src.equals("pine")
-                ? "/api/pinedrama/detail?collection_id=" + Uri.encode(id) + "&lang=id"
+                ? "/api/pinedrama/detail?id=" + Uri.encode(id) + "&lang=id"
                 : "/dramabox/details?bookId=" + Uri.encode(id);
         ApiClient.shared().getExternal(API, path, 6 * 60 * 60 * 1000L, (json, error) -> {
             body.removeAllViews();
@@ -501,7 +501,23 @@ final class ShortDramaDetailScreen extends Screen {
         body.addView(Ui.text(act, "Daftar Episode", 16, Color.WHITE, true));
         TextView loading = Rows.note(act, "Memuat daftar episode PineDrama…");
         body.addView(loading);
-        String path = "/api/pinedrama/episodes/" + Uri.encode(dramaId);
+        // Sansekai PineDrama exposes the episode list through detail metadata;
+        // playback is resolved per episode using /api/pinedrama/episode?id=&ep=&lang=.
+        int count = findPineEpisodeCount(detail, 0);
+        if (count <= 0) count = findPineEpisodeCount(item, 0);
+        if (count <= 0) {
+            body.addView(Rows.note(act, "Jumlah episode tidak tersedia pada respons detail PineDrama."));
+            return;
+        }
+        final int total = Math.min(count, 300);
+        for (int ep = 1; ep <= total; ep++) {
+            final int episodeNo = ep;
+            TextView row = Rows.softButton(act, "Episode " + ep, null);
+            row.setOnClickListener(v -> playPineDramaEpisode(dramaId, episodeNo));
+            body.addView(row);
+        }
+        return;
+        /* no separate /episodes route exists on this Sansekai API */
         ApiClient.shared().getExternal(API, path, 5 * 60 * 1000L, (json, error) -> {
             if (body.getParent() == null) return;
             body.removeView(loading);
@@ -603,7 +619,8 @@ final class ShortDramaDetailScreen extends Screen {
 
     private void playPineDramaEpisode(String dramaId, int episodeNo) {
         Ui.toast(act, "Mengambil video episode " + episodeNo + "…");
-        String path = "/api/pinedrama/episode/" + Uri.encode(dramaId) + "/" + episodeNo;
+        String path = "/api/pinedrama/episode?id=" + Uri.encode(dramaId)
+                + "&ep=" + episodeNo + "&lang=id";
         ApiClient.shared().getExternal(API, path, 0, (json, error) -> {
             if (error != null || json == null) {
                 Ui.toast(act, "Video episode gagal diambil: " + (error == null ? "respons kosong" : error.getMessage()));
