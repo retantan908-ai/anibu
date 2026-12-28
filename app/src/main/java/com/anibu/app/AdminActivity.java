@@ -64,7 +64,7 @@ public class AdminActivity extends Activity {
         sv.setVerticalScrollBarEnabled(false);
         body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding(Ui.dp(16), Ui.dp(4), Ui.dp(16), Ui.dp(24));
+        body.setPadding(Ui.dp(16), Ui.dp(4), Ui.dp(16), Ui.dp(40));
         sv.addView(body);
         column.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
         gate();
