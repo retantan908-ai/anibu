@@ -100,7 +100,7 @@ public class MainActivity extends Activity {
         rootFrame.addView(column, new FrameLayout.LayoutParams(-1, -1));
         stage = new FrameLayout(this);
         stage.setClipToPadding(false);
-        stage.setPadding(0, 0, 0, Ui.dp(92));
+        stage.setPadding(0, 0, 0, Ui.dp(116));
         column.addView(stage, new LinearLayout.LayoutParams(-1, 0, 1));
         buildNav();
 
@@ -117,7 +117,7 @@ public class MainActivity extends Activity {
         Ui.applyInsets(column, 0, 0, 0, 0, new Ui.InsetsCallback() {
             @Override public void onInsets(int l, int t, int r, int b) {
                 insetTop = t; insetBottom = b;
-                if (stage != null) stage.setPadding(0, 0, 0, Ui.dp(92));
+                if (stage != null) stage.setPadding(0, 0, 0, Ui.dp(116));
                 if (navWrap != null) {
                     FrameLayout.LayoutParams navLp = (FrameLayout.LayoutParams) navWrap.getLayoutParams();
                     navLp.bottomMargin = b;
@@ -337,8 +337,6 @@ public class MainActivity extends Activity {
         FrameLayout.LayoutParams navWrapLp = new FrameLayout.LayoutParams(-1, Ui.dp(92), Gravity.BOTTOM);
         navWrapLp.bottomMargin = insetBottom;
         rootFrame.addView(wrap, navWrapLp);
-        // Keep the original tabs and actions available, but hide the bottom navigation bar.
-        navWrap.setVisibility(View.GONE);
 
         pillBox = new FrameLayout(this);
         pillBox.setBackground(Ui.glass(33, false));
