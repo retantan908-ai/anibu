@@ -107,6 +107,22 @@ public class PlayerActivity extends Activity {
 
         buildUi();
         applyLayout();
+        String directUrl = in.getStringExtra("direct_stream_url");
+        if (directUrl != null && (directUrl.startsWith("https://") || directUrl.startsWith("http://"))) {
+            animeTitle = in.getStringExtra("direct_stream_title") == null ? "PineDrama" : in.getStringExtra("direct_stream_title");
+            animeSlug = in.getStringExtra("direct_stream_slug") == null ? "pinedrama" : in.getStringExtra("direct_stream_slug");
+            animePoster = in.getStringExtra("direct_stream_poster") == null ? "" : in.getStringExtra("direct_stream_poster");
+            slugs = new String[]{animeSlug};
+            titles = new String[]{animeTitle};
+            heading.setText(animeTitle);
+            links.clear();
+            links.add(new String[]{"PineDrama", directUrl});
+            renderServers();
+            renderEpisodes();
+            setStatus("Menyiapkan pemutar NexaStream…");
+            playSource(0);
+            return;
+        }
         if (slugs.length == 0) { setStatus("Episode tidak ditemukan."); return; }
         loadEpisode(index);
     }
