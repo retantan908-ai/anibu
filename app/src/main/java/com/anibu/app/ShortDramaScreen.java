@@ -392,13 +392,13 @@ final class ShortDramaDetailScreen extends Screen {
     }
 
     private void loadDramaBoxEpisodes(LinearLayout body, String source, String bookId) {
-        if (!"box".equals(source)) {
-            body.addView(Rows.note(act, "Daftar episode PineDrama tetap menggunakan sumber PineDrama."));
+        if ("pine".equals(source)) {
+            loadPineDramaEpisodes(body, bookId);
             return;
         }
         String key = DramaApiKeyStore.get(act, "sansekai_drama", "dramabox_apikey");
         if (key.isEmpty()) {
-            body.addView(Rows.note(act, "Masukkan API key Sansekai satu kali untuk mengambil daftar episode. Gunakan API key baru karena key sebelumnya pernah terekspos."));
+            body.addView(Rows.note(act, "Masukkan API key Sansekai satu kali untuk mengambil daftar episode."));
             body.addView(Rows.button(act, "Atur API key", () -> promptDramaBoxKey(body, bookId)));
             return;
         }
@@ -416,7 +416,7 @@ final class ShortDramaDetailScreen extends Screen {
             ArrayList<JSONObject> episodes = new ArrayList<>();
             collectEpisodeNodes(json, episodes, new HashSet<String>(), 0);
             if (episodes.isEmpty()) {
-                body.addView(Rows.note(act, "Respons episode diterima, tetapi format daftar episode belum dikenali."));
+                body.addView(Rows.note(act, "Format daftar episode belum dikenali."));
                 return;
             }
             for (int i = 0; i < episodes.size(); i++) {
@@ -426,15 +426,9 @@ final class ShortDramaDetailScreen extends Screen {
                 boolean locked = ep.optBoolean("isCharge", ep.optBoolean("chargeChapter", false));
                 TextView row = Rows.softButton(act, name + (locked ? "  ·  Terkunci" : ""), null);
                 row.setOnClickListener(v -> {
-                    if (locked) {
-                        Ui.toast(act, "Episode ini memerlukan akses resmi.");
-                        return;
-                    }
+                    if (locked) { Ui.toast(act, "Episode ini memerlukan akses resmi."); return; }
                     String encryptedUrl = findDramaBoxStreamUrl(ep);
-                    if (encryptedUrl.isEmpty()) {
-                        Ui.toast(act, "URL video tidak ditemukan pada data episode.");
-                        return;
-                    }
+                    if (encryptedUrl.isEmpty()) { Ui.toast(act, "URL video tidak ditemukan."); return; }
                     decryptAndOpenDramaBoxVideo(encryptedUrl);
                 });
                 body.addView(row);
@@ -442,64 +436,76 @@ final class ShortDramaDetailScreen extends Screen {
         });
     }
 
-    /** Find the encrypted stream URL supplied by the DramaBox episode response. */
-    private static String findDramaBoxStreamUrl(Object node) {
+    /** PineDrama episode API returns the resolved stream URL for a selected episode. */
+    private void loadPineDramaEpisodes(LinearLayout body, String dramaId) {
+        body.addView(Ui.text(act, "Daftar Episode", 16, Color.WHITE, true));
+        String countText = Anime.str(item, "episodeCount", "episode_count", "totalEpisode", "total_episode");
+        int count = 0;
+        try { count = Integer.parseInt(countText); } catch (Exception ignored) { }
+        if (count <= 0) {
+            body.addView(Rows.note(act, "Jumlah episode belum tersedia dari data detail PineDrama."));
+            return;
+        }
+        final int total = Math.min(count, 300);
+        for (int ep = 1; ep <= total; ep++) {
+            final int episodeNo = ep;
+            TextView row = Rows.softButton(act, "Episode " + ep, null);
+            row.setOnClickListener(v -> playPineDramaEpisode(dramaId, episodeNo));
+            body.addView(row);
+        }
+    }
+
+    private void playPineDramaEpisode(String dramaId, int episodeNo) {
+        Ui.toast(act, "Mengambil video episode " + episodeNo + "…");
+        String path = "/api/pinedrama/episode?id=" + Uri.encode(dramaId)
+                + "&ep=" + episodeNo + "&lang=id";
+        ApiClient.shared().getExternal(API, path, 0, (json, error) -> {
+            if (error != null || json == null) {
+                Ui.toast(act, "Video episode gagal diambil: " + (error == null ? "respons kosong" : error.getMessage()));
+                return;
+            }
+            String videoUrl = findPineDramaVideoUrl(json);
+            if (videoUrl.isEmpty()) {
+                Ui.toast(act, "Respons PineDrama belum berisi URL video yang dikenali.");
+                return;
+            }
+            Intent in = new Intent(act, PlayerActivity.class);
+            in.putExtra("direct_stream_url", videoUrl);
+            in.putExtra("direct_stream_title", item.optString("_title") + " • Episode " + episodeNo);
+            in.putExtra("direct_stream_slug", "pinedrama-" + dramaId + "-" + episodeNo);
+            in.putExtra("direct_stream_poster", Anime.str(item, "cover", "coverUrl", "poster", "image"));
+            act.startActivity(in);
+        });
+    }
+
+    private static String findPineDramaVideoUrl(Object node) {
         if (node instanceof JSONObject) {
             JSONObject o = (JSONObject) node;
-            String[] preferred = {"videoPath", "url", "playUrl", "videoUrl", "src", "link"};
-            for (String key : preferred) {
-                Object value = o.opt(key);
+            String[] keys = {"videoUrl", "video_url", "videoPath", "playUrl", "play_url", "url", "src", "mp4", "m3u8", "file"};
+            for (String k : keys) {
+                Object value = o.opt(k);
                 if (value instanceof String) {
                     String s = ((String) value).trim();
-                    if (s.startsWith("http://") || s.startsWith("https://")) return s;
-                } else if (value instanceof JSONObject || value instanceof JSONArray) {
-                    String found = findDramaBoxStreamUrl(value);
-                    if (!found.isEmpty()) return found;
+                    if (s.startsWith("https://") || s.startsWith("http://") || s.startsWith("//"))
+                        return s.startsWith("//") ? "https:" + s : s;
                 }
             }
-            String[] containers = {"videoPathList", "videoList", "playInfo", "data", "list"};
-            for (String key : containers) {
-                Object value = o.opt(key);
+            String[] containers = {"data", "result", "video", "stream", "playInfo", "episode"};
+            for (String k : containers) {
+                Object value = o.opt(k);
                 if (value instanceof JSONObject || value instanceof JSONArray) {
-                    String found = findDramaBoxStreamUrl(value);
+                    String found = findPineDramaVideoUrl(value);
                     if (!found.isEmpty()) return found;
                 }
             }
         } else if (node instanceof JSONArray) {
             JSONArray a = (JSONArray) node;
             for (int i = 0; i < a.length(); i++) {
-                String found = findDramaBoxStreamUrl(a.opt(i));
+                String found = findPineDramaVideoUrl(a.opt(i));
                 if (!found.isEmpty()) return found;
             }
-        } else if (node instanceof String) {
-            String s = ((String) node).trim();
-            if (s.startsWith("http://") || s.startsWith("https://")) return s;
         }
         return "";
-    }
-
-    /** Decrypt an unlocked episode's encrypted stream URL using the documented DramaBox API. */
-    private void decryptAndOpenDramaBoxVideo(String encryptedUrl) {
-        String path = "/dramabox/decrypt?url=" + Uri.encode(encryptedUrl);
-        Ui.toast(act, "Memproses link video…");
-        ApiClient.shared().getExternal("https://dramabox.sansekai.my.id/api", path, 0, (json, error) -> {
-            if (error != null || json == null) {
-                Ui.toast(act, "Gagal decrypt URL video: " + (error == null ? "respons kosong" : error.getMessage()));
-                return;
-            }
-            String videoUrl = findDramaBoxStreamUrl(json);
-            if (videoUrl.isEmpty()) {
-                Ui.toast(act, "API decrypt merespons, tetapi URL video tidak ditemukan.");
-                return;
-            }
-            try {
-                Intent intent = new Intent(Intent.ACTION_VIEW);
-                intent.setDataAndType(Uri.parse(videoUrl), "video/*");
-                act.startActivity(intent);
-            } catch (Exception e) {
-                Ui.toast(act, "Tidak ada aplikasi pemutar video yang dapat membuka link ini.");
-            }
-        });
     }
 
     private void promptDramaBoxKey(LinearLayout body, String bookId) {
