@@ -426,10 +426,79 @@ final class ShortDramaDetailScreen extends Screen {
                 if (name.isEmpty()) name = "Episode " + (ep.optInt("chapterIndex", i + 1));
                 boolean locked = ep.optBoolean("isCharge", ep.optBoolean("chargeChapter", false));
                 TextView row = Rows.softButton(act, name + (locked ? "  ·  Terkunci" : ""), null);
-                row.setOnClickListener(v -> Ui.toast(act, locked
-                        ? "Episode ini memerlukan akses resmi."
-                        : "Daftar episode sudah tersedia. Parameter pemutar perlu dicocokkan dengan dokumentasi decrypt-url-video."));
+                row.setOnClickListener(v -> {
+                    if (locked) {
+                        Ui.toast(act, "Episode ini memerlukan akses resmi.");
+                        return;
+                    }
+                    String encryptedUrl = findDramaBoxStreamUrl(ep);
+                    if (encryptedUrl.isEmpty()) {
+                        Ui.toast(act, "URL video tidak ditemukan pada data episode.");
+                        return;
+                    }
+                    decryptAndOpenDramaBoxVideo(encryptedUrl);
+                });
                 body.addView(row);
+            }
+        });
+    }
+
+    /** Find the encrypted stream URL supplied by the DramaBox episode response. */
+    private static String findDramaBoxStreamUrl(Object node) {
+        if (node instanceof JSONObject) {
+            JSONObject o = (JSONObject) node;
+            String[] preferred = {"videoPath", "url", "playUrl", "videoUrl", "src", "link"};
+            for (String key : preferred) {
+                Object value = o.opt(key);
+                if (value instanceof String) {
+                    String s = ((String) value).trim();
+                    if (s.startsWith("http://") || s.startsWith("https://")) return s;
+                } else if (value instanceof JSONObject || value instanceof JSONArray) {
+                    String found = findDramaBoxStreamUrl(value);
+                    if (!found.isEmpty()) return found;
+                }
+            }
+            String[] containers = {"videoPathList", "videoList", "playInfo", "data", "list"};
+            for (String key : containers) {
+                Object value = o.opt(key);
+                if (value instanceof JSONObject || value instanceof JSONArray) {
+                    String found = findDramaBoxStreamUrl(value);
+                    if (!found.isEmpty()) return found;
+                }
+            }
+        } else if (node instanceof JSONArray) {
+            JSONArray a = (JSONArray) node;
+            for (int i = 0; i < a.length(); i++) {
+                String found = findDramaBoxStreamUrl(a.opt(i));
+                if (!found.isEmpty()) return found;
+            }
+        } else if (node instanceof String) {
+            String s = ((String) node).trim();
+            if (s.startsWith("http://") || s.startsWith("https://")) return s;
+        }
+        return "";
+    }
+
+    /** Decrypt an unlocked episode's encrypted stream URL using the documented DramaBox API. */
+    private void decryptAndOpenDramaBoxVideo(String encryptedUrl) {
+        String path = "/dramabox/decrypt?url=" + Uri.encode(encryptedUrl);
+        Ui.toast(act, "Memproses link video…");
+        ApiClient.shared().getExternal("https://dramabox.sansekai.my.id/api", path, 0, (json, error) -> {
+            if (error != null || json == null) {
+                Ui.toast(act, "Gagal decrypt URL video: " + (error == null ? "respons kosong" : error.getMessage()));
+                return;
+            }
+            String videoUrl = findDramaBoxStreamUrl(json);
+            if (videoUrl.isEmpty()) {
+                Ui.toast(act, "API decrypt merespons, tetapi URL video tidak ditemukan.");
+                return;
+            }
+            try {
+                Intent intent = new Intent(Intent.ACTION_VIEW);
+                intent.setDataAndType(Uri.parse(videoUrl), "video/*");
+                act.startActivity(intent);
+            } catch (Exception e) {
+                Ui.toast(act, "Tidak ada aplikasi pemutar video yang dapat membuka link ini.");
             }
         });
     }
