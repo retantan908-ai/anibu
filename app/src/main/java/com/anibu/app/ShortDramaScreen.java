@@ -496,15 +496,13 @@ final class ShortDramaDetailScreen extends Screen {
         });
     }
 
-    /** PineDrama episode API returns the resolved stream URL for a selected episode. */
+    /** Load PineDrama's real episode count from all known response/card fields. */
     private void loadPineDramaEpisodes(LinearLayout body, String dramaId, JSONObject detail) {
         body.addView(Ui.text(act, "Daftar Episode", 16, Color.WHITE, true));
-        String countText = Anime.str(detail, "episodeCount", "episode_count", "totalEpisode", "total_episode", "totalEpisodes", "episodeTotal", "episode_total", "chapterCount");
-        if (countText.isEmpty()) countText = Anime.str(item, "episodeCount", "episode_count", "totalEpisode", "total_episode", "totalEpisodes", "episodeTotal", "episode_total", "chapterCount");
-        int count = 0;
-        try { count = Integer.parseInt(countText); } catch (Exception ignored) { }
+        int count = findPineEpisodeCount(detail, 0);
+        if (count <= 0) count = findPineEpisodeCount(item, 0);
         if (count <= 0) {
-            body.addView(Rows.note(act, "Jumlah episode belum tersedia dari data detail PineDrama."));
+            body.addView(Rows.note(act, "Jumlah episode tidak ditemukan pada respons PineDrama. Detail berhasil dimuat, tetapi endpoint detail tidak menyertakan daftar episode."));
             return;
         }
         final int total = Math.min(count, 300);
@@ -514,6 +512,46 @@ final class ShortDramaDetailScreen extends Screen {
             row.setOnClickListener(v -> playPineDramaEpisode(dramaId, episodeNo));
             body.addView(row);
         }
+    }
+
+    private static int findPineEpisodeCount(Object node, int depth) {
+        if (node == null || depth > 8) return 0;
+        if (node instanceof JSONObject) {
+            JSONObject o = (JSONObject) node;
+            String[] keys = {"episode_count", "episodeCount", "num_videos", "video_count",
+                    "totalEpisode", "total_episode", "totalEpisodes", "episodeTotal",
+                    "episode_total", "total_episodes", "chapterCount"};
+            for (String key : keys) {
+                Object value = o.opt(key);
+                int n = -1;
+                if (value instanceof Number) n = ((Number) value).intValue();
+                else if (value instanceof String) {
+                    try { n = Integer.parseInt((String) value); } catch (Exception ignored) { }
+                }
+                if (n > 0 && n <= 10000) return n;
+            }
+            String[] arrays = {"episodes", "episodeList", "episode_list", "chapters",
+                    "chapterList", "video_list", "videos"};
+            for (String key : arrays) {
+                JSONArray a = o.optJSONArray(key);
+                if (a != null && a.length() > 0) return a.length();
+            }
+            java.util.Iterator<String> it = o.keys();
+            while (it.hasNext()) {
+                Object child = o.opt(it.next());
+                if (child instanceof JSONObject || child instanceof JSONArray) {
+                    int n = findPineEpisodeCount(child, depth + 1);
+                    if (n > 0) return n;
+                }
+            }
+        } else if (node instanceof JSONArray) {
+            JSONArray a = (JSONArray) node;
+            for (int i = 0; i < a.length(); i++) {
+                int n = findPineEpisodeCount(a.opt(i), depth + 1);
+                if (n > 0) return n;
+            }
+        }
+        return 0;
     }
 
     private void playPineDramaEpisode(String dramaId, int episodeNo) {
