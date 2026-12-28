@@ -45,6 +45,8 @@ final class HomeExtras {
         continueWatching();
         schedule();
         latest();
+        popularComics();
+        popularFilms();
     }
 
     // ------------------------------------------------------------- helpers
@@ -249,6 +251,85 @@ final class HomeExtras {
     }
 
     // -------------------------------------------------------------- latest
+
+
+    /** One horizontal row of poster cards: [title, imageUrl, click]. */
+    private void posterRow(LinearLayout box, java.util.List<Object[]> items) {
+        HorizontalScrollView hs = new HorizontalScrollView(act);
+        hs.setHorizontalScrollBarEnabled(false);
+        LinearLayout row = new LinearLayout(act);
+        for (Object[] it : items) {
+            LinearLayout card = new LinearLayout(act);
+            card.setOrientation(LinearLayout.VERTICAL);
+            ImageView iv = new ImageView(act);
+            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            iv.setBackground(Ui.round(0xFF252525, 14, 0, 0));
+            card.addView(iv, new LinearLayout.LayoutParams(dp(112), dp(158)));
+            Ui.clip(iv, 14);
+            final String url = (String) it[1];
+            if (url != null && !url.isEmpty()) ApiClient.shared().loadImage(url, dp(240), bmp -> { if (bmp != null) iv.setImageBitmap(bmp); });
+            TextView t = Ui.text(act, (String) it[0], 12, Color.WHITE, true);
+            t.setMaxLines(2);
+            t.setEllipsize(TextUtils.TruncateAt.END);
+            t.setPadding(dp(2), dp(6), dp(2), 0);
+            card.addView(t, new LinearLayout.LayoutParams(dp(112), -2));
+            final Runnable go = (Runnable) it[2];
+            card.setOnClickListener(v -> go.run());
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+            lp.rightMargin = dp(12);
+            row.addView(card, lp);
+        }
+        hs.addView(row);
+        box.addView(hs, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    private void popularComics() {
+        final LinearLayout box = new LinearLayout(act);
+        box.setOrientation(LinearLayout.VERTICAL);
+        host.addView(box);
+        String path = "/manga?limit=12&order%5BfollowedCount%5D=desc&includes%5B%5D=cover_art&hasAvailableChapters=true" + MangaApi.RATING;
+        ApiClient.shared().getExternal(MangaApi.base(), path, 30 * 60 * 1000L, (json, err) -> {
+            if (json == null) return;
+            org.json.JSONArray a = json.optJSONArray("data");
+            if (a == null || a.length() == 0) return;
+            ArrayList<Object[]> items = new ArrayList<>();
+            for (int i = 0; i < a.length(); i++) {
+                final org.json.JSONObject m = a.optJSONObject(i);
+                if (m == null || MangaApi.hidden.contains(m.optString("id"))) continue;
+                final String id = m.optString("id"), name = MangaApi.title(m), cover = MangaApi.cover(m), desc = MangaApi.desc(m);
+                items.add(new Object[]{name, cover, (Runnable) () -> act.push(new MangaDetailScreen(act, id, name, cover, desc))});
+            }
+            if (items.isEmpty()) return;
+            box.addView(sectionHead("Komik Populer", "Paling banyak diikuti", () -> act.push(new MangaListScreen(act))));
+            Rows.gap(box, 10);
+            posterRow(box, items);
+            Rows.gap(box, 14);
+        });
+    }
+
+    private void popularFilms() {
+        final LinearLayout box = new LinearLayout(act);
+        box.setOrientation(LinearLayout.VERTICAL);
+        host.addView(box);
+        String[] seeds = {"Marvel", "Disney", "Star Wars", "Batman", "Ghibli", "Harry Potter"};
+        Net.get("/films?q=" + android.net.Uri.encode(seeds[(int) ((System.currentTimeMillis() / 86400000L) % seeds.length)]), (res, err) -> {
+            if (res == null) return;
+            org.json.JSONArray a = res.optJSONArray("items");
+            if (a == null || a.length() == 0) return;
+            ArrayList<Object[]> items = new ArrayList<>();
+            for (int i = 0; i < a.length() && items.size() < 12; i++) {
+                final org.json.JSONObject f = a.optJSONObject(i);
+                if (f == null) continue;
+                final String id = f.optString("id"), title = f.optString("title");
+                items.add(new Object[]{title, f.optString("poster"), (Runnable) () -> act.push(new FilmDetailScreen(act, id, title))});
+            }
+            if (items.isEmpty()) return;
+            box.addView(sectionHead("Film Populer", "Pilihan untuk ditonton", () -> act.push(new FilmScreen(act))));
+            Rows.gap(box, 10);
+            posterRow(box, items);
+            Rows.gap(box, 14);
+        });
+    }
 
     private void latest() {
         ArrayList<Anime> list = new ArrayList<>(Catalog.ongoing);
