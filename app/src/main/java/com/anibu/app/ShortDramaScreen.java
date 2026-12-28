@@ -439,8 +439,8 @@ final class ShortDramaDetailScreen extends Screen {
     /** PineDrama episode API returns the resolved stream URL for a selected episode. */
     private void loadPineDramaEpisodes(LinearLayout body, String dramaId, JSONObject detail) {
         body.addView(Ui.text(act, "Daftar Episode", 16, Color.WHITE, true));
-        String countText = Anime.str(detail, "episodeCount", "episode_count", "totalEpisode", "total_episode");
-        if (countText.isEmpty()) countText = Anime.str(item, "episodeCount", "episode_count", "totalEpisode", "total_episode");
+        String countText = Anime.str(detail, "episodeCount", "episode_count", "totalEpisode", "total_episode", "totalEpisodes", "episodeTotal", "episode_total", "chapterCount");
+        if (countText.isEmpty()) countText = Anime.str(item, "episodeCount", "episode_count", "totalEpisode", "total_episode", "totalEpisodes", "episodeTotal", "episode_total", "chapterCount");
         int count = 0;
         try { count = Integer.parseInt(countText); } catch (Exception ignored) { }
         if (count <= 0) {
