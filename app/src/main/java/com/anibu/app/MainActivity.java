@@ -57,7 +57,7 @@ public class MainActivity extends Activity {
     private static int navIdle() { return Theme.blue ? 0xFF8FB0DD : Theme.P.muted; }
     private static final int NAV_ACTIVE = 0xFFFFFFFF;
 
-    private FrameLayout rootFrame, stage, sheetLayer;
+    private FrameLayout rootFrame, stage, sheetLayer, navWrap;
     private LinearLayout column;
     private View splash;
     private TextView chatBadge;
@@ -113,7 +113,14 @@ public class MainActivity extends Activity {
         buildSplash();
         setContentView(rootFrame);
         Ui.applyInsets(column, 0, 0, 0, 0, new Ui.InsetsCallback() {
-            @Override public void onInsets(int l, int t, int r, int b) { insetTop = t; insetBottom = b; }
+            @Override public void onInsets(int l, int t, int r, int b) {
+                insetTop = t; insetBottom = b;
+                if (navWrap != null) {
+                    FrameLayout.LayoutParams navLp = (FrameLayout.LayoutParams) navWrap.getLayoutParams();
+                    navLp.bottomMargin = b;
+                    navWrap.setLayoutParams(navLp);
+                }
+            }
         });
 
         Catalog.listen(catalogChanged);
@@ -321,9 +328,12 @@ public class MainActivity extends Activity {
     // ------------------------------------------------------------------- nav
 
     private void buildNav() {
-        FrameLayout wrap = new FrameLayout(this);
-        wrap.setClipChildren(false);
-        column.addView(wrap, new LinearLayout.LayoutParams(-1, Ui.dp(92)));
+        navWrap = new FrameLayout(this);
+        navWrap.setClipChildren(false);
+        FrameLayout wrap = navWrap;
+        FrameLayout.LayoutParams navWrapLp = new FrameLayout.LayoutParams(-1, Ui.dp(92), Gravity.BOTTOM);
+        navWrapLp.bottomMargin = insetBottom;
+        rootFrame.addView(wrap, navWrapLp);
 
         pillBox = new FrameLayout(this);
         pillBox.setBackground(Ui.glass(33, false));
