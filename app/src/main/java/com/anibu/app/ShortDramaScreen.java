@@ -350,7 +350,7 @@ final class ShortDramaDetailScreen extends Screen {
         page.addView(body);
         body.addView(Rows.note(act, "Mengambil detail " + (src.equals("pine") ? "PineDrama" : "DramaBox") + "…"));
         String path = src.equals("pine")
-                ? "/api/pinedrama/detail?id=" + Uri.encode(id) + "&lang=id"
+                ? "/api/pinedrama/detail?collection_id=" + Uri.encode(id) + "&lang=id"
                 : "/dramabox/details?bookId=" + Uri.encode(id);
         ApiClient.shared().getExternal(API, path, 6 * 60 * 60 * 1000L, (json, error) -> {
             body.removeAllViews();
