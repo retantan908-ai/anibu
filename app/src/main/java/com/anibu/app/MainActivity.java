@@ -51,9 +51,9 @@ public class MainActivity extends Activity {
         return super.dispatchTouchEvent(ev);
     }
 
-    private static final String[] KEYS = {"home", "more", "chat", "profile"};
-    private static final String[] LABELS = {"Beranda", "", "Chat", "Profil"};
-    private static final int[] ICONS = {IconView.HOME, IconView.SPARKLE, IconView.CHAT, IconView.USER};
+    private static final String[] KEYS = {"home", "explore", "more", "chat", "profile"};
+    private static final String[] LABELS = {"Beranda", "Explore", "", "Chat", "Profil"};
+    private static final int[] ICONS = {IconView.HOME, IconView.COMPASS, IconView.SPARKLE, IconView.CHAT, IconView.USER};
     private static int navIdle() { return Theme.blue ? 0xFF8FB0DD : Theme.P.muted; }
     private static final int NAV_ACTIVE = 0xFFFFFFFF;
 
@@ -337,6 +337,8 @@ public class MainActivity extends Activity {
         FrameLayout.LayoutParams navWrapLp = new FrameLayout.LayoutParams(-1, Ui.dp(92), Gravity.BOTTOM);
         navWrapLp.bottomMargin = insetBottom;
         rootFrame.addView(wrap, navWrapLp);
+        // Keep the original tabs and actions available, but hide the bottom navigation bar.
+        navWrap.setVisibility(View.GONE);
 
         pillBox = new FrameLayout(this);
         pillBox.setBackground(Ui.glass(33, false));
