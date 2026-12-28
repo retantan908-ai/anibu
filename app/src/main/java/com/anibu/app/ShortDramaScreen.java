@@ -386,14 +386,14 @@ final class ShortDramaDetailScreen extends Screen {
             Rows.gap(body, 12);
             ExtraEps.attach(act, body, "drama-" + src + "-" + id, item.optString("_title"), poster);
             body.addView(Rows.note(act, "Detail berhasil dimuat."));
-            loadDramaBoxEpisodes(body, src, id);
+            loadDramaBoxEpisodes(body, src, id, data);
         });
         return sv;
     }
 
-    private void loadDramaBoxEpisodes(LinearLayout body, String source, String bookId) {
+    private void loadDramaBoxEpisodes(LinearLayout body, String source, String bookId, JSONObject detail) {
         if ("pine".equals(source)) {
-            loadPineDramaEpisodes(body, bookId);
+            loadPineDramaEpisodes(body, bookId, detail);
             return;
         }
         String key = DramaApiKeyStore.get(act, "sansekai_drama", "dramabox_apikey");
@@ -437,9 +437,10 @@ final class ShortDramaDetailScreen extends Screen {
     }
 
     /** PineDrama episode API returns the resolved stream URL for a selected episode. */
-    private void loadPineDramaEpisodes(LinearLayout body, String dramaId) {
+    private void loadPineDramaEpisodes(LinearLayout body, String dramaId, JSONObject detail) {
         body.addView(Ui.text(act, "Daftar Episode", 16, Color.WHITE, true));
-        String countText = Anime.str(item, "episodeCount", "episode_count", "totalEpisode", "total_episode");
+        String countText = Anime.str(detail, "episodeCount", "episode_count", "totalEpisode", "total_episode");
+        if (countText.isEmpty()) countText = Anime.str(item, "episodeCount", "episode_count", "totalEpisode", "total_episode");
         int count = 0;
         try { count = Integer.parseInt(countText); } catch (Exception ignored) { }
         if (count <= 0) {
@@ -490,9 +491,9 @@ final class ShortDramaDetailScreen extends Screen {
                         return s.startsWith("//") ? "https:" + s : s;
                 }
             }
-            String[] containers = {"data", "result", "video", "stream", "playInfo", "episode"};
-            for (String k : containers) {
-                Object value = o.opt(k);
+            java.util.Iterator<String> keysIt = o.keys();
+            while (keysIt.hasNext()) {
+                Object value = o.opt(keysIt.next());
                 if (value instanceof JSONObject || value instanceof JSONArray) {
                     String found = findPineDramaVideoUrl(value);
                     if (!found.isEmpty()) return found;
