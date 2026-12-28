@@ -40,6 +40,10 @@ final class HomeExtras {
     private int dp(float v) { return Ui.dp(v); }
 
     void refresh() {
+        // Catalog/session callbacks can refresh these sections while the user is scrolling.
+        // Keep the parent vertical ScrollView at its current offset instead of jumping to top.
+        final android.widget.ScrollView parentScroll = findParentScroll(host);
+        final int oldY = parentScroll == null ? 0 : parentScroll.getScrollY();
         host.removeAllViews();
         tabsAndChips();
         continueWatching();
@@ -48,6 +52,20 @@ final class HomeExtras {
         popularComics();
         popularFilms();
         popularDramas();
+        if (parentScroll != null) {
+            host.post(() -> {
+                parentScroll.post(() -> parentScroll.scrollTo(0, oldY));
+            });
+        }
+    }
+
+    private static android.widget.ScrollView findParentScroll(View view) {
+        android.view.ViewParent p = view.getParent();
+        while (p instanceof View) {
+            if (p instanceof android.widget.ScrollView) return (android.widget.ScrollView) p;
+            p = p.getParent();
+        }
+        return null;
     }
 
     // ------------------------------------------------------------- helpers
