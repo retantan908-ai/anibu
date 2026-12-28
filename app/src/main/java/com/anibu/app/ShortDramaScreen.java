@@ -396,8 +396,7 @@ final class ShortDramaDetailScreen extends Screen {
             body.addView(Rows.note(act, "Daftar episode PineDrama tetap menggunakan sumber PineDrama."));
             return;
         }
-        String key = act.getSharedPreferences("sansekai_drama", android.content.Context.MODE_PRIVATE)
-                .getString("dramabox_apikey", "");
+        String key = DramaApiKeyStore.get(act, "sansekai_drama", "dramabox_apikey");
         if (key.isEmpty()) {
             body.addView(Rows.note(act, "Masukkan API key Sansekai satu kali untuk mengambil daftar episode. Gunakan API key baru karena key sebelumnya pernah terekspos."));
             body.addView(Rows.button(act, "Atur API key", () -> promptDramaBoxKey(body, bookId)));
@@ -516,8 +515,10 @@ final class ShortDramaDetailScreen extends Screen {
                 .setPositiveButton("Simpan", (dialog, which) -> {
                     String value = input.getText().toString().trim();
                     if (value.isEmpty()) return;
-                    act.getSharedPreferences("sansekai_drama", android.content.Context.MODE_PRIVATE)
-                            .edit().putString("dramabox_apikey", value).apply();
+                    if (!DramaApiKeyStore.save(act, "sansekai_drama", "dramabox_apikey", value)) {
+                        Ui.toast(act, "API key gagal dienkripsi dan disimpan.");
+                        return;
+                    }
                     loadDramaBoxEpisodes(body, "box", bookId);
                 }).show();
     }
