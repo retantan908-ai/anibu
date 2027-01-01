@@ -32,8 +32,8 @@ final class RankScreen extends Screen {
         for (int i = 0; i < RankBadge.NAMES.length; i++) {
             LinearLayout row = new LinearLayout(act);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(Ui.dp(6), Ui.dp(6), Ui.dp(10), Ui.dp(6));
-            if (i == cur) row.setBackground(Ui.round(0x44383838, 14, 1, 0x886F6F6F));
+            row.setPadding(Ui.dp(12), Ui.dp(12), Ui.dp(12), Ui.dp(12));
+            if (i == cur) row.setBackground(Ui.round(Ui.PANEL_2, 14, 1, Ui.PURPLE));
             LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-2, -2);
             row.addView(new RankBadge(act, i, 12), bp);
             View sp = new View(act);

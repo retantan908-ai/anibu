@@ -42,7 +42,9 @@ final class ProfileTabs {
             TextView t = Ui.text(act, on ? ICONS[i] + " " + LABELS[i] : ICONS[i], on ? 13 : 18, on ? Color.BLACK : Color.WHITE, true);
             t.setGravity(Gravity.CENTER);
             t.setPadding(Ui.dp(on ? 12 : 10), Ui.dp(8), Ui.dp(on ? 12 : 10), Ui.dp(8));
-            t.setBackground(on ? Ui.round(Color.WHITE, 8, 0, 0) : null);
+            t.setBackground(on ? Ui.primary(14) : null);
+            t.setContentDescription(LABELS[i]);
+            t.setSelected(on);
             t.setOnClickListener(v -> select(act, numId, idx, bar, content));
             bar.addView(t, new LinearLayout.LayoutParams(on ? -2 : 0, -2, on ? 0 : 1));
             if (on) ((LinearLayout.LayoutParams) t.getLayoutParams()).weight = 0;
@@ -84,7 +86,7 @@ final class ProfileTabs {
                 LinearLayout rowv = new LinearLayout(act);
                 rowv.setGravity(Gravity.CENTER_VERTICAL);
                 rowv.setPadding(Ui.dp(10), Ui.dp(10), Ui.dp(12), Ui.dp(10));
-                rowv.setBackground(Ui.glass(6, false));
+                rowv.setBackground(Ui.glass(16, false));
                 android.widget.ImageView img = new android.widget.ImageView(act);
                 img.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
                 img.setBackgroundColor(0xFF222222);
@@ -118,7 +120,7 @@ final class ProfileTabs {
         LinearLayout c = new LinearLayout(act);
         c.setOrientation(LinearLayout.VERTICAL);
         c.setPadding(Ui.dp(14), Ui.dp(10), Ui.dp(14), Ui.dp(10));
-        c.setBackground(Ui.glass(6, false));
+        c.setBackground(Ui.glass(16, false));
         c.addView(Ui.text(act, title, 14, Color.WHITE, true));
         if (!sub.isEmpty()) c.addView(Ui.text(act, sub, 11.5f, Ui.MUTED, false));
         if (click != null) c.setOnClickListener(v -> click.run());

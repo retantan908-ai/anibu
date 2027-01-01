@@ -29,10 +29,12 @@ final class LeaderboardScreen extends Screen {
         metricButton = Ui.text(act, "♥ Donatur  ▾", 13, Color.WHITE, true);
         metricButton.setGravity(Gravity.CENTER);
         metricButton.setPadding(Ui.dp(13), Ui.dp(9), Ui.dp(13), Ui.dp(9));
-        metricButton.setBackground(Ui.glass(22, false));
-        head.addView(metricButton, new LinearLayout.LayoutParams(-2, -2));
+        metricButton.setBackground(Ui.primary(14));
         metricButton.setOnClickListener(v -> chooseMetric());
         root.addView(head);
+        LinearLayout.LayoutParams filter = new LinearLayout.LayoutParams(-1, -2);
+        filter.setMargins(Ui.dp(16), Ui.dp(6), Ui.dp(16), Ui.dp(10));
+        root.addView(metricButton, filter);
         periods = new LinearLayout(act);
         periods.setGravity(Gravity.CENTER);
         periods.setPadding(Ui.dp(12), Ui.dp(4), Ui.dp(12), Ui.dp(10));

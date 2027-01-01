@@ -45,7 +45,7 @@ final class DmListScreen extends Screen {
                 final JSONObject it = a.optJSONObject(i), u = it.optJSONObject("user");
                 LinearLayout r = new LinearLayout(act);
                 r.setGravity(Gravity.CENTER_VERTICAL);
-                r.setPadding(Ui.dp(12), Ui.dp(10), Ui.dp(14), Ui.dp(10));
+                r.setPadding(Ui.dp(14), Ui.dp(15), Ui.dp(14), Ui.dp(15));
                 r.setBackground(Ui.glass(16, false));
                 r.addView(new AvatarView(act, 42).bind(u.optString("username"), u.optString("photo"), u.optString("border"), u.optString("bf")),
                         new LinearLayout.LayoutParams(Ui.dp(42), Ui.dp(42)));
@@ -54,7 +54,8 @@ final class DmListScreen extends Screen {
                 tx.setPadding(Ui.dp(10), 0, 0, 0);
                 tx.addView(Ui.text(act, u.optString("username"), 14, Color.WHITE, true));
                 TextView last = Ui.text(act, (it.optBoolean("mine") ? "Kamu: " : "") + it.optString("last"), 12, Ui.MUTED, false);
-                last.setMaxLines(1);
+                last.setMaxLines(2);
+                last.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 tx.addView(last);
                 r.addView(tx, new LinearLayout.LayoutParams(0, -2, 1));
                 int un = it.optInt("unread");
@@ -62,7 +63,7 @@ final class DmListScreen extends Screen {
                     TextView b = Ui.text(act, String.valueOf(un), 11, Color.WHITE, true);
                     b.setGravity(Gravity.CENTER);
                     b.setPadding(Ui.dp(7), Ui.dp(2), Ui.dp(7), Ui.dp(2));
-                    b.setBackground(Ui.round(0xFF6E6E6E, 10, 0, 0));
+                    b.setBackground(Ui.round(0xFFCF305B, 10, 0, 0));
                     r.addView(b);
                 }
                 r.setOnClickListener(v -> act.push(new DmScreen(act, u.optLong("numId"))));

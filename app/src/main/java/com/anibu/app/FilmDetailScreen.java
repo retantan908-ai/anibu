@@ -55,6 +55,8 @@ final class FilmDetailScreen extends Screen {
 
     private void render(LinearLayout b, JSONObject f) {
         LinearLayout head = new LinearLayout(act);
+        head.setBackground(Ui.glass(20, false));
+        head.setPadding(Ui.dp(12), Ui.dp(14), Ui.dp(12), Ui.dp(14));
         ImageView poster = new ImageView(act);
         poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
         poster.setBackground(Ui.round(0xFF252525, 14, 0, 0));

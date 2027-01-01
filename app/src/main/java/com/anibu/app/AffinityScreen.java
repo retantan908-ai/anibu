@@ -250,7 +250,7 @@ final class AffinityScreen extends Screen {
         TextView btn = Ui.text(act, "Undang " + LABEL[sel] + (sel == 0 ? " (Slot Pacar)" : ""), 15, Color.WHITE, true);
         btn.setGravity(Gravity.CENTER);
         btn.setPadding(0, Ui.dp(13), 0, Ui.dp(13));
-        btn.setBackground(Ui.round(0xFFFFFFFF, 26, 0, 0));
+        btn.setBackground(Ui.primary(16));
         btn.setOnClickListener(v -> invite());
         LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, -2);
         bp.topMargin = Ui.dp(12);

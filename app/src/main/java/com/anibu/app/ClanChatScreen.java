@@ -67,11 +67,11 @@ final class ClanChatScreen extends Screen {
         input.setTextSize(14);
         input.setMaxLines(4);
         input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(20000)});
-        input.setBackground(Ui.round(0xCC1D1D1D, 22, 1, 0x66595959));
+        input.setBackground(Ui.round(Ui.PANEL, 18, 1, 0x507AACD8));
         input.setPadding(Ui.dp(16), Ui.dp(10), Ui.dp(16), Ui.dp(10));
         row.addView(input, new LinearLayout.LayoutParams(0, -2, 1));
         FrameLayout send = new FrameLayout(act);
-        send.setBackground(Ui.circle(0xFF565656, 1, 0xFFAFAFAF));
+        send.setBackground(Ui.primary(16));
         send.addView(new IconView(act, IconView.SEND, Color.WHITE), new FrameLayout.LayoutParams(Ui.dp(22), Ui.dp(22), Gravity.CENTER));
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(Ui.dp(46), Ui.dp(46));
         sp.leftMargin = Ui.dp(8);

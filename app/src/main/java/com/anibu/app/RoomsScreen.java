@@ -36,11 +36,11 @@ final class RoomsScreen extends Screen {
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(Ui.dp(16), Ui.dp(6), Ui.dp(16), Ui.dp(24));
         col.addView(box);
-        TextView mk = Ui.text(act, "🎙 BUAT VOICE ROOM", 15, Color.BLACK, true);
+        TextView mk = Ui.text(act, "Buat ruang suara", 15, Color.BLACK, true);
         mk.setGravity(Gravity.CENTER);
         mk.setTypeface(Typeface.create("sans-serif-black", Typeface.NORMAL));
         mk.setPadding(0, Ui.dp(14), 0, Ui.dp(14));
-        mk.setBackground(Ui.round(Color.WHITE, 8, 3, Color.BLACK));
+        mk.setBackground(Ui.primary(16));
         mk.setOnClickListener(v -> {
             final EditText name = new EditText(act);
             name.setHint("Nama room");
@@ -75,7 +75,7 @@ final class RoomsScreen extends Screen {
                 LinearLayout c = new LinearLayout(act);
                 c.setOrientation(LinearLayout.VERTICAL);
                 c.setPadding(Ui.dp(14), Ui.dp(12), Ui.dp(14), Ui.dp(12));
-                c.setBackground(Ui.glass(6, false));
+                c.setBackground(Ui.glass(18, false));
                 boolean nobar = "nobar".equals(r.optString("kind"));
                 TextView t = Ui.text(act, (nobar ? "🍿 " : "🎙 ") + r.optString("name"), 15, Color.WHITE, true);
                 t.setTypeface(Typeface.create("sans-serif-black", Typeface.NORMAL));

@@ -196,7 +196,7 @@ final class MangaListScreen extends Screen {
         card.setOrientation(LinearLayout.HORIZONTAL);
         card.setGravity(Gravity.CENTER_VERTICAL);
         card.setPadding(Ui.dp(10), Ui.dp(10), Ui.dp(10), Ui.dp(10));
-        card.setBackground(Ui.glass(10, false));
+        card.setBackground(Ui.glass(17, false));
         ImageView poster = new ImageView(act);
         poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
         poster.setBackground(Ui.round(0xFF242424, 8, 0, 0));
@@ -229,7 +229,7 @@ final class MangaListScreen extends Screen {
         card.setOrientation(LinearLayout.HORIZONTAL);
         card.setGravity(Gravity.CENTER_VERTICAL);
         card.setPadding(Ui.dp(10), Ui.dp(10), Ui.dp(10), Ui.dp(10));
-        card.setBackground(Ui.glass(10, false));
+        card.setBackground(Ui.glass(17, false));
         final ImageView poster = new ImageView(act);
         poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
         poster.setBackground(Ui.round(0xFF242424, 8, 0, 0));
@@ -416,7 +416,7 @@ final class MangaDetailScreen extends Screen {
             MangaChapter c = chapters.get(i);
             TextView row = Ui.text(act, (done.contains(c.id) ? "✓  " : "") + c.label() + "\n" + c.lang.toUpperCase() + " · " + c.pages + " halaman", 13, done.contains(c.id) ? 0xFF8C8C8C : Color.WHITE, true);
             row.setPadding(Ui.dp(12), Ui.dp(10), Ui.dp(12), Ui.dp(10));
-            row.setBackground(Ui.glass(10, false));
+            row.setBackground(Ui.glass(17, false));
             row.setOnClickListener(v -> act.push(new MangaReaderScreen(act, mid, name, chapters, idx, newestFirst)));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
             lp.bottomMargin = Ui.dp(6);
@@ -511,7 +511,7 @@ final class MangaReaderScreen extends Screen {
                 p.url = MangaApi.img(base + dir + hash + "/" + files.optString(k));
                 p.slot = new LinearLayout(act);
                 p.slot.setOrientation(LinearLayout.VERTICAL);
-                p.slot.setBackgroundColor(0xFF0E0E0E);
+                p.slot.setBackgroundColor(Ui.PANEL);
                 p.slot.setMinimumHeight((int) (sw * 1.4f));
                 content.addView(p.slot, new LinearLayout.LayoutParams(-1, -2));
                 pages.add(p);
@@ -524,7 +524,8 @@ final class MangaReaderScreen extends Screen {
     private void nav() {
         LinearLayout bar = new LinearLayout(act);
         bar.setOrientation(LinearLayout.HORIZONTAL);
-        bar.setPadding(Ui.dp(12), Ui.dp(14), Ui.dp(12), Ui.dp(30));
+        bar.setBackgroundColor(Ui.PANEL);
+        bar.setPadding(Ui.dp(12), Ui.dp(14), Ui.dp(12), Ui.dp(22));
         final int older = desc ? idx + 1 : idx - 1, newer = desc ? idx - 1 : idx + 1;
         TextView a = Rows.button(act, "◀ Sebelumnya", () -> { if (older >= 0 && older < chapters.size()) openChapter(older); else Ui.toast(act, "Ini chapter paling awal."); });
         TextView b = Rows.button(act, "Berikutnya ▶", () -> { if (newer >= 0 && newer < chapters.size()) openChapter(newer); else Ui.toast(act, "Sudah chapter terbaru."); });
@@ -658,7 +659,7 @@ final class KomikUpDetailScreen extends Screen {
                 final int index = i; KomikUpChapter c = chapters.get(i);
                 TextView row = Ui.text(act, c.name + "\\nKomikUp", 13, Color.WHITE, true);
                 row.setPadding(Ui.dp(12), Ui.dp(11), Ui.dp(12), Ui.dp(11));
-                row.setBackground(Ui.glass(10, false));
+                row.setBackground(Ui.glass(17, false));
                 row.setOnClickListener(v -> act.push(new KomikUpReaderScreen(act, initialName, chapters, index)));
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
                 lp.bottomMargin = Ui.dp(6); chapterList.addView(row, lp);
@@ -723,7 +724,8 @@ final class KomikUpReaderScreen extends Screen {
     }
     private void nav() {
         LinearLayout bar = new LinearLayout(act); bar.setOrientation(LinearLayout.HORIZONTAL);
-        bar.setPadding(Ui.dp(12), Ui.dp(12), Ui.dp(12), Ui.dp(28));
+        bar.setBackgroundColor(Ui.PANEL);
+        bar.setPadding(Ui.dp(12), Ui.dp(12), Ui.dp(12), Ui.dp(22));
         TextView prev = Rows.button(act, "◀ Sebelumnya", () -> { if (index + 1 < chapters.size()) open(index + 1); else Ui.toast(act, "Tidak ada chapter sebelumnya."); });
         TextView next = Rows.button(act, "Berikutnya ▶", () -> { if (index > 0) open(index - 1); else Ui.toast(act, "Tidak ada chapter berikutnya."); });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1); lp.rightMargin = Ui.dp(6);

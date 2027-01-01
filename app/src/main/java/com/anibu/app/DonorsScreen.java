@@ -43,7 +43,7 @@ final class DonorsScreen extends Screen {
             LinearLayout hero = new LinearLayout(act);
             hero.setOrientation(LinearLayout.VERTICAL);
             hero.setPadding(Ui.dp(16), Ui.dp(16), Ui.dp(16), Ui.dp(16));
-            hero.setBackground(Ui.grad(new int[]{0xF0636363, 0xF0313131}, GradientDrawable.Orientation.TL_BR, 22, 1, Ui.STROKE));
+            hero.setBackground(Ui.grad(new int[]{Ui.PURPLE_DEEP, Ui.PANEL}, GradientDrawable.Orientation.TL_BR, 22, 1, Ui.STROKE));
             LinearLayout t = new LinearLayout(act);
             t.setGravity(Gravity.CENTER_VERTICAL);
             t.addView(new IconView(act, IconView.HEART, 0xFFA7A7A7), new LinearLayout.LayoutParams(Ui.dp(24), Ui.dp(24)));
@@ -130,7 +130,7 @@ final class DonorsScreen extends Screen {
         custom.setHintTextColor(Ui.MUTED);
         custom.setTextColor(Color.WHITE);
         custom.setTextSize(14);
-        custom.setBackground(Ui.round(0xCC1D1D1D, 14, 1, 0x66595959));
+        custom.setBackground(Ui.round(Ui.PANEL_2, 14, 1, 0x507AACD8));
         custom.setPadding(Ui.dp(14), Ui.dp(10), Ui.dp(14), Ui.dp(10));
         customField = custom;
         c.addView(custom, new LinearLayout.LayoutParams(-1, -2));

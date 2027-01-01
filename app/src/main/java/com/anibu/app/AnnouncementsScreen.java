@@ -114,7 +114,7 @@ final class AnnouncementsScreen extends Screen {
         LinearLayout card = new LinearLayout(act);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(Ui.dp(14), Ui.dp(14), Ui.dp(14), Ui.dp(12));
-        card.setBackground(Ui.glass(6, false));
+        card.setBackground(Ui.glass(18, false));
         android.widget.TextView t = Ui.text(act, title, 15, Color.WHITE, true);
         t.setTypeface(android.graphics.Typeface.create("sans-serif-black", android.graphics.Typeface.NORMAL));
         card.addView(t);
@@ -131,7 +131,7 @@ final class AnnouncementsScreen extends Screen {
             android.widget.TextView tag = Ui.text(act, "BARU!", 11, Color.BLACK, true);
             tag.setTypeface(android.graphics.Typeface.create("sans-serif-black", android.graphics.Typeface.NORMAL));
             tag.setPadding(Ui.dp(8), Ui.dp(2), Ui.dp(8), Ui.dp(2));
-            tag.setBackground(Ui.round(Color.WHITE, 4, 2, Color.BLACK));
+            tag.setBackground(Ui.primary(12));
             tag.setRotation(6);
             FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(-2, -2, Gravity.END | Gravity.TOP);
             tp.setMargins(0, Ui.dp(-6), Ui.dp(8), 0);
