@@ -70,21 +70,16 @@ public class MainActivity extends Activity {
     private Screen shown;
     private String tab = "home";
     private boolean sheetOpen;
-    private long startedAt;
     int insetTop, insetBottom;
 
     private final Runnable chatChanged = new Runnable() {
         @Override public void run() { updateBadge(); }
-    };
-    private final Runnable catalogChanged = new Runnable() {
-        @Override public void run() { maybeDismissSplash(); }
     };
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         Theme.init(this);
         CrashLog.install(this);
-        startedAt = System.currentTimeMillis();
         Ui.edgeToEdge(this);
         Session.start(this);
 
@@ -112,7 +107,7 @@ public class MainActivity extends Activity {
         sheetLayer.setVisibility(View.GONE);
         rootFrame.addView(sheetLayer, new FrameLayout.LayoutParams(-1, -1));
 
-        buildSplash();
+        if (savedInstanceState == null) buildSplash();
         setContentView(rootFrame);
         Ui.applyInsets(column, 0, 0, 0, 0, new Ui.InsetsCallback() {
             @Override public void onInsets(int l, int t, int r, int b) {
@@ -126,7 +121,6 @@ public class MainActivity extends Activity {
             }
         });
 
-        Catalog.listen(catalogChanged);
         ChatRepo.listen(chatChanged);
         Session.listen(chatChanged);
         Catalog.restore(getApplicationContext());
@@ -138,10 +132,8 @@ public class MainActivity extends Activity {
         showTab("home");
         if (!Net.hasBase()) handler.postDelayed(new Runnable() {
             @Override public void run() { ServerDialog.show(MainActivity.this, null); }
-        }, 1500);
-        handler.postDelayed(new Runnable() { @Override public void run() { UpdateDialog.check(MainActivity.this); } }, 4200);
-        handler.postDelayed(new Runnable() { @Override public void run() { maybeDismissSplash(); } }, 1300);
-        handler.postDelayed(new Runnable() { @Override public void run() { dismissSplash(); } }, 3500);
+        }, 4400);
+        handler.postDelayed(new Runnable() { @Override public void run() { UpdateDialog.check(MainActivity.this); } }, 5100);
     }
 
     @Override protected void onResume() {
@@ -155,16 +147,21 @@ public class MainActivity extends Activity {
         NotifyService.start(getApplicationContext());
         FcmSetup.sync(getApplicationContext());
         Catalog.loadHidden();
+        if (intro != null && splash != null) intro.play();
+        else askNotifications();
+    }
+
+    private void askNotifications() {
         if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 77);
     }
 
-    @Override protected void onPause() { super.onPause(); Notifier.stop(); }
+    @Override protected void onPause() { if (intro != null) intro.pause(); super.onPause(); Notifier.stop(); }
 
     @Override protected void onDestroy() {
-        Catalog.unlisten(catalogChanged);
         ChatRepo.unlisten(chatChanged);
         Session.unlisten(chatChanged);
+        releaseIntro();
         handler.removeCallbacksAndMessages(null);
         for (android.animation.Animator an : loops) an.cancel();
         loops.clear();
@@ -637,111 +634,65 @@ public class MainActivity extends Activity {
 
     // ---------------------------------------------------------------- splash
 
+    private androidx.media3.exoplayer.ExoPlayer intro;
+    private final Runnable introTimeout = this::dismissSplash;
+
     private void buildSplash() {
-        FrameLayout s = new FrameLayout(this);
-        s.setClickable(true);
-        s.addView(new Backdrop(this), new FrameLayout.LayoutParams(-1, -1));
-        s.addView(new SplashArt(this, -62), new FrameLayout.LayoutParams(-1, -1));
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setGravity(Gravity.CENTER_HORIZONTAL);
-
-        FrameLayout logo = new FrameLayout(this);
-        FrameLayout disc = new FrameLayout(this);
-        disc.setBackground(Ui.grad(new int[]{Theme.P.accent, Theme.P.deep, Theme.P.bgBot}, GradientDrawable.Orientation.TL_BR, 40, 2, Theme.P.light));
-        disc.setElevation(Ui.dp(10));
-        disc.addView(new CrownMarkView(this), new FrameLayout.LayoutParams(Ui.dp(46), Ui.dp(38), Gravity.CENTER));
-        logo.addView(disc, new FrameLayout.LayoutParams(Ui.dp(84), Ui.dp(84), Gravity.CENTER));
-        box.addView(logo, new LinearLayout.LayoutParams(Ui.dp(150), Ui.dp(150)));
-        pulse(disc, 1f, 1.07f, 1f, 1f, 1100);
-        disc.setScaleX(0f); disc.setScaleY(0f);
-        disc.animate().scaleX(1f).scaleY(1f).setDuration(700).setInterpolator(new android.view.animation.OvershootInterpolator(2.6f)).start();
-
-        TextView brand = Ui.text(this, "NEXASTREAM", 36, Color.WHITE, true);
-        brand.setTypeface(Typeface.create("sans-serif-black", Typeface.ITALIC));
-        brand.setLetterSpacing(0.06f);
-        Shimmer.text(brand, 200, Theme.P.shimmer);
-        brand.setAlpha(0f); brand.setTranslationY(Ui.dp(18));
-        brand.animate().alpha(1f).translationY(0f).setStartDelay(300).setDuration(700).start();
-        box.addView(brand);
-        TextView tag = Ui.text(this, "Anime • Friends • More ✦", 13, 0xFFBFEFE6, false);
-        tag.setPadding(0, Ui.dp(4), 0, Ui.dp(28));
-        tag.setAlpha(0f);
-        tag.animate().alpha(1f).setStartDelay(650).setDuration(700).start();
-        box.addView(tag);
-
-        FrameLayout track = new FrameLayout(this);
-        track.setBackground(Ui.round(0x2AFFFFFF, 4, 0, 0));
-        final View fill = new View(this);
-        fill.setBackground(Ui.grad(new int[]{Theme.P.btn[0], Theme.P.btn[1], Theme.P.gold},
-                GradientDrawable.Orientation.LEFT_RIGHT, 4, 0, 0));
-        final int trackW = Ui.dp(190);
-        track.addView(fill, new FrameLayout.LayoutParams(Ui.dp(80), -1));
-        box.addView(track, new LinearLayout.LayoutParams(trackW, Ui.dp(6)));
-        android.animation.ValueAnimator va = android.animation.ValueAnimator.ofFloat(0f, 1f);
-        va.setDuration(1100);
-        va.setRepeatCount(android.animation.ValueAnimator.INFINITE);
-        va.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
-        final int fw = Ui.dp(80);
-        va.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
-            @Override public void onAnimationUpdate(android.animation.ValueAnimator a) {
-                fill.setTranslationX((trackW + fw) * (float) a.getAnimatedValue() - fw);
-            }
+        FrameLayout cover = new FrameLayout(this);
+        cover.setBackgroundColor(0xff020311);
+        cover.setClickable(true);
+        android.view.TextureView video = new android.view.TextureView(this);
+        cover.addView(video, new FrameLayout.LayoutParams(-1, -1, android.view.Gravity.CENTER));
+        cover.addOnLayoutChangeListener((view, l, t, r, b, ol, ot, or, ob) -> {
+            int w = r - l, h = b - t;
+            if (w <= 0 || h <= 0) return;
+            // Preserve the portrait artwork on phones and tablets.
+            float scale = Math.min(w / 1080f, h / 1920f);
+            android.graphics.Matrix matrix = new android.graphics.Matrix();
+            matrix.setScale(1080f * scale / w, 1920f * scale / h, w / 2f, h / 2f);
+            video.setTransform(matrix);
         });
-        va.start();
-        splashAnims.add(va);
-        final String[] tips = {"Menyiapkan dunia anime…", "Memanggil para waifu…", "Menyalakan lampu bioskop…", "Mengumpulkan serpihan salju ❄", "Hampir siap!"};
-        final TextView st = Ui.text(this, tips[0], 12, 0xFFA5D8CF, false);
-        st.setPadding(0, Ui.dp(14), 0, 0);
-        box.addView(st);
-        final Runnable[] tipRun = new Runnable[1];
-        tipRun[0] = new Runnable() {
-            int n = 0;
-            @Override public void run() {
-                if (splash == null) return;
-                n = (n + 1) % tips.length;
-                st.animate().alpha(0f).setDuration(160).withEndAction(new Runnable() {
-                    @Override public void run() { st.setText(tips[n]); st.animate().alpha(1f).setDuration(220).start(); }
-                }).start();
-                handler.postDelayed(tipRun[0], 1000);
-            }
-        };
-        handler.postDelayed(tipRun[0], 1000);
-        s.addView(box, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
-        splash = s;
-        rootFrame.addView(splash, new FrameLayout.LayoutParams(-1, -1));
+        splash = cover;
+        rootFrame.addView(cover, new FrameLayout.LayoutParams(-1, -1));
+        cover.setOnClickListener(v -> dismissSplash());
+        handler.postDelayed(introTimeout, 4200);
+        try {
+            intro = new androidx.media3.exoplayer.ExoPlayer.Builder(this).build();
+            intro.setVideoTextureView(video);
+            intro.setVolume(0.45f);
+            intro.addListener(new androidx.media3.common.Player.Listener() {
+                @Override public void onPlaybackStateChanged(int state) {
+                    if (state == androidx.media3.common.Player.STATE_ENDED) dismissSplash();
+                }
+                @Override public void onPlayerError(androidx.media3.common.PlaybackException error) {
+                    dismissSplash();
+                }
+            });
+            intro.setMediaItem(androidx.media3.common.MediaItem.fromUri(
+                    "android.resource://" + getPackageName() + "/" + R.raw.nexa_intro));
+            intro.prepare();
+        } catch (RuntimeException unavailable) {
+            dismissSplash();
+        }
     }
 
-    private final ArrayList<android.animation.Animator> splashAnims = new ArrayList<>();
-
-    private void pulse(View v, float s0, float s1, float a0, float a1, long ms) {
-        android.animation.PropertyValuesHolder x = android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, s0, s1);
-        android.animation.PropertyValuesHolder y = android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, s0, s1);
-        android.animation.PropertyValuesHolder a = android.animation.PropertyValuesHolder.ofFloat(View.ALPHA, a0, a1);
-        android.animation.ObjectAnimator o = android.animation.ObjectAnimator.ofPropertyValuesHolder(v, x, y, a);
-        o.setDuration(ms);
-        o.setRepeatCount(android.animation.ObjectAnimator.INFINITE);
-        o.setRepeatMode(android.animation.ObjectAnimator.REVERSE);
-        o.start();
-        splashAnims.add(o);
-    }
-
-    private void maybeDismissSplash() {
-        if (splash == null) return;
-        if (System.currentTimeMillis() - startedAt < 1200) return;
-        if (Catalog.loaded || Catalog.failed) dismissSplash();
+    private void releaseIntro() {
+        handler.removeCallbacks(introTimeout);
+        if (intro != null) {
+            intro.release();
+            intro = null;
+        }
     }
 
     private void dismissSplash() {
-        final View s = splash;
-        if (s == null) return;
+        View cover = splash;
+        if (cover == null) return;
         splash = null;
-        s.animate().alpha(0f).setDuration(350).withEndAction(new Runnable() {
-            @Override public void run() {
-                rootFrame.removeView(s);
-                for (android.animation.Animator a : splashAnims) a.cancel();
-                splashAnims.clear();
-            }
+        if (intro != null) intro.pause();
+        cover.animate().alpha(0f).setDuration(180).withEndAction(() -> {
+            releaseIntro();
+            rootFrame.removeView(cover);
+            if (hasWindowFocus() && !isFinishing() && !isDestroyed()) askNotifications();
         }).start();
     }
 }
