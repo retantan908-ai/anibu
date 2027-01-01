@@ -3,7 +3,7 @@ name: Build Anibu APK
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, feature/nexa-midnight-ui ]
   workflow_dispatch:
 
 permissions:
@@ -35,7 +35,8 @@ jobs:
             echo "ANIBU_KS_PW=$KS_PW" >> "$GITHUB_ENV"
             echo "Fixed key in use"
           else
-            echo "No signing secrets: falling back to random debug key"
+            echo "::error::Fixed signing key unavailable. Refusing to sign with a random debug key."
+            exit 1
           fi
 
       - name: Set up Java 17
