@@ -138,9 +138,10 @@ public class PlayerActivity extends Activity {
 
         topBar = new LinearLayout(this);
         topBar.setGravity(Gravity.CENTER_VERTICAL);
+        topBar.setBackgroundColor(Ui.PANEL);
         topBar.setPadding(Ui.dp(14), Ui.dp(8), Ui.dp(14), Ui.dp(8));
         FrameLayout back = new FrameLayout(this);
-        back.setBackground(Ui.circle(0xB01F1F1F, 1, 0x66595959));
+        back.setBackground(Ui.round(Ui.PANEL_2, 14, 0, 0));
         back.addView(new IconView(this, IconView.BACK, Color.WHITE), new FrameLayout.LayoutParams(Ui.dp(22), Ui.dp(22), Gravity.CENTER));
         back.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { finish(); }
@@ -216,12 +217,12 @@ public class PlayerActivity extends Activity {
         stage.addView(playerView, new FrameLayout.LayoutParams(-1, -1));
         hud = Ui.text(this, "", 15, Color.WHITE, true);
         hud.setPadding(Ui.dp(14), Ui.dp(8), Ui.dp(14), Ui.dp(8));
-        hud.setBackground(Ui.round(0xCC000000, 14, 1.5f, 0xFFFFFFFF));
+        hud.setBackground(Ui.round(0xE6091222, 16, 1, 0x505CBFDA));
         hud.setVisibility(View.GONE);
         stage.addView(hud, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
         TextView gear = Ui.text(this, "⚙", 20, Color.WHITE, true);
         gear.setGravity(Gravity.CENTER);
-        gear.setBackground(Ui.circle(0xAA000000, 1.5f, 0xFFFFFFFF));
+        gear.setBackground(Ui.round(0xCF091222, 14, 1, 0x505CBFDA));
         FrameLayout.LayoutParams gp = new FrameLayout.LayoutParams(Ui.dp(40), Ui.dp(40), Gravity.TOP | Gravity.END);
         gp.topMargin = Ui.dp(8); gp.rightMargin = Ui.dp(8);
         stage.addView(gear, gp);
@@ -387,7 +388,7 @@ public class PlayerActivity extends Activity {
         row.addView(in, new LinearLayout.LayoutParams(0, Ui.dp(46), 1));
         TextView send = Ui.text(this, "➤", 18, Color.WHITE, true);
         send.setGravity(Gravity.CENTER);
-        send.setBackground(Ui.circle(0xFF1FA9C4, 0, 0));
+        send.setBackground(Ui.primary(14));
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(Ui.dp(46), Ui.dp(46));
         sp.leftMargin = Ui.dp(8);
         row.addView(send, sp);
@@ -422,7 +423,7 @@ public class PlayerActivity extends Activity {
                 LinearLayout b = new LinearLayout(this);
                 b.setOrientation(LinearLayout.VERTICAL);
                 b.setPadding(Ui.dp(12), Ui.dp(8), Ui.dp(12), Ui.dp(6));
-                b.setBackground(Ui.round(mine ? 0xFF16B8D4 : 0xFF2B2B2B, 16, 0, 0));
+                b.setBackground(Ui.round(mine ? Ui.PURPLE_DEEP : Ui.PANEL_2, 16, 0, 0));
                 if (!mine) b.addView(Ui.text(this, m.optString("name"), 11, 0xFF8FD8FF, true));
                 b.addView(Ui.text(this, m.optString("text"), 14, mine ? Color.BLACK : Color.WHITE, false));
                 TextView tm = Ui.text(this, tf.format(new java.util.Date(m.optLong("t"))), 10, mine ? 0xAA000000 : 0xFF8A8A8A, false);

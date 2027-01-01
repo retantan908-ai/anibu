@@ -214,6 +214,8 @@ final class DetailScreen extends Screen {
         }
 
         LinearLayout head = new LinearLayout(act);
+        head.setBackground(Ui.glass(20, false));
+        head.setPadding(Ui.dp(12), Ui.dp(14), Ui.dp(12), Ui.dp(14));
         ImageView poster = new ImageView(act);
         poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
         poster.setBackground(Ui.round(0xFF252525, 14, 0, 0));
@@ -356,7 +358,7 @@ final class DetailScreen extends Screen {
             LinearLayout row = new LinearLayout(act);
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setPadding(Ui.dp(14), Ui.dp(12), Ui.dp(14), Ui.dp(12));
-            row.setBackground(Ui.round(0xCC1D1D1D, 14, 1, 0x553B3B3B));
+            row.setBackground(Ui.round(Ui.PANEL_2, 16, 0, 0));
             row.addView(new IconView(act, IconView.PLAY, Ui.PURPLE), new LinearLayout.LayoutParams(Ui.dp(14), Ui.dp(14)));
             TextView et = Ui.text(act, epTitles.get(i), 13.5f, Color.WHITE, true);
             et.setPadding(Ui.dp(12), 0, 0, 0);

@@ -47,10 +47,10 @@ public class AuthActivity extends Activity {
         frame.addView(sv, new FrameLayout.LayoutParams(-1, -1));
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
-        page.setPadding(Ui.dp(24), Ui.dp(14), Ui.dp(24), Ui.dp(24));
+        page.setPadding(Ui.dp(18), Ui.dp(14), Ui.dp(18), Ui.dp(24));
         sv.addView(page, new FrameLayout.LayoutParams(-1, -2));
         setContentView(frame);
-        Ui.applyInsets(page, Ui.dp(24), Ui.dp(14), Ui.dp(24), Ui.dp(24), null);
+        Ui.applyInsets(page, Ui.dp(18), Ui.dp(14), Ui.dp(18), Ui.dp(24), null);
 
         TextView back = Ui.text(this, "‹   Kembali", 14, 0xFFD2D2D2, true);
         back.setPadding(0, Ui.dp(8), 0, Ui.dp(8));
@@ -62,10 +62,10 @@ public class AuthActivity extends Activity {
         LinearLayout brandBox = new LinearLayout(this);
         brandBox.setGravity(Gravity.CENTER);
         brandBox.setOrientation(LinearLayout.VERTICAL);
-        brandBox.addView(new CrownMarkView(this), new LinearLayout.LayoutParams(Ui.dp(52), Ui.dp(43)));
-        TextView brand = Ui.text(this, "NEXASTREAM", 28, Color.WHITE, true);
+        TextView brand = Ui.text(this, "NEXA STREAM", 26, Color.WHITE, true);
         brand.setTypeface(android.graphics.Typeface.create("sans-serif-black", android.graphics.Typeface.ITALIC));
-        Ui.gradientText(brand, 130, 0xFFFFFFFF, 0xFFA5A5A5);
+        brand.setLetterSpacing(.055f);
+        Ui.gradientText(brand, 180, 0xFFFFFFFF, Ui.PURPLE);
         brandBox.addView(brand);
         LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, -2);
         bp.topMargin = Ui.dp(10);

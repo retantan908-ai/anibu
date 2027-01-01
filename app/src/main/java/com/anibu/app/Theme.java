@@ -51,6 +51,10 @@ final class Theme {
             0x5538BDF8, 0x44A5F3FC, 0x2260A5FA, 0xE60E2238, 0xE6071524, 0xFF7DD3FC,
             new int[]{0xFF38BDF8, 0xFF60A5FA, 0xFFA5F3FC}, new int[]{0xFFBAE6FD, 0xFFA5F3FC, 0xFFE0F2FE, 0xFF93C5FD, 0xFFFFFFFF},
             new int[]{0xFFFFFFFF, 0xFFBAE6FD, 0xFFA5F3FC, 0xFF93C5FD}, new float[]{0.72f, 0.90f, 1.0f, 6, 18, 36}, new int[]{140, 175, 205, 90, 60, 40}),
+        new Pal("Nexa Midnight", 0xFF6FDAF3, 0xFF435675, 0xFFE7F6FF, 0xFFABBCD2, 0xFF101A2C, 0xFF1B2D46, 0xFF254987, 0xFFFFC857, 0xFF0D172C, 0xFF050811,
+            0x263C7AF7, 0x1F7240FF, 0x1019C8FF, 0xF5162339, 0xF50F182B, 0xFF59D9FF,
+            new int[]{0xFF215EC6, 0xFF5942D2}, new int[]{0xFF72E7FF, 0xFFB69AFF, 0xFFFFFFFF, 0xFF80C1FF, 0xFFFFACCA},
+            new int[]{0xFFFFFFFF, 0xFFA8ECFF, 0xFFCDC2FF, 0xFFFFFFFF}, new float[]{0.65f, 0.77f, 0.98f, 3, 9, 24}, new int[]{148, 160, 184, 76, 76, 65}),
     };
     static int look;
     static Pal P = LOOKS[0];
@@ -68,7 +72,7 @@ final class Theme {
     /** Call as early as possible (before any view is built). */
     static void init(Context c) {
         blue = prefs(c).getBoolean(key(c), false);
-        look = Math.max(0, Math.min(LOOKS.length - 1, prefs(c).getInt("look", 0)));
+        look = Math.max(0, Math.min(LOOKS.length - 1, prefs(c).getInt("look", LOOKS.length - 1)));
         applyPalette();
     }
 

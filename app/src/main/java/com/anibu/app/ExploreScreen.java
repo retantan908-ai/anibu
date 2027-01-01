@@ -33,28 +33,29 @@ final class ExploreScreen extends Screen {
         col.setPadding(0, Ui.dp(2), 0, Ui.dp(12));
         sv.addView(col, new ViewGroup.LayoutParams(-1, -2));
 
-        col.addView(Rows.topBar(act, "Explore", false));
+        col.addView(Rows.topBar(act, "Jelajahi", false));
         LinearLayout pad = new LinearLayout(act);
         pad.setOrientation(LinearLayout.VERTICAL);
         pad.setPadding(Ui.dp(16), 0, Ui.dp(16), 0);
         col.addView(pad, new LinearLayout.LayoutParams(-1, -2));
 
-        pad.addView(Ui.text(act, "Cari anime atau pilih genre.", 13, Ui.MUTED, false));
-        Rows.gap(pad, 12);
+        Rows.gap(pad, 6);
         pad.addView(Rows.searchBar(act, "Cari judul anime…", new Rows.OnText() {
             @Override public void on(String s) { query = s.trim(); renderMode(); }
         }), new LinearLayout.LayoutParams(-1, -2));
         Rows.gap(pad, 10);
-        FlowLayout mediaButtons = new FlowLayout(act);
+        LinearLayout mediaButtons = new LinearLayout(act);
         TextView filmButton = Rows.chip(act, "Film", false);
         filmButton.setOnClickListener(v -> act.push(new FilmScreen(act)));
-        mediaButtons.addView(filmButton);
+        mediaButtons.addView(filmButton, new LinearLayout.LayoutParams(0, -2, 1));
+        mediaButtons.addView(new View(act), new LinearLayout.LayoutParams(Ui.dp(8), 1));
         TextView comicButton = Rows.chip(act, "Komik", false);
         comicButton.setOnClickListener(v -> act.push(new MangaListScreen(act)));
-        mediaButtons.addView(comicButton);
+        mediaButtons.addView(comicButton, new LinearLayout.LayoutParams(0, -2, 1));
+        mediaButtons.addView(new View(act), new LinearLayout.LayoutParams(Ui.dp(8), 1));
         TextView dramaButton = Rows.chip(act, "Drama", false);
         dramaButton.setOnClickListener(v -> act.push(new ShortDramaScreen(act)));
-        mediaButtons.addView(dramaButton);
+        mediaButtons.addView(dramaButton, new LinearLayout.LayoutParams(0, -2, 1));
         pad.addView(mediaButtons);
         Rows.gap(pad, 14);
 

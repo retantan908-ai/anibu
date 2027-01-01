@@ -84,10 +84,13 @@ final class FilmScreen extends Screen {
     }
 
     private void append(JSONArray items) {
-        for (int i = 0; items != null && i < items.length(); i += 3) {
+        int width = act.getResources().getConfiguration().screenWidthDp;
+        int columns = Math.max(2, Math.min(6, width / 115));
+        int height = Math.min(266, (width - 32) / columns * 3 / 2 + 38);
+        for (int i = 0; items != null && i < items.length(); i += columns) {
             LinearLayout row = new LinearLayout(act);
-            for (int k = 0; k < 3; k++) {
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dp(190), 1);
+            for (int k = 0; k < columns; k++) {
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dp(height), 1);
                 lp.setMargins(Ui.dp(4), 0, Ui.dp(4), 0);
                 JSONObject f = i + k < items.length() ? items.optJSONObject(i + k) : null;
                 row.addView(f == null ? new View(act) : card(f), lp);

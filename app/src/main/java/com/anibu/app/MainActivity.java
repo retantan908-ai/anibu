@@ -25,15 +25,8 @@ import java.util.HashMap;
  */
 public class MainActivity extends Activity {
     private Backdrop backdrop;
-    private FrameLayout pillBox;
-    private LinearLayout pill;
-    private View lens;
-    private float lensX = -1;
     private SnowView snowView;
     private SparkView sparkView;
-    private String lastNavTab = "";
-    private final ArrayList<android.animation.Animator> loops = new ArrayList<>();
-
     /** Apply the on/off switches of the visual effects (called at start and from the profile menu). */
     void applyFx() {
         if (snowView != null) snowView.setVisibility(Effects.snow(this) ? View.VISIBLE : View.GONE);
@@ -52,10 +45,9 @@ public class MainActivity extends Activity {
     }
 
     private static final String[] KEYS = {"home", "explore", "more", "chat", "profile"};
-    private static final String[] LABELS = {"Beranda", "Explore", "", "Chat", "Profil"};
+    private static final String[] LABELS = {"Beranda", "Cari", "Menu", "Chat", "Profil"};
     private static final int[] ICONS = {IconView.HOME, IconView.COMPASS, IconView.SPARKLE, IconView.CHAT, IconView.USER};
     private static int navIdle() { return Theme.blue ? 0xFF8FB0DD : Theme.P.muted; }
-    private static final int NAV_ACTIVE = 0xFFFFFFFF;
 
     private FrameLayout rootFrame, stage, sheetLayer, navWrap;
     private LinearLayout column;
@@ -95,7 +87,7 @@ public class MainActivity extends Activity {
         rootFrame.addView(column, new FrameLayout.LayoutParams(-1, -1));
         stage = new FrameLayout(this);
         stage.setClipToPadding(false);
-        stage.setPadding(0, 0, 0, Ui.dp(116));
+        stage.setPadding(0, 0, 0, Ui.dp(94));
         column.addView(stage, new LinearLayout.LayoutParams(-1, 0, 1));
         buildNav();
 
@@ -112,7 +104,7 @@ public class MainActivity extends Activity {
         Ui.applyInsets(column, 0, 0, 0, 0, new Ui.InsetsCallback() {
             @Override public void onInsets(int l, int t, int r, int b) {
                 insetTop = t; insetBottom = b;
-                if (stage != null) stage.setPadding(0, 0, 0, Ui.dp(116));
+                if (stage != null) stage.setPadding(0, 0, 0, Ui.dp(94));
                 if (navWrap != null) {
                     FrameLayout.LayoutParams navLp = (FrameLayout.LayoutParams) navWrap.getLayoutParams();
                     navLp.bottomMargin = b;
@@ -163,8 +155,6 @@ public class MainActivity extends Activity {
         Session.unlisten(chatChanged);
         releaseIntro();
         handler.removeCallbacksAndMessages(null);
-        for (android.animation.Animator an : loops) an.cancel();
-        loops.clear();
         if (shown != null) shown.onHide();
         for (Screen s : stack) s.onDestroy();
         for (Screen s : tabs.values()) s.onDestroy();
@@ -329,155 +319,79 @@ public class MainActivity extends Activity {
 
     private void buildNav() {
         navWrap = new FrameLayout(this);
-        navWrap.setClipChildren(false);
-        FrameLayout wrap = navWrap;
-        FrameLayout.LayoutParams navWrapLp = new FrameLayout.LayoutParams(-1, Ui.dp(92), Gravity.BOTTOM);
-        navWrapLp.bottomMargin = insetBottom;
-        rootFrame.addView(wrap, navWrapLp);
-
-        pillBox = new FrameLayout(this);
-        pillBox.setBackground(Ui.glass(33, false));
-        pillBox.setElevation(Ui.dp(8));
-        FrameLayout.LayoutParams pp = new FrameLayout.LayoutParams(-1, Ui.dp(66), Gravity.BOTTOM);
-        pp.setMargins(Ui.dp(12), 0, Ui.dp(12), Ui.dp(8));
-        wrap.addView(pillBox, pp);
-        // the "neon lens": a glowing capsule that slides (and stretches) to the chosen tab
-        lens = new View(this);
-        GradientDrawable lg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{(Theme.P.accent & 0xFFFFFF) | 0x99000000, (Theme.P.btn[1] & 0xFFFFFF) | 0x55000000});
-        lg.setCornerRadius(Ui.dp(26)); lg.setStroke(Ui.dp(1.6f), (Theme.P.accent & 0xFFFFFF) | 0xDD000000);
-        GradientDrawable lglow = new GradientDrawable();
-        lglow.setCornerRadius(Ui.dp(30)); lglow.setStroke(Ui.dp(4), (Theme.P.accent & 0xFFFFFF) | 0x33000000);
-        android.graphics.drawable.LayerDrawable lld = new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{lglow, lg});
-        lld.setLayerInset(1, Ui.dp(3), Ui.dp(3), Ui.dp(3), Ui.dp(3));
-        lens.setBackground(lld);
-        lens.setVisibility(View.INVISIBLE);
-        pillBox.addView(lens, new FrameLayout.LayoutParams(Ui.dp(70), Ui.dp(58), Gravity.START | Gravity.CENTER_VERTICAL));
-        pill = new LinearLayout(this);
-        pill.setOrientation(LinearLayout.HORIZONTAL);
-        pill.setGravity(Gravity.CENTER_VERTICAL);
-        pillBox.addView(pill, new FrameLayout.LayoutParams(-1, -1));
-
-        for (int i = 0; i < KEYS.length; i++) {
-            final String key = KEYS[i];
-            if ("more".equals(key)) {
-                pill.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1.15f));
-                continue;
+        FrameLayout.LayoutParams bounds = new FrameLayout.LayoutParams(-1, Ui.dp(92), Gravity.BOTTOM);
+        bounds.bottomMargin = insetBottom;
+        rootFrame.addView(navWrap, bounds);
+        LinearLayout dock = new LinearLayout(this);
+        dock.setGravity(Gravity.CENTER_VERTICAL);
+        dock.setPadding(Ui.dp(6), Ui.dp(6), Ui.dp(6), Ui.dp(6));
+        dock.setBackground(Ui.round(Ui.PANEL, 34, 1, 0x33B2C9FF));
+        dock.setElevation(Ui.dp(10));
+        FrameLayout.LayoutParams pos = new FrameLayout.LayoutParams(-1, Ui.dp(68), Gravity.CENTER);
+        pos.setMargins(Ui.dp(12), 0, Ui.dp(12), 0);
+        navWrap.addView(dock, pos);
+        navWrap.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) -> {
+            int width = Math.min(Ui.dp(480), r - l - Ui.dp(24));
+            if (width > 0 && pos.width != width) {
+                pos.width = width;
+                dock.setLayoutParams(pos);
             }
+        });
+        for (int i = 0; i < KEYS.length; i++) {
+            String key = KEYS[i];
+            boolean menu = "more".equals(key);
             LinearLayout item = new LinearLayout(this);
             item.setOrientation(LinearLayout.VERTICAL);
             item.setGravity(Gravity.CENTER);
-            FrameLayout iconBox = new FrameLayout(this);
-            IconView icon = new IconView(this, ICONS[i], navIdle());
-            iconBox.addView(icon, new FrameLayout.LayoutParams(Ui.dp(26), Ui.dp(26), Gravity.CENTER));
+            item.setContentDescription(LABELS[i]);
+            item.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+            FrameLayout box = new FrameLayout(this);
+            int size = Ui.dp(menu ? 48 : 26);
+            item.addView(box, new LinearLayout.LayoutParams(menu ? size : Ui.dp(46), size));
+            IconView icon = new IconView(this, ICONS[i], menu ? Color.WHITE : navIdle());
+            int iconSize = Ui.dp(menu ? 26 : 22);
+            box.addView(icon, new FrameLayout.LayoutParams(iconSize, iconSize, Gravity.CENTER));
+            dock.addView(item, new LinearLayout.LayoutParams(0, -1, 1));
+            if (menu) {
+                box.setBackground(Ui.primary(18));
+                item.setOnClickListener(v -> openSheet());
+                continue;
+            }
             if ("chat".equals(key)) {
                 chatBadge = Ui.text(this, "", 9, Color.WHITE, true);
                 chatBadge.setGravity(Gravity.CENTER);
                 chatBadge.setPadding(Ui.dp(4), 0, Ui.dp(4), 0);
-                chatBadge.setBackground(Ui.round(0xFF676767, 8, 0, 0));
+                chatBadge.setBackground(Ui.round(0xFFCF305B, 9, 0, 0));
                 chatBadge.setVisibility(View.GONE);
-                FrameLayout.LayoutParams bp = new FrameLayout.LayoutParams(-2, Ui.dp(16), Gravity.TOP | Gravity.END);
-                bp.setMargins(0, 0, Ui.dp(2), 0);
-                iconBox.addView(chatBadge, bp);
+                box.addView(chatBadge, new FrameLayout.LayoutParams(-2, Ui.dp(16), Gravity.TOP | Gravity.END));
             }
-            item.addView(iconBox, new LinearLayout.LayoutParams(Ui.dp(46), Ui.dp(28)));
-            TextView label = Ui.text(this, LABELS[i], 11, navIdle(), false);
+            TextView label = Ui.text(this, LABELS[i], 10.5f, navIdle(), false);
             label.setGravity(Gravity.CENTER);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-            lp.topMargin = Ui.dp(3);
-            item.addView(label, lp);
+            label.setSingleLine();
+            label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            item.addView(label, new LinearLayout.LayoutParams(-1, -2));
             navItems.put(key, item);
             navIcons.put(key, icon);
             navLabels.put(key, label);
-            item.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { showTab(key); }
-            });
-            LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(0, -1, 1);
-            ip.setMargins(Ui.dp(3), Ui.dp(6), Ui.dp(3), Ui.dp(6));
-            pill.addView(item, ip);
+            item.setOnClickListener(v -> showTab(key));
         }
-
-        final View pulse = new View(this);
-        GradientDrawable pd = new GradientDrawable();
-        pd.setShape(GradientDrawable.OVAL);
-        pd.setColor((Theme.P.accent & 0xFFFFFF) | 0x22000000);
-        pd.setStroke(Ui.dp(2), (Theme.P.accent & 0xFFFFFF) | 0xAA000000);
-        pulse.setBackground(pd);
-        wrap.addView(pulse, new FrameLayout.LayoutParams(Ui.dp(76), Ui.dp(76), Gravity.TOP | Gravity.CENTER_HORIZONTAL));
-        android.animation.ObjectAnimator ps = android.animation.ObjectAnimator.ofFloat(pulse, View.SCALE_X, 1f, 1.45f);
-        android.animation.ObjectAnimator ps2 = android.animation.ObjectAnimator.ofFloat(pulse, View.SCALE_Y, 1f, 1.45f);
-        android.animation.ObjectAnimator pa = android.animation.ObjectAnimator.ofFloat(pulse, View.ALPHA, 0.9f, 0f);
-        android.animation.AnimatorSet pset = new android.animation.AnimatorSet();
-        pset.playTogether(ps, ps2, pa);
-        pset.setDuration(2200);
-        for (android.animation.ObjectAnimator o : new android.animation.ObjectAnimator[]{ps, ps2, pa}) o.setRepeatCount(android.animation.ValueAnimator.INFINITE);
-        pset.start();
-        loops.add(pset);
-
-        FrameLayout ring = new FrameLayout(this);
-        ring.setBackground(Ui.glass(38, true));
-        ring.setElevation(Ui.dp(9));
-        wrap.addView(ring, new FrameLayout.LayoutParams(Ui.dp(76), Ui.dp(76), Gravity.TOP | Gravity.CENTER_HORIZONTAL));
-        FrameLayout button = new FrameLayout(this);
-        GradientDrawable g = new GradientDrawable();
-        g.setShape(GradientDrawable.OVAL);
-        g.setGradientType(GradientDrawable.RADIAL_GRADIENT);
-        g.setGradientRadius(Ui.dp(40));
-        g.setColors(new int[]{Theme.P.light, Theme.P.accent, Theme.P.deep});
-        g.setStroke(Ui.dp(2), Theme.P.light);
-        button.setBackground(g);
-        IconView spark = new IconView(this, IconView.SPARKLE, Color.WHITE);
-        button.addView(spark, new FrameLayout.LayoutParams(Ui.dp(34), Ui.dp(34), Gravity.CENTER));
-        android.animation.ObjectAnimator rot = android.animation.ObjectAnimator.ofFloat(spark, View.ROTATION, 0f, 360f);
-        rot.setDuration(9000); rot.setRepeatCount(android.animation.ValueAnimator.INFINITE); rot.setInterpolator(new android.view.animation.LinearInterpolator());
-        rot.start(); loops.add(rot);
-        ring.addView(button, new FrameLayout.LayoutParams(Ui.dp(62), Ui.dp(62), Gravity.CENTER));
-        ring.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { openSheet(); }
-        });
     }
 
     private void updateNav() {
-        for (String key : KEYS) {
-            IconView icon = navIcons.get(key);
+        for (int i = 0; i < KEYS.length; i++) {
+            String key = KEYS[i];
+            View item = navItems.get(key);
+            if (item == null) continue;
+            boolean active = key.equals(tab);
+            int ink = active ? Ui.LAVENDER : navIdle();
+            item.setSelected(active);
+            item.setBackground(active ? Ui.round(Ui.PANEL_2, 26, 0, 0) : null);
+            navIcons.get(key).set(ICONS[i], active ? Ui.PURPLE : ink, active);
             TextView label = navLabels.get(key);
-            if (icon == null || label == null) continue;
-            boolean sel = key.equals(tab);
-            int type = ICONS[java.util.Arrays.asList(KEYS).indexOf(key)];
-            icon.set(type, sel ? NAV_ACTIVE : navIdle(), sel);
-            label.setTextColor(sel ? Color.WHITE : navIdle());
-            View itemView = (View) label.getParent();
-            if (sel) {
-                itemView.setBackground(null);
-                moveLens(itemView, !key.equals(lastNavTab) && lensX >= 0);
-                if (!key.equals(lastNavTab)) {
-                    View box = ((android.view.ViewGroup) itemView).getChildAt(0);
-                    box.setScaleX(0.7f); box.setScaleY(0.7f);
-                    box.animate().scaleX(1f).scaleY(1f).setDuration(420).setInterpolator(new android.view.animation.OvershootInterpolator(3f)).start();
-                }
-            } else itemView.setBackground(null);
-            label.setTypeface(Typeface.DEFAULT, sel ? Typeface.BOLD : Typeface.NORMAL);
+            label.setTextColor(ink);
+            label.setTypeface(Typeface.DEFAULT, active ? Typeface.BOLD : Typeface.NORMAL);
+            item.animate().translationY(active ? -Ui.dp(1) : 0).setDuration(160).start();
         }
-        lastNavTab = tab;
-    }
-
-    /** Slide the neon lens under [item]; it stretches while travelling, then settles with a small overshoot. */
-    private void moveLens(final View item, final boolean animate) {
-        if (lens == null) return;
-        if (item.getWidth() == 0) { item.post(new Runnable() { @Override public void run() { moveLens(item, false); } }); return; }
-        final float w = item.getWidth() + Ui.dp(4), x = item.getLeft() - Ui.dp(2);
-        android.view.ViewGroup.LayoutParams lp = lens.getLayoutParams();
-        if (lp.width != Math.round(w)) { lp.width = Math.round(w); lens.setLayoutParams(lp); }
-        lens.setVisibility(View.VISIBLE);
-        lens.animate().cancel();
-        if (!animate) { lens.setTranslationX(x); lens.setScaleX(1f); lensX = x; return; }
-        float from = lensX;
-        lensX = x;
-        lens.setPivotX(w / 2f);
-        lens.animate().translationX(x).setDuration(460).setInterpolator(new android.view.animation.OvershootInterpolator(1.1f)).start();
-        float stretch = 1f + Math.min(0.9f, Math.abs(x - from) / (w * 3f));
-        android.animation.ObjectAnimator sx = android.animation.ObjectAnimator.ofFloat(lens, View.SCALE_X, 1f, stretch, 1f);
-        sx.setDuration(460);
-        sx.start();
     }
 
     void updateBadge() {
@@ -503,7 +417,7 @@ public class MainActivity extends Activity {
 
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setBackground(Ui.topSheet(new int[]{0xFF252525, 0xFF121212}, 28, 0x88656565));
+        panel.setBackground(Ui.topSheet(new int[]{Ui.PANEL, Ui.BG}, 28, 0x88656565));
         panel.setPadding(Ui.dp(18), Ui.dp(12), Ui.dp(18), Ui.dp(18) + insetBottom);
         panel.setClickable(true);
 
@@ -513,11 +427,11 @@ public class MainActivity extends Activity {
         gp.gravity = Gravity.CENTER_HORIZONTAL;
         panel.addView(grab, gp);
 
-        TextView title = Ui.text(this, "Menu NexaStream", 20, Color.WHITE, true);
+        TextView title = Ui.text(this, "Semua fitur", 20, Color.WHITE, true);
         LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-2, -2);
         tp.topMargin = Ui.dp(14);
         panel.addView(title, tp);
-        panel.addView(Ui.text(this, "Jelajahi semua fitur komunitas NexaStream", 12, Ui.MUTED, false));
+        panel.addView(Ui.text(this, "Tontonan, komunitas, dan akun", 12, Ui.MUTED, false));
 
         ArrayList<Object[]> items = new ArrayList<>();
         items.add(new Object[]{IconView.CHAT, "Global Chat", "Ngobrol bareng", "chat"});
@@ -536,21 +450,27 @@ public class MainActivity extends Activity {
         items.add(new Object[]{IconView.STAR, "NexaFish", "Mini game memancing", "fish"});
         if (Session.isStaff()) items.add(new Object[]{IconView.SHIELD, "Admin Panel", "Khusus staf", "admin"});
 
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        LinearLayout grid = new LinearLayout(this);
+        grid.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(grid);
+        panel.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        int columns = getResources().getConfiguration().screenWidthDp >= 540 ? 2 : 1;
         LinearLayout row = null;
         for (int i = 0; i < items.size(); i++) {
-            if (i % 2 == 0) {
+            if (i % columns == 0) {
                 row = new LinearLayout(this);
                 row.setOrientation(LinearLayout.HORIZONTAL);
                 LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
                 rp.topMargin = Ui.dp(12);
-                panel.addView(row, rp);
+                grid.addView(row, rp);
             }
             Object[] it = items.get(i);
-            LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, Ui.dp(78), 1);
-            if (i % 2 == 0) tl.rightMargin = Ui.dp(6); else tl.leftMargin = Ui.dp(6);
+            LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, -2, 1);
+            if (i % columns != 0) tl.leftMargin = Ui.dp(10);
             row.addView(tile((Integer) it[0], (String) it[1], (String) it[2], (String) it[3]), tl);
         }
-        FrameLayout.LayoutParams pl = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
+        FrameLayout.LayoutParams pl = new FrameLayout.LayoutParams(-1, Math.max(1, (int) ((rootFrame.getHeight() - insetTop) * .88f)), Gravity.BOTTOM);
         sheetLayer.addView(panel, pl);
         panel.setTranslationY(Ui.dp(500));
         panel.animate().translationY(0).setDuration(220).start();
@@ -562,11 +482,11 @@ public class MainActivity extends Activity {
         LinearLayout t = new LinearLayout(this);
         t.setOrientation(LinearLayout.HORIZONTAL);
         t.setGravity(Gravity.CENTER_VERTICAL);
-        t.setPadding(Ui.dp(12), 0, Ui.dp(10), 0);
+        t.setPadding(Ui.dp(12), Ui.dp(10), Ui.dp(10), Ui.dp(10));
         boolean soon = "soon".equals(action);
-        t.setBackground(Ui.round(soon ? 0x66242424 : 0xCC2B2B2B, 18, 1, 0x66595959));
+        t.setBackground(Ui.round(soon ? 0x66242424 : Ui.PANEL_2, 16, 0, 0));
         FrameLayout badge = new FrameLayout(this);
-        badge.setBackground(Ui.round(0x55636363, 14, 0, 0));
+        badge.setBackground(Ui.round(Ui.PURPLE_DEEP, 14, 0, 0));
         badge.addView(new IconView(this, icon, soon ? 0xFF9A9A9A : Color.WHITE),
                 new FrameLayout.LayoutParams(Ui.dp(24), Ui.dp(24), Gravity.CENTER));
         t.addView(badge, new LinearLayout.LayoutParams(Ui.dp(42), Ui.dp(42)));

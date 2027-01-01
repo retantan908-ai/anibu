@@ -42,17 +42,17 @@ final class ChatScreen extends Screen {
     @Override View create() {
         LinearLayout col = new LinearLayout(act);
         col.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout topBar = Rows.topBar(act, "Global Chat", false);
+        LinearLayout topBar = Rows.topBar(act, "Obrolan", false);
         onlineView = Ui.text(act, "", 12.5f, 0xFFE0E0E0, true);
         onlineView.setGravity(Gravity.CENTER);
         onlineView.setPadding(Ui.dp(10), Ui.dp(5), Ui.dp(10), Ui.dp(5));
-        onlineView.setBackground(Ui.round(0x66383838, 14, 1, 0x886F6F6F));
+        onlineView.setBackground(Ui.round(0x3327C8A2, 14, 0, 0));
         onlineView.setVisibility(View.GONE);
         topBar.addView(onlineView, new LinearLayout.LayoutParams(-2, -2));
         col.addView(topBar);
         pinBar = new LinearLayout(act);
         pinBar.setPadding(Ui.dp(12), Ui.dp(8), Ui.dp(12), Ui.dp(8));
-        pinBar.setBackground(Ui.glass(6, false));
+        pinBar.setBackground(Ui.glass(16, false));
         pinBar.setVisibility(View.GONE);
         LinearLayout.LayoutParams pbp = new LinearLayout.LayoutParams(-1, -2);
         pbp.setMargins(Ui.dp(12), Ui.dp(4), Ui.dp(12), Ui.dp(4));
@@ -120,11 +120,11 @@ final class ChatScreen extends Screen {
         input.setTextSize(14);
         input.setMaxLines(4);
         input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(MAX)});
-        input.setBackground(Ui.round(0xCC1D1D1D, 22, 1, 0x66595959));
+        input.setBackground(Ui.round(Ui.PANEL, 18, 1, 0x507AACD8));
         input.setPadding(Ui.dp(16), Ui.dp(10), Ui.dp(16), Ui.dp(10));
         row.addView(input, new LinearLayout.LayoutParams(0, -2, 1));
         FrameLayout plus = new FrameLayout(act);
-        plus.setBackground(Ui.circle(0xCC282828, 1, 0x66555555));
+        plus.setBackground(Ui.round(Ui.PANEL_2, 14, 0, 0));
         TextView pl = Ui.text(act, "+", 24, 0xFFD4D4D4, true);
         pl.setGravity(Gravity.CENTER);
         plus.addView(pl, new FrameLayout.LayoutParams(-1, -1));
@@ -134,7 +134,7 @@ final class ChatScreen extends Screen {
         row.addView(plus, plp);
         if (Session.isAdmin()) {
             FrameLayout cam = new FrameLayout(act);
-            cam.setBackground(Ui.circle(0xCC282828, 1, 0x66555555));
+            cam.setBackground(Ui.round(Ui.PANEL_2, 14, 0, 0));
             TextView ct = Ui.text(act, "📷", 18, Color.WHITE, false);
             ct.setGravity(Gravity.CENTER);
             cam.addView(ct, new FrameLayout.LayoutParams(-1, -1));
@@ -154,7 +154,7 @@ final class ChatScreen extends Screen {
             row.addView(cam, cp);
         }
         FrameLayout stk = new FrameLayout(act);
-        stk.setBackground(Ui.circle(0xCC282828, 1, 0x66555555));
+        stk.setBackground(Ui.round(Ui.PANEL_2, 14, 0, 0));
         stk.addView(new IconView(act, IconView.STAR, 0xFFD4D4D4), new FrameLayout.LayoutParams(Ui.dp(22), Ui.dp(22), Gravity.CENTER));
         LinearLayout.LayoutParams stp = new LinearLayout.LayoutParams(Ui.dp(44), Ui.dp(44));
         stp.leftMargin = Ui.dp(8);
@@ -167,7 +167,7 @@ final class ChatScreen extends Screen {
             } catch (Exception ignored) { }
         }));
         FrameLayout send = new FrameLayout(act);
-        send.setBackground(Ui.circle(0xFF565656, 1, 0xFFAFAFAF));
+        send.setBackground(Ui.primary(16));
         send.addView(new IconView(act, IconView.SEND, Color.WHITE), new FrameLayout.LayoutParams(Ui.dp(22), Ui.dp(22), Gravity.CENTER));
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(Ui.dp(46), Ui.dp(46));
         sp.leftMargin = Ui.dp(8);

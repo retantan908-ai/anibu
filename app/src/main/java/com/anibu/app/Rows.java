@@ -32,13 +32,18 @@ final class Rows {
             b.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { act.onBackPressed(); }
             });
-            bar.addView(b, new LinearLayout.LayoutParams(Ui.dp(42), Ui.dp(42)));
+            bar.addView(b, new LinearLayout.LayoutParams(Ui.dp(48), Ui.dp(48)));
         }
         TextView t = Ui.text(act, title, 21, Color.WHITE, true);
-        Shimmer.text(t, 220, Theme.P.shimmer);
+        if (!back) {
+            t.setTextSize(25);
+            View mark = new View(act);
+            mark.setBackground(Ui.round(Ui.PURPLE, 2, 0, 0));
+            bar.addView(mark, new LinearLayout.LayoutParams(Ui.dp(4), Ui.dp(23)));
+        }
         t.setSingleLine(true);
         t.setEllipsize(TextUtils.TruncateAt.END);
-        t.setPadding(back ? Ui.dp(12) : 0, 0, 0, 0);
+        t.setPadding(Ui.dp(12), 0, 0, 0);
         bar.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
         return bar;
     }
@@ -97,7 +102,7 @@ final class Rows {
         c.addView(pw, new LinearLayout.LayoutParams(-1, 0, 1));
         Ui.clip(poster, 14);
         Ui.poster(poster, a, Ui.dp(140));
-        TextView t = Ui.text(act, a.title, 11.5f, Color.WHITE, true);
+        TextView t = Ui.text(act, a.title, 12.5f, Color.WHITE, true);
         t.setMaxLines(2);
         t.setEllipsize(TextUtils.TruncateAt.END);
         t.setPadding(Ui.dp(2), Ui.dp(5), Ui.dp(2), 0);
@@ -112,8 +117,8 @@ final class Rows {
         TextView b = Ui.text(c, label, 13.5f, Color.WHITE, true);
         b.setGravity(Gravity.CENTER);
         b.setPadding(Ui.dp(16), Ui.dp(13), Ui.dp(16), Ui.dp(13));
-        b.setBackground(Ui.grad(new int[]{0xFF646464, 0xFF4A4A4A},
-                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, 16, 1, 0xFFAFAFAF));
+        b.setMinHeight(Ui.dp(48));
+        b.setBackground(Ui.primary(15));
         b.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { click.run(); }
         });
@@ -152,8 +157,8 @@ final class Rows {
         LinearLayout bar = new LinearLayout(c);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(Ui.dp(14), 0, Ui.dp(14), 0);
-        bar.setBackground(Ui.round(0xCC1D1D1D, 24, 1, 0x66595959));
-        bar.addView(new IconView(c, IconView.SEARCH, Ui.MUTED), new LinearLayout.LayoutParams(Ui.dp(20), Ui.dp(20)));
+        bar.setBackground(Ui.round(Ui.PANEL, 16, 1, 0x504D81A8));
+        bar.addView(new IconView(c, IconView.SEARCH, Ui.PURPLE), new LinearLayout.LayoutParams(Ui.dp(20), Ui.dp(20)));
         EditText e = new EditText(c);
         e.setSingleLine(true);
         e.setHint(hint);
@@ -175,7 +180,9 @@ final class Rows {
     static TextView chip(Context c, String label, boolean active) {
         TextView t = Ui.text(c, label, 12.5f, Color.WHITE, active);
         t.setPadding(Ui.dp(13), Ui.dp(8), Ui.dp(13), Ui.dp(8));
-        t.setBackground(active ? Ui.round(0xFF565656, 18, 1, 0xFFAFAFAF) : Ui.round(0xCC282828, 18, 1, 0x66555555));
+        t.setMinimumHeight(Ui.dp(40));
+        t.setGravity(Gravity.CENTER);
+        t.setBackground(active ? Ui.primary(14) : Ui.round(Ui.PANEL_2, 14, 0, 0));
         return t;
     }
 

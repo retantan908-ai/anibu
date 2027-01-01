@@ -22,7 +22,7 @@ import java.util.regex.Pattern;
 
 /** Extra Home sections: Genre/Katalog chips, Lanjutkan Nonton, Tayang hari ini, Anime Terbaru. */
 final class HomeExtras {
-    private static final int ACCENT = 0xFF8E8E8E;
+    private static int accent() { return Ui.PURPLE; }
     private static final String[] DAYS = {"Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"};
 
     private final MainActivity act;
@@ -74,7 +74,7 @@ final class HomeExtras {
         LinearLayout row = new LinearLayout(act);
         row.setGravity(Gravity.CENTER_VERTICAL);
         View bar = new View(act);
-        bar.setBackground(Ui.round(ACCENT, 3, 0, 0));
+        bar.setBackground(Ui.round(accent(), 3, 0, 0));
         row.addView(bar, new LinearLayout.LayoutParams(dp(4), dp(36)));
         LinearLayout tx = new LinearLayout(act);
         tx.setOrientation(LinearLayout.VERTICAL);
@@ -177,7 +177,7 @@ final class HomeExtras {
     }
 
     private View segItem(String label, boolean on, final boolean genre) {
-        TextView t = Ui.text(act, label, 15, on ? ACCENT : 0xFFD1D1D1, on);
+        TextView t = Ui.text(act, label, 15, on ? accent() : 0xFFD1D1D1, on);
         t.setGravity(Gravity.CENTER);
         t.setPadding(dp(22), dp(9), dp(22), dp(9));
         if (on) t.setBackground(Ui.round(0x33FFFFFF, 19, 1, 0x66FFFFFF));
@@ -211,7 +211,7 @@ final class HomeExtras {
             if (!n.isEmpty()) {
                 TextView b = Ui.text(act, "EP " + n, 12, Color.WHITE, true);
                 b.setPadding(dp(9), dp(4), dp(9), dp(4));
-                b.setBackground(Ui.round(ACCENT, 8, 0, 0));
+                b.setBackground(Ui.round(accent(), 8, 0, 0));
                 FrameLayout.LayoutParams bp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
                 bp.setMargins(0, 0, dp(12), dp(12));
                 card.addView(b, bp);

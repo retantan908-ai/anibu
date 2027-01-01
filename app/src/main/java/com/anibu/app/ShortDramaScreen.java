@@ -48,7 +48,7 @@ final class ShortDramaScreen extends Screen {
         body.setOrientation(LinearLayout.VERTICAL);
         body.setPadding(Ui.dp(16), 0, Ui.dp(16), 0);
         page.addView(body);
-        body.addView(Ui.text(act, "Katalog drama pendek dari dua sumber. Genre dikumpulkan dari tag judul yang dikembalikan API.", 12.5f, Ui.MUTED, false));
+        body.addView(Ui.text(act, "Pilih sumber drama", 12.5f, Ui.MUTED, false));
         Rows.gap(body, 10);
         FlowLayout providers = new FlowLayout(act);
         addProvider(providers, "Semua", "all");
@@ -304,7 +304,7 @@ final class ShortDramaScreen extends Screen {
         card.setOrientation(LinearLayout.HORIZONTAL);
         card.setGravity(android.view.Gravity.CENTER_VERTICAL);
         card.setPadding(Ui.dp(10), Ui.dp(10), Ui.dp(10), Ui.dp(10));
-        card.setBackground(Ui.glass(10, false));
+        card.setBackground(Ui.glass(18, false));
         ImageView image = new ImageView(act);
         image.setScaleType(ImageView.ScaleType.CENTER_CROP);
         image.setBackground(Ui.round(0xFF242424, 8, 0, 0));

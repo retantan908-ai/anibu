@@ -80,14 +80,17 @@ final class ProfileScreen extends Screen {
         hero.setOrientation(LinearLayout.VERTICAL);
         hero.setGravity(Gravity.CENTER_HORIZONTAL);
         hero.setPadding(Ui.dp(16), Ui.dp(22), Ui.dp(16), Ui.dp(16));
-        hero.setBackground(Ui.grad(new int[]{0xF0313131, 0xF0171717, 0xF0343434},
+        hero.setBackground(Ui.grad(new int[]{Ui.PURPLE_DEEP, Ui.PANEL_2, Ui.PANEL},
                 android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, 26, 1, Ui.STROKE));
 
+        LinearLayout identity = new LinearLayout(act);
+        identity.setGravity(Gravity.CENTER_VERTICAL);
+        hero.addView(identity, new LinearLayout.LayoutParams(-1, -2));
         FrameLayout avWrap = new FrameLayout(act);
         avWrap.setClipChildren(false);
-        avWrap.addView(new AvatarView(act, 112).bind(p.username, Session.photo, p.border, p.bf),
-                new FrameLayout.LayoutParams(Ui.dp(112), Ui.dp(112), Gravity.CENTER));
-        hero.addView(avWrap, new LinearLayout.LayoutParams(Ui.dp(130), Ui.dp(130)));
+        avWrap.addView(new AvatarView(act, 80).bind(p.username, Session.photo, p.border, p.bf),
+                new FrameLayout.LayoutParams(Ui.dp(80), Ui.dp(80), Gravity.CENTER));
+        identity.addView(avWrap, new LinearLayout.LayoutParams(Ui.dp(92), Ui.dp(92)));
 
         LinearLayout nameRow = new LinearLayout(act);
         nameRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -107,7 +110,8 @@ final class ProfileScreen extends Screen {
             vp.leftMargin = Ui.dp(6);
             nameRow.addView(new IconView(act, IconView.CHECK, 0xFF8A8A8A).set(IconView.CHECK, 0xFF8A8A8A, true), vp);
         }
-        hero.addView(nameRow);
+        nameRow.setPadding(Ui.dp(12), 0, 0, 0);
+        identity.addView(nameRow, new LinearLayout.LayoutParams(0, -2, 1));
 
         LinearLayout chips = new LinearLayout(act);
         chips.setGravity(Gravity.CENTER);
@@ -117,7 +121,10 @@ final class ProfileScreen extends Screen {
         chips.addView(chip(roleLabel(), 0xFF565656));
 chips.addView(chip("ID " + (p.numId > 0 ? String.valueOf(p.numId) : "—"), 0x66383838));
         if (!p.clanTag.isEmpty()) chips.addView(chip("[" + p.clanTag + "]", 0x66878787));
-        hero.addView(chips);
+        android.widget.HorizontalScrollView tags = new android.widget.HorizontalScrollView(act);
+        tags.setHorizontalScrollBarEnabled(false);
+        tags.addView(chips);
+        hero.addView(tags, new LinearLayout.LayoutParams(-1, -2));
         if (p.premiumUntil > 0) {
             final TextView prem = Ui.text(act, "", 12.5f, Color.WHITE, true);
             prem.setGravity(Gravity.CENTER);
