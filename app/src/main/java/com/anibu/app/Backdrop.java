@@ -12,7 +12,7 @@ import android.view.View;
 /** Full-screen night sky: slow drifting aurora glows plus twinkling stars. Animation can be switched off in the profile menu. */
 public final class Backdrop extends View {
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final float[] sx = new float[70], sy = new float[70], ss = new float[70], sp = new float[70];
+    private final float[] sx = new float[32], sy = new float[32], ss = new float[32], sp = new float[32];
     private LinearGradient base;
     private boolean animate = true;
     private long last;
@@ -41,11 +41,18 @@ public final class Backdrop extends View {
     @Override protected void onDraw(Canvas c) {
         int w = getWidth(), h = getHeight();
         if (w <= 0 || h <= 0) return;
+        p.setAlpha(255);
         p.setShader(base);
         c.drawRect(0, 0, w, h, p);
         p.setShader(null);
         float t = (animate ? SystemClock.uptimeMillis() : 0) / 1000f;
         boolean bl = Theme.blue;
+        p.setAlpha(255);
+        float drift = (float) Math.sin(t * .32f);
+        blob(c, w * (.08f + .1f * drift), h * .36f, w * .81f, 0x59374EFF);
+        blob(c, w * (.91f - .12f * drift), h * .67f, w * .74f,
+                (Ui.PURPLE & 0xffffff) | 0x4C000000);
+        blob(c, w * .65f, h * (.98f - .06f * drift), w * .63f, 0x6D702FD6);
         float d = getResources().getDisplayMetrics().density;
         blob(c, w * (0.80f + 0.10f * (float) Math.sin(t * 0.21f)), h * (0.10f + 0.04f * (float) Math.cos(t * 0.17f)), w * 0.95f, bl ? 0x552F7DE1 : Theme.P.blob1);
         blob(c, w * (0.12f + 0.10f * (float) Math.cos(t * 0.19f)), h * (0.92f + 0.03f * (float) Math.sin(t * 0.23f)), w * 0.85f, bl ? 0x442A5FD0 : Theme.P.blob2);

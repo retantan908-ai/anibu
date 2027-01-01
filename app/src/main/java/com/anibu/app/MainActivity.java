@@ -87,7 +87,6 @@ public class MainActivity extends Activity {
         rootFrame.addView(column, new FrameLayout.LayoutParams(-1, -1));
         stage = new FrameLayout(this);
         stage.setClipToPadding(false);
-        stage.setPadding(0, 0, 0, Ui.dp(94));
         column.addView(stage, new LinearLayout.LayoutParams(-1, 0, 1));
         buildNav();
 
@@ -104,7 +103,7 @@ public class MainActivity extends Activity {
         Ui.applyInsets(column, 0, 0, 0, 0, new Ui.InsetsCallback() {
             @Override public void onInsets(int l, int t, int r, int b) {
                 insetTop = t; insetBottom = b;
-                if (stage != null) stage.setPadding(0, 0, 0, Ui.dp(94));
+                navWrap.setPadding(l, 0, r, 0);
                 if (navWrap != null) {
                     FrameLayout.LayoutParams navLp = (FrameLayout.LayoutParams) navWrap.getLayoutParams();
                     navLp.bottomMargin = b;
@@ -219,7 +218,18 @@ public class MainActivity extends Activity {
         shown = next;
         final View in = next.view();
         if (in.getParent() != null) ((android.view.ViewGroup) in.getParent()).removeView(in);
-        stage.addView(in, new FrameLayout.LayoutParams(-1, -1));
+        FrameLayout.LayoutParams screen = new FrameLayout.LayoutParams(-1, -1);
+        android.widget.ScrollView scroller = in instanceof android.widget.ScrollView
+                ? (android.widget.ScrollView) in : next instanceof MarketScreen ? findScroll(in, 0) : null;
+        if (scroller != null) {
+            scroller.setClipToPadding(false);
+            scroller.setPadding(scroller.getPaddingLeft(), scroller.getPaddingTop(),
+                    scroller.getPaddingRight(), Ui.dp(96));
+        } else {
+            // Keep fixed composers and video controls above the dock.
+            screen.bottomMargin = Ui.dp(92);
+        }
+        stage.addView(in, screen);
         next.onShow();
         if (old == null) return;
         if (!(next instanceof ChatScreen) && !(next instanceof DmScreen) && !(next instanceof ClanChatScreen)) stagger(in);
@@ -241,10 +251,12 @@ public class MainActivity extends Activity {
 
     void showTab(String t) {
         closeSheetNow();
+        int direction = Integer.compare(java.util.Arrays.asList(KEYS).indexOf(t),
+                java.util.Arrays.asList(KEYS).indexOf(tab));
         tab = t;
         ArrayList<Screen> old = new ArrayList<>(stack);
         stack.clear();
-        swapTo(tabScreen(t), 0);
+        swapTo(tabScreen(t), direction);
         for (Screen s : old) s.onDestroy();
         updateNav();
         updateBadge();
@@ -317,24 +329,58 @@ public class MainActivity extends Activity {
 
     // ------------------------------------------------------------------- nav
 
+    private View lens;
+    private LinearLayout dock;
+    private boolean lensReady;
+
+    private void positionLens(boolean animate) {
+        View item = navItems.get(tab);
+        if (item == null) item = navItems.get("more");
+        if (item == null || item.getWidth() == 0) return;
+        float x = item.getLeft();
+        android.view.ViewGroup.LayoutParams lp = lens.getLayoutParams();
+        if (lp.width != item.getWidth()) {
+            lp.width = item.getWidth();
+            lens.setLayoutParams(lp);
+        }
+        lens.animate().cancel();
+        if (!animate || !lensReady) {
+            lens.setTranslationX(x);
+            lens.setVisibility(View.VISIBLE);
+            lensReady = true;
+            return;
+        }
+        lens.animate().translationX(x).setDuration(350)
+                .setInterpolator(new android.view.animation.OvershootInterpolator(.65f)).start();
+    }
+
     private void buildNav() {
         navWrap = new FrameLayout(this);
         FrameLayout.LayoutParams bounds = new FrameLayout.LayoutParams(-1, Ui.dp(92), Gravity.BOTTOM);
         bounds.bottomMargin = insetBottom;
         rootFrame.addView(navWrap, bounds);
-        LinearLayout dock = new LinearLayout(this);
+        FrameLayout shell = new FrameLayout(this);
+        shell.setBackground(new LiquidSurface(34, false, Ui.PURPLE, true));
+        shell.setElevation(Ui.dp(7));
+        lens = new View(this);
+        lens.setVisibility(View.INVISIBLE);
+        lens.setBackground(new LiquidSurface(27, false, Ui.PURPLE, true));
+        shell.addView(lens, new FrameLayout.LayoutParams(1, Ui.dp(54), Gravity.LEFT | Gravity.CENTER_VERTICAL));
+        dock = new LinearLayout(this);
+        shell.addView(dock, new FrameLayout.LayoutParams(-1,-1));
+        dock.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) -> {
+            if (!lensReady || r-l != or-ol) positionLens(false);
+        });
         dock.setGravity(Gravity.CENTER_VERTICAL);
         dock.setPadding(Ui.dp(6), Ui.dp(6), Ui.dp(6), Ui.dp(6));
-        dock.setBackground(Ui.round(Ui.PANEL, 34, 1, 0x33B2C9FF));
-        dock.setElevation(Ui.dp(10));
         FrameLayout.LayoutParams pos = new FrameLayout.LayoutParams(-1, Ui.dp(68), Gravity.CENTER);
         pos.setMargins(Ui.dp(12), 0, Ui.dp(12), 0);
-        navWrap.addView(dock, pos);
+        navWrap.addView(shell, pos);
         navWrap.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) -> {
-            int width = Math.min(Ui.dp(480), r - l - Ui.dp(24));
+            int width = Math.min(Ui.dp(480), r - l - v.getPaddingLeft() - v.getPaddingRight() - Ui.dp(24));
             if (width > 0 && pos.width != width) {
                 pos.width = width;
-                dock.setLayoutParams(pos);
+                shell.setLayoutParams(pos);
             }
         });
         for (int i = 0; i < KEYS.length; i++) {
@@ -352,6 +398,7 @@ public class MainActivity extends Activity {
             int iconSize = Ui.dp(menu ? 26 : 22);
             box.addView(icon, new FrameLayout.LayoutParams(iconSize, iconSize, Gravity.CENTER));
             dock.addView(item, new LinearLayout.LayoutParams(0, -1, 1));
+            navItems.put(key, item);
             if (menu) {
                 box.setBackground(Ui.primary(18));
                 item.setOnClickListener(v -> openSheet());
@@ -370,7 +417,6 @@ public class MainActivity extends Activity {
             label.setSingleLine();
             label.setEllipsize(android.text.TextUtils.TruncateAt.END);
             item.addView(label, new LinearLayout.LayoutParams(-1, -2));
-            navItems.put(key, item);
             navIcons.put(key, icon);
             navLabels.put(key, label);
             item.setOnClickListener(v -> showTab(key));
@@ -378,14 +424,15 @@ public class MainActivity extends Activity {
     }
 
     private void updateNav() {
+        positionLens(true);
         for (int i = 0; i < KEYS.length; i++) {
             String key = KEYS[i];
             View item = navItems.get(key);
-            if (item == null) continue;
+            if (item == null || !navIcons.containsKey(key)) continue;
             boolean active = key.equals(tab);
             int ink = active ? Ui.LAVENDER : navIdle();
             item.setSelected(active);
-            item.setBackground(active ? Ui.round(Ui.PANEL_2, 26, 0, 0) : null);
+
             navIcons.get(key).set(ICONS[i], active ? Ui.PURPLE : ink, active);
             TextView label = navLabels.get(key);
             label.setTextColor(ink);
@@ -417,7 +464,7 @@ public class MainActivity extends Activity {
 
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setBackground(Ui.topSheet(new int[]{Ui.PANEL, Ui.BG}, 28, 0x88656565));
+        panel.setBackground(new LiquidSurface(28, false, Ui.PURPLE, true));
         panel.setPadding(Ui.dp(18), Ui.dp(12), Ui.dp(18), Ui.dp(18) + insetBottom);
         panel.setClickable(true);
 

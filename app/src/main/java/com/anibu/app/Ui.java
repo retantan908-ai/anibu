@@ -52,6 +52,11 @@ final class Ui {
     }
 
     static GradientDrawable round(int fill, float radiusDp, float strokeDp, int stroke) {
+        if (radiusDp >= 10 && (fill == PANEL || fill == PANEL_2
+                || (Color.alpha(fill) >= 95 && Color.red(fill) == Color.blue(fill)
+                && Color.green(fill) == Color.red(fill) && Color.red(fill) < 100))) {
+            return new LiquidSurface(radiusDp, false, PURPLE, false);
+        }
         GradientDrawable d = new GradientDrawable();
         int fc = Theme.fill(fill);
         if (!Theme.blue && fc == Theme.NOVA_ACCENT) { d.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT); d.setColors(Theme.P.btn); }
@@ -65,25 +70,26 @@ final class Ui {
                                  float strokeDp, int stroke) {
         int[] cc = colors.clone();
         for (int i = 0; i < cc.length; i++) cc[i] = Theme.fill(cc[i]);
-        GradientDrawable d = new GradientDrawable(o, cc);
+        GradientDrawable d = radiusDp >= 12 ? new LiquidSurface(radiusDp, false, PURPLE, false)
+                : new GradientDrawable(o, cc);
+        if (d instanceof LiquidSurface) {
+            for (int i=0; i<cc.length; i++) cc[i] = (cc[i] & 0xffffff) | (Math.min(Color.alpha(cc[i]), 194) << 24);
+            d.setOrientation(o);
+            d.setColors(cc);
+        }
         d.setCornerRadius(dp(radiusDp));
         if (strokeDp > 0) d.setStroke(Math.max(1, dp(strokeDp)), Theme.stroke(stroke));
         return d;
     }
 
     static GradientDrawable primary(float radius) {
-        int[] stops = Theme.blue ? new int[]{0xFF1659AD, 0xFF2646B8} :
-                new int[]{PURPLE_DEEP, Theme.P.btn[1]};
-        return grad(stops, GradientDrawable.Orientation.TL_BR, radius, 0, 0);
+        LiquidSurface button = new LiquidSurface(radius, false, PURPLE, true);
+        button.setColors(new int[]{PURPLE_DEEP, Theme.blue ? 0xEA2646B8 : Theme.P.btn[1]});
+        return button;
     }
 
-    static android.graphics.drawable.Drawable glass(float radiusDp, boolean circle) {
-        int[] stops = Theme.blue ? new int[]{0xF5143266, 0xF50A1B40}
-                : new int[]{Theme.P.glassA, Theme.P.glassB};
-        GradientDrawable surface = grad(stops, GradientDrawable.Orientation.TL_BR,
-                radiusDp, 0.75f, 0x36B2CBF8);
-        if (circle) surface.setShape(GradientDrawable.OVAL);
-        return surface;
+    static GradientDrawable glass(float radiusDp, boolean circle) {
+        return new LiquidSurface(radiusDp, circle, PURPLE, false);
     }
 
     static String ago(long ms) {
@@ -95,6 +101,8 @@ final class Ui {
     }
 
     static GradientDrawable circle(int fill, float strokeDp, int stroke) {
+        if (strokeDp > 0 && Color.red(fill) == Color.green(fill) && Color.red(fill) < 100)
+            return glass(22, true);
         GradientDrawable d = new GradientDrawable();
         d.setShape(GradientDrawable.OVAL);
         d.setColor(Theme.fill(fill));

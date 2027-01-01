@@ -8,7 +8,7 @@ import android.view.View;
 
 /** Falling snow drawn above the whole app. Does not take touches. */
 public final class SnowView extends View {
-    private static final int N = 80;
+    private static final int N = 32;
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final float[] x = new float[N], y = new float[N], r = new float[N], v = new float[N], ph = new float[N], sw = new float[N];
     private long last;
@@ -21,7 +21,7 @@ public final class SnowView extends View {
         float d = getResources().getDisplayMetrics().density;
         for (int i = 0; i < N; i++) {
             float depth = rnd.nextFloat();           // 0 far, 1 near
-            r[i] = (1.2f + depth * 3.4f) * d;
+            r[i] = (.55f + depth * 1.7f) * d;
             v[i] = (28f + depth * 70f) * d;          // px per second
             sw[i] = (8f + rnd.nextFloat() * 22f) * d;
             ph[i] = rnd.nextFloat() * 6.28f;
@@ -43,7 +43,7 @@ public final class SnowView extends View {
             float px = x[i] + (float) Math.sin(t * 0.9f + ph[i]) * sw[i];
             if (y[i] - r[i] > h) { y[i] = -r[i]; x[i] = (float) Math.random() * w; }
             int a = (int) (110 + 120 * (r[i] / (4.6f * getResources().getDisplayMetrics().density)));
-            p.setColor((Math.min(235, a) << 24) | 0x00FFFFFF);
+            p.setColor((Math.min(115, a) << 24) | 0x00FFFFFF);
             c.drawCircle(px, y[i], r[i], p);
         }
         postInvalidateOnAnimation();

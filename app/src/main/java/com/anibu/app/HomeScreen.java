@@ -92,9 +92,7 @@ final class HomeScreen extends Screen {
         buildProfileCard();
         extras = new HomeExtras(act, col);
         buildBottomCards();
-        FrameLayout root = new FrameLayout(act);
-        root.addView(sv, new FrameLayout.LayoutParams(-1, -1));
-        return root;
+        return sv;
     }
 
     private void gap(int h) { col.addView(new View(act), new LinearLayout.LayoutParams(1, dp(h))); }
@@ -305,7 +303,7 @@ final class HomeScreen extends Screen {
         final LinearLayout card = new LinearLayout(act);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(dp(16), dp(14), dp(16), dp(14));
-        card.setBackground(Ui.glass(10, false));
+        card.setBackground(new LiquidSurface(22, false, 0xFF9977FF, false));
         card.setVisibility(View.GONE);
         col.addView(card, new LinearLayout.LayoutParams(-1, -2));
         gap(12);
@@ -327,10 +325,10 @@ final class HomeScreen extends Screen {
             card.removeAllViews();
             LinearLayout head = new LinearLayout(act);
             head.setGravity(Gravity.CENTER_VERTICAL);
-            head.addView(t("📢  Pengumuman", 15, Color.WHITE, true), new LinearLayout.LayoutParams(0, -2, 1));
+            head.addView(t("Pengumuman", 15, Color.WHITE, true), new LinearLayout.LayoutParams(0, -2, 1));
             TextView info = t("Info", 11, 0xFFDDDDDD, true);
             info.setPadding(dp(10), dp(4), dp(10), dp(4));
-            info.setBackground(Ui.round(0x33FFFFFF, 12, 0, 0));
+            info.setBackground(Ui.glass(14, false));
             head.addView(info);
             card.addView(head);
             TextView ti = t(o.optString("title"), 14, Color.WHITE, true);
@@ -470,8 +468,10 @@ final class HomeScreen extends Screen {
         tile.setOrientation(LinearLayout.VERTICAL);
         tile.setGravity(Gravity.CENTER);
         tile.setPadding(dp(4), dp(10), dp(4), dp(10));
-        tile.setBackground(Ui.glass(16, false));
-        final IconView em = new IconView(act, icon, Ui.PURPLE);
+        int[] tones = {0xFF4CDEFF, 0xFFBA92FF, 0xFFFF88B9, 0xFF53E7B6, 0xFF70B8FF, 0xFFFF96B7, 0xFF89ABFF, 0xFFFFBC68, 0xFF5BE1EC};
+        int tone = tones[idx % tones.length];
+        tile.setBackground(new LiquidSurface(21, false, tone, false));
+        final IconView em = new IconView(act, icon, tone);
         tile.addView(em, new LinearLayout.LayoutParams(dp(iconDp), dp(iconDp)));
         TextView lb = t(label, 11, Theme.P.light, true);
         lb.setGravity(Gravity.CENTER);
@@ -626,7 +626,8 @@ final class HomeScreen extends Screen {
 
         LinearLayout info = new LinearLayout(act);
         info.setOrientation(LinearLayout.VERTICAL);
-        info.setPadding(dp(9), 0, dp(8), dp(9));
+        info.setPadding(dp(8), dp(6), dp(8), dp(6));
+        info.setBackground(new LiquidSurface(13, false, Ui.PURPLE, true));
         TextView title = t(a.title, 12.5f, Color.WHITE, true);
         title.setMaxLines(2);
         title.setEllipsize(TextUtils.TruncateAt.END);
@@ -634,13 +635,15 @@ final class HomeScreen extends Screen {
         LinearLayout views = new LinearLayout(act);
         views.setGravity(Gravity.CENTER_VERTICAL);
         views.addView(new IconView(act, IconView.PLAY, 0xFF949494), new LinearLayout.LayoutParams(dp(13), dp(13)));
-        TextView count = t(Ui.compact(a.views), 12.5f, 0xFFA5A5A5, true);
+        TextView count = t(Ui.compact(a.views), 11, Ui.LAVENDER, true);
         count.setPadding(dp(4), 0, 0, 0);
         views.addView(count);
         LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(-2, -2);
         vp.topMargin = dp(4);
         info.addView(views, vp);
-        card.addView(info, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+        FrameLayout.LayoutParams caption = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
+        caption.setMargins(dp(5),0,dp(5),dp(5));
+        card.addView(info, caption);
 
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(126), dp(186));
         lp.rightMargin = dp(10);
